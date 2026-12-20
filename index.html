@@ -4471,6 +4471,15 @@ function reportsIndexRows(){
   add("Financial Statements", "blue", "&#9878;", "Balance Sheet", "Assets and liabilities", bsVal !== null ? fmtShort(bsVal) : "\u2014", D.balance_sheet ? openBS : null);
   add("Financial Statements", "green", "&#128200;", "Profit & Loss Account", "Income and expense, as Tally sent", plNet !== null ? "Net " + fmtShort(plNet) : "\u2014", D.pnl ? openPnL : null);
   add("Financial Statements", "amber", "&#9636;", "Trial Balance", "Group and ledger wise, Dr and Cr", tbTot !== null ? fmtShort(tbTot) : "\u2014", openTB);
+  /* 1.197b: Amount check - har voucher ka amount uski apni lines ke saamne.
+     Ye row usi list me hai jo asal me chhapti hai. */
+  add("Financial Statements", "red", "&#9989;", "Amount check", "Every voucher: its amount against its own ledger and item lines",
+    (function(){ var n=0, bad=0; (D.vouchers||[]).forEach(function(v){ n++;
+        var dr=0,cr=0; (v.ledgers||[]).forEach(function(l){ if(l.dr) dr+=nOf(l.amount); else cr+=nOf(l.amount); });
+        var led=Math.max(dr,cr); var it=0; (v.items||[]).forEach(function(x){ it+=nOf(x.amount); });
+        if(((v.ledgers||[]).length && Math.abs(nOf(v.amount)-led) > 1) || ((v.items||[]).length && it > nOf(v.amount)+0.5)) bad++;
+      }); return n ? (bad ? bad + " of " + n + " disagree" : n + " vouchers, all agree") : "\u2014"; })(),
+    function(){ openAmountCheck("", "all"); });
   add("Financial Statements", "teal", "&#8646;", "Cash & Fund Flow", "Money in and out, month by month, from your receipts and payments", (function(){ var i=0,o=0; (D.vouchers||[]).forEach(function(v){ var k=vKind(v); if(k==="sales"||k==="receipt") i+=nOf(v.amount); else if(k==="purchase"||k==="payment") o+=nOf(v.amount); }); return (i||o) ? "Net " + fmtShort(i-o) : "\u2014"; })(), openCashFlow);
 
   // Books & Registers
@@ -7040,7 +7049,11 @@ function openBill(v){
     var h = '<div class="glass billhero">'
       + '<div class="ty">'+esc(v.type)+'</div>'
       + '<div class="amt">'+esc(inr(v.amount))+'</div>'
-      + '<div class="billamtlab">Voucher amount, as Tally sent it</div>'
+      + '<div class="billamtlab">'+(v._amount_src === "voucher"
+            ? "Voucher amount, as Tally sent it"
+            : (v._amount_src === "guess"
+               ? "Not Tally's own figure: Tally's voucher amount could not be read for this voucher, so this is Munimji's own reading of the reply"
+               : "Voucher amount, source not stated by this sync"))+'</div>'
       + '<div class="no">'+esc(v.no)+' &middot; '+esc(v.date)+'</div>'
       + '</div>';
     /* 1.196: bill ko uske apne GST invoice format me share karna */
@@ -7055,6 +7068,9 @@ function openBill(v){
     h += '<div class="kv"><span>Number</span><b>'+esc(v.no||"-")+'</b></div>';
     h += '<div class="kv"><span>Date</span><b>'+esc(v.date||"-")+'</b></div>';
     h += '<div class="kv"><span>Amount</span><b>'+esc(inr(v.amount))+'</b></div>';
+    if(v._amount_src && v._amount_src !== "voucher"){
+      h += '<div class="note" style="margin-top:8px">The amount above is not Tally\'s own voucher amount - it is Munimji\'s reading of the reply for this voucher. The ledger lines below are the voucher\'s own.</div>';
+    }
     h += '</div>';
     if((v.items||[]).length){
       h += '<div class="section-h">Items</div><div class="glass tbl-card"><table><tr><th>Item</th><th class="num">Qty</th><th class="num">Amount</th></tr>';
@@ -7075,11 +7091,20 @@ function openBill(v){
       });
       h += '</table></div>';
       if(Math.abs(lineTotal - nOf(v.amount)) > 0.5){
-        h += '<div class="ref-warn" style="font-size:.74rem;line-height:1.45;margin:8px 2px">'
-          + 'Two figures, both Tally\'s own: the voucher amount at the top is '
-          + esc(inr(nOf(v.amount))) + ' (Tally\'s amount field for this voucher), and its ledger lines add to '
-          + esc(inr(lineTotal)) + '. Munimji shows both as they came and does not pick one. '
-          + 'If they should be the same, check this voucher in Tally.</div>';
+        var srcOk = (v._amount_src === "voucher");
+        h += '<div class="ref-warn" style="font-size:.74rem;line-height:1.45;margin:8px 2px">';
+        if(srcOk){
+          h += 'Two figures, both Tally\'s own: the voucher amount at the top is '
+            + esc(inr(nOf(v.amount))) + ' (Tally\'s amount field for this voucher), and its ledger lines add to '
+            + esc(inr(lineTotal)) + '. Munimji shows both as they came and does not pick one. '
+            + 'If they should be the same, check this voucher in Tally.';
+        } else {
+          h += 'These two do not agree, and the top figure is NOT Tally\'s: Tally\'s own voucher amount could not be read for this voucher, '
+            + 'so ' + esc(inr(nOf(v.amount))) + ' is Munimji\'s own reading of the reply, not Tally\'s amount field. '
+            + 'Its ledger lines add to ' + esc(inr(lineTotal)) + ', which is what the voucher\'s own lines say. '
+            + 'Nothing is corrected here - open the voucher in Tally and check it.';
+        }
+        h += '</div>';
       }
     }
     /* 1.124: bill ke apne khaane - HSN, GST%, bags, weight, rate. Jo Tally
