@@ -1,7 +1,7 @@
 /* Munimji phone - offline copy, network-first so a new build lands on reload. */
-var CACHE = "munimji-1.198";
-var FILES = ["./", "./index.html", "./data.js?v=1.198", "./drive.js?v=1.198",
-             "./manifest.webmanifest?v=1.198", "./icon-192.png", "./icon-512.png"];
+var CACHE = "munimji-1.199";
+var FILES = ["./", "./index.html", "./data.js?v=1.199", "./drive.js?v=1.199",
+             "./manifest.webmanifest?v=1.199", "./icon-192.png", "./icon-512.png"];
 self.addEventListener("install", function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){ return c.addAll(FILES); }).catch(function(){}));
   self.skipWaiting();
