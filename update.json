@@ -2,7 +2,7 @@
   "version": "1.215",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "8646c858d2c0e69213e88ca7333dfcd7644a9748a421f85f2a368ac98ec33390",
+  "sha256": "5556ab1c858c455a239eb2faecf201da284d8dad0d3a0d86b4729faf829a5340",
   "size": 12871680,
   "notes": "Party ledger: the opening Tally sent now shows with Dr/Cr and is included in the running balance. When the columns cannot reach Tally's closing, the screen prints the gap and its cause instead of a bare closing. Voucher table split into date, voucher number, type, debit, credit and balance on a dark card, with row and column separators and a PDF in the same colours. Ledger list has a search box on name and group."
 }
