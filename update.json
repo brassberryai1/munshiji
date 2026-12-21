@@ -1,8 +1,8 @@
 {
-  "version": "1.209",
+  "version": "1.212",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "3b30a0e4e6d69b9dd78fbefe2800ace309eb5050b5862008dcbc56cf48259f41",
-  "size": 12808704,
-  "notes": "Bank: month-by-month chain with Tally's own opening for the first month; voucher Print \u0026 Share menu; reminder text on screen; phone header no longer squeezes the company name."
+  "sha256": "08eb27bc77b81baacd1140494d778fe7596d560094112a6d7d4662080577d1bf",
+  "size": 12832256,
+  "notes": "Bill weights: every bag weight under the item, six per line, plus Gross Wt / less / Net Wt, on the PC bill and both phone bills. Saved ledger openings. Bank month chain."
 }
