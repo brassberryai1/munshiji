@@ -1,0 +1,296 @@
+//go:build !console
+
+package main
+
+// 1.95: phone se aayi entries cloud ke raaste.
+//
+// Jab phone dukaan ke bahar hota hai to wo PC tak nahi pahunch sakta. Aisa
+// waqt me entry cloud me "pending" bankar baithti hai, aur PC jab bhi sync
+// karta hai (ya inbox kholta hai) use utha kar apni approval list me daal
+// deta hai. PC hi decide karta hai - Tally me kuch bhi apne aap nahi jaata.
+// Owner ke reject karne par kaaran wahin cloud me wapas likha jaata hai,
+// taaki phone par dikhe.
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+)
+
+type fbDoc struct {
+	Name   string                     `json:"name"`
+	Fields map[string]json.RawMessage `json:"fields"`
+}
+
+func fbFieldStr(d fbDoc, k string) string {
+	raw, ok := d.Fields[k]
+	if !ok {
+		return ""
+	}
+	var v struct {
+		StringValue *string  `json:"stringValue"`
+		DoubleValue *float64 `json:"doubleValue"`
+		IntValue    *string  `json:"integerValue"`
+	}
+	if json.Unmarshal(raw, &v) != nil {
+		return ""
+	}
+	if v.StringValue != nil {
+		return *v.StringValue
+	}
+	if v.DoubleValue != nil {
+		return fmt.Sprintf("%v", *v.DoubleValue)
+	}
+	if v.IntValue != nil {
+		return *v.IntValue
+	}
+	return ""
+}
+
+func fbFieldNum(d fbDoc, k string) float64 {
+	var v struct {
+		DoubleValue  *float64 `json:"doubleValue"`
+		IntegerValue *string  `json:"integerValue"`
+	}
+	raw, ok := d.Fields[k]
+	if !ok {
+		return 0
+	}
+	if json.Unmarshal(raw, &v) != nil {
+		return 0
+	}
+	if v.DoubleValue != nil {
+		return *v.DoubleValue
+	}
+	if v.IntegerValue != nil {
+		var f float64
+		fmt.Sscanf(*v.IntegerValue, "%g", &f)
+		return f
+	}
+	return 0
+}
+
+func fbDocID(name string) string {
+	if i := strings.LastIndex(name, "/"); i >= 0 {
+		return name[i+1:]
+	}
+	return name
+}
+
+// fbListPending: cloud me jo entries abhi bhi "pending" hain.
+func fbListPending(tok, project string) ([]fbDoc, error) {
+	u := "https://firestore.googleapis.com/v1/projects/" + project +
+		"/databases/(default)/documents/entries?pageSize=100"
+	req, err := http.NewRequest("GET", u, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+tok)
+	resp, err := (&http.Client{Timeout: 30 * time.Second}).Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("the cloud could not be reached: %v", err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if resp.StatusCode == 404 {
+		return nil, nil // abhi koi entry nahi
+	}
+	if resp.StatusCode/100 != 2 {
+		return nil, fmt.Errorf("the cloud refused the list: %s", strings.TrimSpace(string(b)))
+	}
+	var out struct {
+		Documents []fbDoc `json:"documents"`
+	}
+	if err := json.Unmarshal(b, &out); err != nil {
+		return nil, fmt.Errorf("the cloud sent something unexpected")
+	}
+	keep := []fbDoc{}
+	for _, d := range out.Documents {
+		if fbFieldStr(d, "status") == "pending" {
+			keep = append(keep, d)
+		}
+	}
+	return keep, nil
+}
+
+// fbPatchEntry: us entry par haal likhna (in_pc, rejected + kaaran).
+func fbPatchEntry(tok, project, id string, fields map[string]string) error {
+	fs := map[string]interface{}{}
+	for k, v := range fields {
+		fs[k] = map[string]string{"stringValue": v}
+	}
+	body, _ := json.Marshal(map[string]interface{}{"fields": fs})
+	// updateMask ke bina PATCH poora document badal deta hai; isliye sirf
+	// likhe hue field bheje jaate hain aur baaki chune hue field bachte hain.
+	keys := []string{}
+	for k := range fields {
+		keys = append(keys, "updateMask.fieldPaths="+k)
+	}
+	u := "https://firestore.googleapis.com/v1/projects/" + project +
+		"/databases/(default)/documents/entries/" + id + "?" + strings.Join(keys, "&")
+	req, err := http.NewRequest("PATCH", u, bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+tok)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := (&http.Client{Timeout: 30 * time.Second}).Do(req)
+	if err != nil {
+		return fmt.Errorf("the cloud could not be reached: %v", err)
+	}
+	defer resp.Body.Close()
+	rb, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode/100 != 2 {
+		return fmt.Errorf("the cloud refused it: %s", strings.TrimSpace(string(rb)))
+	}
+	return nil
+}
+
+// fbPullEntries: pending entries inbox me. Jitni aayi, utni batata hai.
+func fbPullEntries() (int, error) {
+	st.mu.Lock()
+	on := st.settings.FBOn
+	st.mu.Unlock()
+	if !on {
+		return 0, nil
+	}
+	k, err := fbLoadKey()
+	if err != nil {
+		return 0, err
+	}
+	tok, err := fbAccessToken(k)
+	if err != nil {
+		return 0, err
+	}
+	docs, err := fbListPending(tok, k.ProjectID)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, d := range docs {
+		id := fbDocID(d.Name)
+		var lines []phoneLine
+		if raw := fbFieldStr(d, "lines"); raw != "" {
+			json.Unmarshal([]byte(raw), &lines)
+		}
+		// 1.204: phone entry ko band lifafe me bhejta hai. Kholna yahin hota
+		// hai; khol na sake to entry inbox me nahi jaati - adhoora data nahi.
+		if blob := fbFieldStr(d, "blob"); blob != "" {
+			plain, derr := decryptPairBlob(blob)
+			if derr != nil {
+				logSync("Cloud entry " + id + ": " + derr.Error())
+				continue
+			}
+			var m map[string]interface{}
+			if json.Unmarshal(plain, &m) != nil {
+				logSync("Cloud entry " + id + ": the opened envelope was not readable")
+				continue
+			}
+			pe := phoneEntryFromPairMap(m)
+			pe.ID = "fb-" + id
+			pe.From = "phone"
+			pe.ReceivedAt = nowStamp()
+			pe.Source = "cloud"
+			pe.How = "cloud"
+			pe.CloudDoc = id
+			fresh, err := addPhoneEntry(pe)
+			if err != nil {
+				return n, err
+			}
+			fbPatchEntry(tok, k.ProjectID, id, map[string]string{
+				"status": "in_pc", "pc_at": nowStamp(),
+			})
+			if fresh {
+				n++
+				say("Phone entry from the cloud (locked envelope):", pe.Type, pe.Party)
+				autoWriteEntry(pe)
+			}
+			continue
+		}
+		typedAt := fbFieldStr(d, "created_at")
+		if typedAt == "" {
+			typedAt = nowStamp()
+		}
+		e := phoneEntry{
+			ID: "fb-" + id, From: "phone", TypedBy: fbFieldStr(d, "typed_by"),
+			TypedAt: typedAt, ReceivedAt: nowStamp(),
+			Device: strings.TrimSpace(fbFieldStr(d, "device")),
+			// Source cloud hai - inbox par saaf dikhe ki ye dukaan ke bahar se
+			// aayi thi, PC ke WiFi se nahi.
+			Source: "cloud", How: "cloud",
+			Type: fbFieldStr(d, "type"), TypeKey: fbFieldStr(d, "type_key"),
+			Date: fbFieldStr(d, "date"), Party: fbFieldStr(d, "party"),
+			Amount: fbFieldNum(d, "amount"), Narration: fbFieldStr(d, "narration"),
+			Lines: lines, CloudDoc: id,
+		}
+		// 1.184: phone par chune gaye bill (Tally ke khule bill) aur on-account hissa.
+		if rawBills := fbFieldStr(d, "bills"); rawBills != "" {
+			var bl []phoneBill
+			if json.Unmarshal([]byte(rawBills), &bl) == nil {
+				e.Bills = bl
+			}
+		}
+		e.BillTotal = fbFieldNum(d, "bill_total")
+		e.OnAccount = fbFieldNum(d, "on_account")
+		// 1.186: cash ya bank, aur bank ka instrument + number.
+		e.Through = fbFieldStr(d, "through")
+		e.BankLedger = fbFieldStr(d, "bank_ledger")
+		e.Instrument = fbFieldStr(d, "instrument")
+		e.InstrumentRef = fbFieldStr(d, "instrument_ref")
+		e.InstrumentDate = fbFieldStr(d, "instrument_date")
+		fresh, err := addPhoneEntry(e)
+		if err != nil {
+			return n, err
+		}
+		// Cloud par nishaan, taaki agli baar phir se inbox me na aaye.
+		fbPatchEntry(tok, k.ProjectID, id, map[string]string{
+			"status": "in_pc", "pc_at": nowStamp(),
+		})
+		if fresh {
+			n++
+			say("Phone entry from the cloud:", e.Type, e.Party)
+			autoWriteEntry(e)
+		}
+	}
+	if n > 0 {
+		fbNote(true, fmt.Sprintf("took %d phone %s from the cloud", n, plural2(n, "entry", "entries")))
+	}
+	return n, nil
+}
+
+// fbPushEntryState: PC par jo hua (rad / theek kiya / likh diya) wo cloud par
+// wapas, taaki phone par wahi dikhe.
+func fbPushEntryState(docID string, fields map[string]string) {
+	if strings.TrimSpace(docID) == "" {
+		return
+	}
+	st.mu.Lock()
+	on := st.settings.FBOn
+	st.mu.Unlock()
+	if !on {
+		return
+	}
+	go func() {
+		defer func() { recover() }()
+		k, err := fbLoadKey()
+		if err != nil {
+			return
+		}
+		tok, err := fbAccessToken(k)
+		if err != nil {
+			return
+		}
+		fbPatchEntry(tok, k.ProjectID, docID, fields)
+	}()
+}
+
+func plural2(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
+}

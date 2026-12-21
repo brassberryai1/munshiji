@@ -1,0 +1,63 @@
+# Dummy books: the answers, fixed before the app runs
+
+Company Sample Traders, books 01-04-2026 to 31-03-2027, ten vouchers, all in
+April 2026. The closings are worked out in mock-tally.py from the openings plus
+the vouchers, so the books reconcile: debits 24,07,250.00, credits 24,07,250.00.
+
+## Ledger closings
+
+| Ledger | Group | Opening | Closing |
+| --- | --- | --- | --- |
+| Capital Account | Capital Account | 9,00,000.00 Cr | 9,00,000.00 Cr |
+| Fixed Assets | Fixed Assets | 20,76,250.00 Dr | 20,76,250.00 Dr |
+| Sample Bank | Bank Accounts | 2,50,000.00 Dr | 10,70,000.00 Cr |
+| Cash | Cash-in-Hand | 25,000.00 Dr | 53,000.00 Dr |
+| Debtor One | Sundry Debtors | 4,39,000.00 Dr | 84,000.00 Dr |
+| Debtor Two | Sundry Debtors | 1,66,750.00 Dr | 16,000.00 Dr |
+| Creditor One | Sundry Creditors | 16,00,000.00 Cr | 2,21,000.00 Cr |
+| Creditor Two | Sundry Creditors | 5,00,000.00 Cr | 20,000.00 Cr |
+| CGST | Duties & Taxes | 0 | 4,625.00 Cr |
+| SGST | Duties & Taxes | 0 | 4,625.00 Cr |
+| Sales Accounts | Sales Accounts | 0 | 1,85,000.00 Cr |
+| Purchase Accounts | Purchase Accounts | 0 | 1,21,000.00 Dr |
+| Rent | Indirect Expenses | 0 | 12,000.00 Dr |
+| Stock-in-Hand | Stock-in-Hand | 37,000.00 Dr | 37,000.00 Dr |
+| Ungrouped A | (none) | 5,000.00 Dr | 5,000.00 Dr |
+| Ungrouped B | (none) | 3,000.00 Dr | 3,000.00 Dr |
+| Ungrouped C | (none) | 2,000.00 Cr | 2,000.00 Cr |
+
+Seventeen ledgers, three with no group.
+
+## Vouchers, all April 2026
+
+RCT/001 02-04 Sample Bank Dr 4,00,000 / Debtor One Cr 4,00,000
+RCT/002 05-04 Sample Bank Dr 2,00,000 / Debtor Two Cr 2,00,000
+RCT/003 08-04 Sample Bank Dr 60,000 / Debtor One Cr 60,000
+RCT/004 10-04 Cash Dr 40,000 / Debtor Two Cr 40,000
+PMT/001 12-04 Creditor One Dr 15,00,000 / Sample Bank Cr 15,00,000
+PMT/002 15-04 Creditor Two Dr 4,80,000 / Sample Bank Cr 4,80,000
+PMT/003 18-04 Rent Dr 12,000 / Cash Cr 12,000
+INV/001 20-04 Debtor One Dr 1,05,000 / Sales 1,00,000 / CGST 2,500 / SGST 2,500
+INV/002 22-04 Debtor Two Dr 89,250 / Sales 85,000 / CGST 2,125 / SGST 2,125
+PUR/001 24-04 Purchase Accounts Dr 1,21,000 / Creditor One Cr 1,21,000
+
+## What each screen must show
+
+| Screen | Expected |
+| --- | --- |
+| Dashboard, whole books | 10 vouchers, total 30,07,250.00, sales 1,85,000.00, purchase 1,21,000.00, bank receipts 6,60,000.00, payments 19,92,000.00 |
+| Dashboard, April 2026 | the same figures, each tile labelled April 2026 |
+| Sales | 2 bills, 1,85,000.00 |
+| Purchase | 1 bill, 1,21,000.00 |
+| Receipts | 2 parties, 4 bills, 7,00,000.00 in all (every receipt here is from a party; the 40,000.00 cash receipt is a party receipt too, so this is not the bank-only 6,60,000.00 of the dashboard tile) |
+| Payments | 2 parties, 2 bills, 19,80,000.00 in all (15,00,000.00 to Creditor One and 4,80,000.00 to Creditor Two; the 12,000.00 cash rent payment is left out because its head is not a sundry creditor, and the screen says so) |
+| Cash | opening 25,000.00 Dr, in 40,000.00, out 12,000.00, closing 53,000.00 Dr |
+| Bank (Sample Bank) | opening 2,50,000.00 Dr, debit 6,60,000.00, credit 19,80,000.00, closing 10,70,000.00 Cr; last running balance equals the closing |
+| Bank with MOCK_OPEN=withheld | opening still 2,50,000.00, labelled worked back, closing 10,70,000.00 Cr |
+| Stock | 2 items, 25,000.00 + 12,000.00, total 37,000.00 |
+| Balance Sheet (Schedule III) | assets 22,74,250.00, liabilities 22,22,250.00, the 52,000.00 difference named as the period's profit; ungrouped 8,000.00 Dr and 2,000.00 Cr in the Unclassified heads; nothing left out |
+| Balance Sheet with MOCK_GROUPS=none | the same two totals, everything in the Unclassified heads, and no screen saying nothing was read |
+| Profit & Loss | income 1,85,000.00, expense 1,33,000.00 (purchase 1,21,000.00 + rent 12,000.00), profit 52,000.00 |
+| Trial Balance | 17 ledgers, debits 24,07,250.00, credits 24,07,250.00 |
+| Outstanding | to be received 1,00,000.00 (two debtors), to be paid 2,41,000.00 (two creditors), 3 ledgers named once in the footer as having no head |
+| Phone page | sales 1,85,000.00, purchase 1,21,000.00, receivables 1,00,000.00, payables 2,41,000.00, cash 53,000.00, bank 10,70,000.00 Cr |

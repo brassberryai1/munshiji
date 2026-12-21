@@ -1,0 +1,133 @@
+MUNIMJI - BUILD STATE
+Tree version: 1.174 (AppVersion in build.go; phone/index.html has var BUILD = "1.174").
+
+WHAT 1.174 IS
+The wordmark only. MUNIM in Latin plus जी in Devanagari, one word, same weight
+and colour, no space and no tracking. The M is a raised initial at 1.25em of the
+wordmark size (line-height 1 on its own span so the row does not grow); "UNIM"
+and "जी" are at 1em, so the जी sits with the small letters. All em, so the step
+holds at 17.5px in the sidebar and 16px in the phone header. The string MUNIMजी
+is used for the window title, tab titles, install name, home-screen label and
+both READMEs. The cover image keeps its own artwork (the poster).
+
+WHAT 1.173 IS
+The name only. Munshiji becomes Munimji, MUNIMजी on screen. No data read, no
+structure, no layout changed: the 1.172 shell and the 1.172 figures are the
+1.173 figures.
+
+- The exe is still Munshi.exe and the data folder path is unchanged, on purpose:
+  the updater finds the old binary by that name, and a moved data folder reads
+  as lost books. The visible name is the window title, the shortcut and the
+  wordmark.
+- The Drive inbox folder keeps its old name because it is matched by name in his
+  Drive; the old "Munshiji" Run value is now cleaned up on first run.
+- The wordmark is Mukta ExtraBold 800, subset and embedded in the page as a data
+  URI, so it renders offline on the PC and on the phone without installing
+  anything. letter-spacing 0, line-height 1.5 (the ु needs the room).
+
+WHAT 1.172 IS
+The new shell, depth level 3, across every screen, plus the Dashboard laid out to
+the two deep renders. One design, light and dark as a mode switch in the top bar.
+Structure and paint only: no data read was changed.
+
+Shell (ui.html)
+- Navy sidebar, flush left, 22px radius on the meeting edge, wordmark and company
+  card at the top, one group of the menu at a time, an Outstanding card and Log out
+  pinned at the foot.
+- Group strip above the page: BOOKS / REPORTS / SETTINGS / SYNC. The strip decides
+  which group the sidebar lists; opening a book or a report follows the group.
+- Top bar: search (Enter opens the Search screen with the words typed), the light /
+  dark switch (drives the same setting the Settings screen writes), bell, the pink
+  "+" key, the user's initials and the version chip.
+- Page head on every screen: 26px bold title, caption under it, screen tools right.
+- Cards: page #CFC8E0 light / #070C1B dark, card #FFFFFF / #22315C, 2px light top
+  edge and 2px dark bottom edge, the level-3 shadow stack.
+- Tables: 10.5px letter-spaced headers, 15px rows, engraved separators, no zebra.
+- Books: list card + detail card side by side; title moved out of the card onto the
+  page; every row 47px.
+- Settings: one card per accordion row (a missing </div> in the old markup had
+  merged nine rows into one card; that is fixed).
+- Phone page: navy bottom bar with four slots (Dashboard / Books / Reports / More),
+  Books and More open sheets over the content, 104px bottom clearance, same tokens
+  and the same level-3 depth.
+
+Dashboard
+- Cash & Bank (3/5) with sparkline, Sales (2/5) with month bars, three tiles
+  (Purchases, Receipts, Outstanding), the ageing dial (2/5) with its four-step
+  legend, the profit card (3/5), Top parties and This sync.
+- Every figure comes from fields the dashboard payload already carried
+  (/api/dashboard: cash_bank, dash.books.totals, dash.counts, debtors, creditors,
+  sales_monthly, purchases_monthly, pnl, party_balances). No new request, no new
+  endpoint, no re-read of Tally.
+- Where the payload has only one month, the chart says so in words instead of
+  drawing a single bar: "One month in this sync, so there is no trend line yet."
+
+WHAT IS STILL ON THE OLD LOOK
+- Nothing on the desktop screens: every section shares the shell and the card, table
+  and pill components, so the paint lands everywhere at once.
+- The phone's dark home screen keeps its own (Pocket CFO) layout; the shell, the
+  strip and the bar are the new design, the dark card colours are mapped but that
+  home layout is not redrawn to the light one.
+- Settings still lists the six old colourways. The picker is hidden in this build
+  because the design is now one palette with two modes; the stored theme value is
+  untouched.
+
+
+WHAT CHANGED AFTER THE FIRST 1.172 PASS (still 1.172, not yet shipped)
+1. Day Book voucher amount (reply.go, dash.go). The row's AMOUNT was the largest
+   AMOUNT tag in the voucher block, which on a book shaped like his is the party's
+   running balance (41,48,525.36), not the voucher amount. The amount now comes from
+   the voucher's own ledger lines: the sum of both sides / 2, needing at least two
+   lines. Where a voucher has no lines the register figure is kept and the dashboard
+   note says so in words. Proven on the stress fixture (MOCK_ROW_AMT=balance): every
+   figure identical to the normal fixture, bogus balance nowhere.
+2. Phone home (phone/index.html). One column of cards to the phone render: the four
+   figures in one card at 32px, the ageing ring with its four-step legend, the profit
+   card, the top party, then the key metrics one scroll down. Same for light and
+   dark; no data read changed.
+
+3. Phone and PC agree (phone/index.html, ui.html). The phone was subtracting GST
+   from Sales and printing 1,85,000 where the PC printed 1,94,250. The phone now
+   reads the same field with no subtraction, and both screens say "incl. GST" under
+   Sales and Purchases. Cash & Bank, Sales, Purchases, Receipts and Outstanding were
+   checked on both screens from the same sync; the table is in WHAT-WAS-CHECKED.txt.
+4. Balance sheet read (main.go). Five more of Tally's own primary group names are
+   known, so a ledger in Loans (Liability), Branch/Divisions, Suspense A/c, Profit &
+   Loss A/c or Misc. Expenses (Asset) is no longer silently left out. Every ledger
+   with a balance writes one log line - group as Tally sent it, primary resolved,
+   side, balance with paise, cashbank yes/no - first 40 only. The sheet now carries
+   paise instead of rounding to whole rupees, through a type of its own, so every
+   other screen still holds whole rupees. Fixture mode MOCK_BS=1 exercises the group
+   path; totals come out 23,46,960.90 against 23,98,960.90.
+5. Phone balance sheet shows paise (phone/index.html). That screen's job is to show
+   whether the two sides agree, so it formats to the paisa; the phone's tiles stay in
+   whole rupees on purpose.
+
+BUILD AND TEST (Go 1.x, no cgo, no external modules)
+  go test ./...                 # green
+  GOOS=windows GOARCH=amd64 go build -ldflags="-s -w -H=windowsgui" -o Munshi.exe .
+  go build -o /tmp/Munshi . && /tmp/Munshi        # app on http://127.0.0.1:8090
+Version lives in build.go (var AppVersion) and phone/index.html (var BUILD).
+
+FIXTURE
+  dummybooks/mock-tally.py  - fake Tally on 127.0.0.1:9000. Modes at the top of the
+  file: MOCK_SIGN=cr, MOCK_VCH_LINES=1, MOCK_ROW_AMT=balance, MOCK_BILLS=1, and the
+  older nasty/UDF/extra modes. dummybooks/ANSWERS.md has the arithmetic.
+  Run: python3 dummybooks/mock-tally.py, then the app with HISAB_DATA_DIR pointing at
+  a scratch folder; sync with
+    POST /api/sync {"company":"Sample Traders","mode":"full"}
+  Screens: /#dashboard, /#book=sales, /#book=out, /#settings, /#sync, /#book=bank,
+  /?mode=dark for dark. Phone: /phone/?pair=<4 digit code from /api/phone/info>,
+  /phone/?theme=th-dark, /phone/?sheet=books.
+
+FIRST TEN MINUTES
+- Do not compile, load or run Rajiv's own TDL. Read it as text only.
+- Any request-shape change can raise a popup on his TallyPrime. Adding fields needs
+  explicit approval.
+- Parse Tally by element name, never by position.
+- Never show a number the app did not compute, and never state a reason it did not
+  verify.
+- ui.html is one file with several inline scripts; a syntax error kills the page
+  silently. TestUIScriptsParse must stay green.
+- The write path to Tally stays OFF in shipped builds.
+- Delivery shape: zip, one top folder, exe + both READMEs + phone/ + WHAT-WAS-CHECKED.txt.

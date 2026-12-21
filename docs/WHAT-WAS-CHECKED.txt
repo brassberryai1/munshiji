@@ -1,0 +1,1251 @@
+
+
+================================================================
+1.139 - 18 Dec 2026, 5:15am
+================================================================
+
+WHAT THIS BUILD CHANGES
+
+1. The TDL expression fix. Tally's own reference (Symbols and Prefixes) says a
+   single $ reads a method of the object and $$ calls a function. Our group
+   report asked for $$Name and $$_PrimaryGroup, which asks Tally to run a
+   function called Name; no such function exists. Both are now single-$
+   ($Name), the _PrimaryGroup field is gone from the report, and the parent
+   condition is the expression two working tools use:
+   if $$IsEqual:$Parent:$$SysName:Primary then "" else $Parent
+2. Every request is now checked before it is sent: a $$ that is not a Tally
+   function, or a function written with one $, stops the request with a line
+   naming the field. The check runs on all 13 request shapes we build.
+3. A group with no parent of its own (a top-level group) now stays in the group
+   list instead of being dropped. Before, every ledger sitting directly under a
+   top-level group looked like it had a group Tally never sent.
+4. The parent rule. A root marker ("Primary") is blanked. A group Tally sent but
+   which is not in Tally's own group list is left unclassified, keeps the group
+   name Tally sent, and gets one line on the Balance Sheet, Profit & Loss and
+   Trial Balance. A missing group export can no longer move a figure quietly.
+5. The balance line no longer says one thing and does another. Above 500 ledgers
+   the collection's closing balances are set aside (the names stay for grouping)
+   and the sync says so; no figure is used behind the line's back.
+6. If Tally answers the one-day Day Book probe with vouchers from outside that
+   day, the app no longer throws the whole reply away. It asks for the whole
+   period once, keeps what is inside the period, and says how many it left out.
+
+WHAT THE FIXTURES PROVE (Go tests, hand-written data, no Tally involved)
+
+- A field reference written with $$ is caught, and a function written with one
+  $ is caught.
+- The report we build carries $Name, the $$IsEqual parent expression, and no
+  $$ on a method name.
+- The ledger collection no longer asks a Ledger for _PrimaryGroup.
+- A "Primary" parent is treated as root and is NOT reported as unresolved.
+- A parent that is absent from the group list keeps its own text, is reported as
+  unclassified, and the note names it; a resolved parent is not named.
+- With no group list at all, nothing is called unresolved.
+- A voucher outside the period is dropped and counted; the ones inside survive.
+- Above the ledger limit, the collection's balance is set aside and the row
+  stays a ledger row.
+
+WHAT THE DUMMY RUN PROVES (fake Tally on port 9000, known books)
+
+Screen                          Expected                      Shown in 1.139               Pass
+Balance Sheet (Schedule III)    22,22,250.00 / 22,74,250.00    22,22,250.00 / 22,74,250.00  pass
+Balance Sheet (plain)           Assets 22,74,250.00            Assets 22,74,250.00          pass
+                                Liabilities 22,22,250.00       Liabilities 22,22,250.00     pass
+Profit & Loss                   1,85,000.00 / 1,33,000.00     1,85,000.00 / 1,33,000.00    pass
+                                profit 52,000.00               profit 52,000.00
+Trial Balance                   12 rows, Dr = Cr = 24,07,250   12 rows, Dr = Cr = 24,07,250 pass
+Outstanding                     1,00,000.00 to be received     1,00,000.00                  pass
+Bank                            5 vouchers                     5 vouchers                   pass
+Sales (bill wise)               2 bills, 1,94,250.00           2 bills, 1,94,250.00         pass
+Fixture: root marker            blanked, no unresolved line    no unresolved line           pass
+Fixture: unresolved parent      kept as text + one line        "1 ledger carries a group     pass
+                                naming the ledger              that Tally's group list did
+                                                               not include (Rent)"
+Fixture: out-of-period vouchers 12 sent, 10 kept               10 saved, 02-Apr to 24-Apr   pass
+Groups read from Tally          13 groups with their parents   13                           pass
+
+WHAT ONLY HIS MACHINE CAN PROVE
+
+- That his TallyPrime answers the group report now that the fields are written
+  correctly. The dummy Tally answers no TDL report at all, so the dummy run
+  exercises the fallback path only.
+- That his TallyPrime returns a group for each ledger. The answer is the line
+  "Groups read from Tally: N of M".
+
+NOT IN THIS BUILD
+
+- Group balances as the balance source. A current, maintained Tally tool asks a
+  Group collection for OpeningBalance and ClosingBalance as ordinary fields; we
+  have never asked for those, and it is the next thing to try. Trial Balance
+  stays the balance source in 1.139.
+- Group Nature / IsRevenue / IsDeemedPositive as the Balance Sheet classifier.
+  Our Profit & Loss classification is still by group name. Named here so it is
+  not mistaken for done.
+
+
+================================================================
+1.140 - 18 Dec 2026, 5:30am
+================================================================
+
+WHAT THIS BUILD CHANGES
+
+1. The group list is asked for as a plain COLLECTION with TYPE Group and a
+   FETCH of plain field names - no report, no dollar signs - which is the shape
+   two working Tally tools send (TallyPy tally_ledgers.py line 161 and
+   tally-mcp-server definition.mts). It asks for Name, Parent, Nature,
+   IsRevenue, IsDeemedPositive, AffectsGrossProfit, OpeningBalance and
+   ClosingBalance. We had never asked a group for a balance.
+2. The ledger list gets the same plain collection (Name, Parent) as its first
+   fallback: built-in List of Ledgers, then this, then the report, then the
+   older native request.
+3. Nothing the screens compute changes. The group balances are read, counted
+   and logged; they are not used for any figure yet.
+
+WHAT THE FIXTURES PROVE (Go tests, hand-written replies)
+
+- A group reply is read by element name: parent, and the closing balance where
+  one is sent. "Primary" and a blank both come back as root. A top-level group
+  stays in the list instead of being dropped.
+- A ledger reply gives name and parent; a ledger with no parent and a ledger
+  whose parent is a root marker are both left out.
+- Both requests carry the fields the working tools ask for, carry no REPORT,
+  pass the TDL expression check and pass the pre-send check.
+
+WHAT THE DUMMY RUN PROVES (fake Tally on port 9000)
+
+- The fetch route answers: 13 groups with their parents, and a closing balance
+  for all 13. Sample of what was read: Bank Accounts 10,70,000.00 Cr, Capital
+  Account 9,00,000.00 Cr, Cash-in-Hand 53,000.00 Dr, Duties & Taxes 9,250.00 Cr.
+- Ledger parents still come from the built-in ledger list when it answers
+  (14 of 17 ledgers), which is the intended order.
+- Every screen is unchanged from 1.139: Schedule III 22,22,250.00 /
+  22,74,250.00, plain Balance Sheet the same, Profit & Loss 1,85,000.00 /
+  1,33,000.00 / 52,000.00, Trial Balance 12 rows Dr = Cr = 24,07,250.00,
+  Outstanding 1,00,000.00, Sales 2 bills 1,94,250.00, Bank 5 vouchers.
+- The mock's group balances are its own figures, written down in ANSWERS.md,
+  and prove only that we read what was sent. They are not his books.
+
+WHAT ONLY HIS MACHINE CAN PROVE
+
+- That his TallyPrime answers a plain Group collection at all, and that it
+  sends a closing balance with it. The line to read in the sync log is
+  "Groups: fetch sent N groups with their parents" followed by
+  "Groups: fetch also sent a closing balance for M of them".
+
+NOT IN THIS BUILD
+
+- Using group balances as the Balance Sheet source. Read and counted only.
+- Classification by Nature / IsRevenue / IsDeemedPositive. Read, not used yet.
+- The voucher UDFs (broker name, brokerage, transport, weights) - that is the
+  next build, with its own table.
+
+
+================================================================
+1.141 - 18 Dec 2026, 5:35am
+================================================================
+
+WHAT THIS BUILD CHANGES
+
+Field names taken from his own TDL files, not from guesses:
+
+1. Broker name: VCHSalesmanName first (Salesman1.txt line 161-175, the field
+   typed on the voucher), then MSVCHSalesman (line 444, the register's copy of
+   the same value). SalesmanName is the Broker Master's own name field and is
+   only a fallback. The old list led with SALESMANNAME and carried
+   SVCHSALESMANNAME / SVCHSalesmanName, which appear nowhere in his fourteen
+   files - the letters only occur inside MSVCHSalesman.
+2. A field's own system name is no longer a value. When a UDF was never filled
+   Tally can return the field's name instead of a blank; his TDL guards this
+   with $$IsSysName, and the app now refuses a value equal to its own field
+   name. Before, that could print "Broker Name: VCHSalesmanName".
+3. Freight: TDLFREIGHT ("for Dalali.txt" line 46). The app had been looking for
+   DLFREIGHT, which is not the field name.
+4. Transport and destination: BasicShippedBy and BasicFinalDestination
+   (spicehouse.txt lines 113 and 117), the voucher's own despatch fields. They
+   were not read at all before.
+
+WHAT THE FIXTURES PROVE (Go tests, hand-written replies)
+
+- The broker is taken from VCHSalesmanName, and from MSVCHSalesman when that is
+  the only one present.
+- A value equal to its own field name is refused, in both the UDF-wrapped and
+  the plain-tag form.
+- Freight is read from TDLFREIGHT.
+- Transport and destination are read from BasicShippedBy and
+  BasicFinalDestination.
+- The voucher built from those replies carries broker, transport and
+  destination, and the printed invoice HTML contains all three.
+
+WHAT THE DUMMY RUN PROVES (fake Tally on port 9000, MOCK_UDF=1)
+
+- The saved voucher now carries: SALESMANNAME "Ramesh Dalal" (from
+  VCHSalesmanName), DLFREIGHT "740.00" (from TDLFREIGHT), Transport
+  "Bombay Transport" and Destination "Surat".
+- Every screen unchanged: Schedule III 22,22,250.00 / 22,74,250.00, plain
+  Balance Sheet the same, Profit & Loss 1,85,000.00 / 1,33,000.00 /
+  52,000.00, Trial Balance 12 rows Dr = Cr = 24,07,250.00, Outstanding
+  1,00,000.00, Sales 2 bills 1,94,250.00, Bank 5 vouchers.
+
+WHAT WAS NOT CHECKED IN THIS RUN, stated plainly
+
+- The bill pane on the PC screen was not re-opened to read the broker line with
+  my own eyes in this run: the browser probe could not select a bill row. What
+  is proven instead is stronger at the code level - the voucher carries the
+  values and the printed invoice HTML contains them - but the screen itself is
+  unverified here and is the first thing to check on his machine.
+- Weights were already read (bags.go: SHGRANDTOTAL, SHWEIGHTLESS,
+  SHWEIGHTLESST, VMETERTOTAL with the source of each recorded), which matches
+  his TDL exactly. No change was needed there.
+- Brokerage is still taken from the Dalali ledger lines, which is what his own
+  TDL does. DDINV_Brokerrate is not used yet.
+
+WHAT ONLY HIS MACHINE CAN PROVE
+
+- That his TallyPrime sends these UDFs in a Day Book reply. The files prove the
+  fields exist and what they are called; the reply is only provable there.
+
+
+================================================================
+1.142 - 18 Dec 2026, 5:42am
+================================================================
+
+WHAT THIS BUILD CHANGES
+
+Tally encodes some characters in the XML it sends: an apostrophe arrives as
+&#39;, and it sometimes sends a control character as &#4;. Our reader only
+understood the five named entities (&amp; &lt; &gt; &quot; &apos;), so those
+came through literally. A ledger named "Ungrouped's A" was shown on the Trial
+Balance as "Ungrouped&#39;s A&#4;".
+
+Now: numeric entities are decoded (decimal and hex), a control character is
+dropped, and text that only looks like an entity stays text ("&amp;#39;" still
+means the characters &#39;, not an apostrophe). Applied at the three places a
+reply turns into rows: collection rows, tagged rows, and the report display
+(DSP) shape.
+
+HOW IT WAS FOUND
+
+Not by reading code. TallyHub's mock server deliberately sends the shapes that
+break parsers, so I added its three to our dummy books behind MOCK_NASTY:
+  enc  - a reply in UTF-16LE with a BOM
+  ctl  - a value carrying &#4;
+  ent  - a name carrying &#39; and &#4;
+  nest - a nested UDF list: <UDF:VMETER.LIST><UDF:VMETER>50</UDF:VMETER></UDF:VMETER.LIST>
+  unset- a UDF sent but never filled
+Two of them changed nothing: UTF-16 was already decoded (the company name came
+out as "Sample Traders" from a UTF-16 reply), and the nested UDF list is not
+read at all rather than read wrongly. The entity shape found the bug above.
+
+WHAT THE FIXTURES PROVE
+
+- &#39; and &#x27; become an apostrophe; &#4; disappears; a literal "&amp;#39;"
+  stays as the characters; tab survives.
+- A control character is dropped from a name.
+- A ledger reply whose name carries both an entity and a control character is
+  read, and keyed by the clean name.
+
+WHAT THE DUMMY RUN PROVES
+
+- With MOCK_NASTY=ent the Trial Balance now shows "Ungrouped's A", where it
+  showed "Ungrouped&#39;s A&#4;" before the fix.
+- With MOCK_NASTY=enc,ctl,nest,unset the sync completes normally: company name
+  "Sample Traders" from a UTF-16 reply, 13 groups, 13 group balances, nothing
+  unclassified.
+- Every screen unchanged: Schedule III 22,22,250.00 / 22,74,250.00, plain
+  Balance Sheet the same, Profit & Loss 1,85,000.00 / 1,33,000.00 /
+  52,000.00, Trial Balance 12 rows Dr = Cr = 24,07,250.00, Outstanding
+  1,00,000.00, Sales 2 bills 1,94,250.00, Receipts 4 bills 7,00,000.00,
+  Bank 5 vouchers.
+
+NOT IN THIS BUILD
+
+- Party city (EIBuyercityname). Confirmed from his files as a LEDGER-level UDF,
+  declared in ledgercity.txt line 72 as String : 921 and added to the ledger's
+  mailing-address part in spicehouse.txt line 255; the voucher only pulls it by
+  reference ($EIBuyercityname:Ledger:$PartyLedgerName). We do not ask any ledger
+  for it yet, so nothing carries it. That is the next build.
+
+
+================================================================
+1.143 - 18 Dec 2026, 6:15am
+================================================================
+
+TWO THINGS IN THIS BUILD
+
+1. CONFIRMATION: the SMALL_BOOK_LEDGERS log-line defect is fixed, and this
+   build proves it end to end rather than by reading the code.
+   The defect (1.138): main.go logged "more than the 500 this app will take
+   closing balances for; not using it" and then used the collection's balances
+   anyway, with source "List of Accounts".
+   The code now (main.go, collectionTooBig): above the limit it logs "so its
+   closing balances are not used", calls namesWithoutBalances so the rows keep
+   their names and lose their figures, and sets balFrom to empty, so the source
+   line can never say "List of Accounts".
+   Proof with a new fixture (MOCK_BIGBOOK=600 MOCK_NO_TB=1 - 600 ledgers, and a
+   Trial Balance export that answers with nothing):
+     sync-requests.log line 15: "Balances: Trial Balance export - the Trial
+       Balance export carried no ledger with a balance"
+     line 16: "Balances: the collection carried 600 ledgers, more than the 500
+       this app takes closing balances for, so its closing balances are not used"
+     line 18: "Balances: Tally answered the Group Summary request - 600 ledgers
+       with a closing balance"
+     dashboard balance_source: GroupSummary (not List of Accounts)
+     Trial Balance: 600 rows, 0 of them carrying a figure from the collection.
+   So the log line and the behaviour now say the same thing, and no figure is
+   taken from the collection above the limit.
+
+2. A second bug, found by the same fixture: a balance with no "Dr"/"Cr" word
+   next to it was treated as a debit. Tally sends credits as negative numbers,
+   so a creditor read from its own report was placed on the asset side of the
+   Balance Sheet. Fixed in balances.go (sideOfAmount): the word decides when it
+   is there, otherwise the sign does, otherwise debit.
+   Fixture: a DSP reply with "-1600000.00" for a creditor and "439000.00" for a
+   debtor - the creditor must not be Dr.
+   End to end, the 600-ledger run now places Fixed Assets, Debtor One, Cash and
+   Stock on the asset side, and Sample Bank (overdraft), Capital, Creditor One,
+   Creditor Two and CGST on the liability side.
+
+   The fixture also had its own bug, and it is worth naming because it hid the
+   real one for a run: the mock's Trial Balance and Group Summary answers were
+   built from the ledger's opening balance instead of its closing balance, so
+   every row came back with the wrong figure. Fixed in mock-tally.py.
+
+WHAT THE DUMMY RUN PROVES (normal books, unchanged)
+
+Schedule III 22,22,250.00 / 22,74,250.00, plain Balance Sheet the same,
+Profit & Loss 1,85,000.00 / 1,33,000.00 / 52,000.00, Trial Balance 12 rows
+Dr = Cr = 24,07,250.00, Outstanding 1,00,000.00, Sales 2 bills 1,94,250.00,
+Receipts 4 bills 7,00,000.00, Bank 5 vouchers.
+
+NOT IN THIS BUILD
+
+- Party city (EIBuyercityname), the next piece of work.
+- The 1.138 structure document still describes the log-line defect, because it
+  is a 1.138 snapshot. The code has not said that since 1.139.
+
+
+================================================================
+1.144 - 18 Dec 2026, 11:05am
+================================================================
+
+WHAT THIS BUILD CHANGES
+
+The "Ask Arya" tab is now "Ask AI", the blueprint's own wording. The rename is
+not only the label: the tab key, the function behind it, the CSS hooks, the
+navigation table for every theme, both READMEs, and two busy messages that told
+the user to close the other Tally app by name. Nothing in the shipped page or
+the source now carries another product's name.
+
+VERIFIED
+
+- The phone page rendered in a headless browser: tabs read "Home · Books ·
+  Ask AI · Reports · Analysis", the string "arya" does not appear anywhere in
+  the rendered page (search returned -1), and clicking the tab opens a screen
+  titled "Ask AI".
+- That screen says plainly that it is not switched on yet and needs a language
+  model behind it. It is a tab with an honest placeholder, not a working
+  assistant - which is what the blueprint gap list already said.
+- Everything else unchanged: Schedule III 22,22,250.00 / 22,74,250.00, plain
+  Balance Sheet the same, Profit & Loss 1,85,000.00 / 1,33,000.00 /
+  52,000.00, Trial Balance 12 rows Dr = Cr = 24,07,250.00, Outstanding
+  1,00,000.00, Sales 2 bills 1,94,250.00, Bank 5 vouchers.
+
+
+================================================================
+1.145 - 18 Dec 2026, 12:30pm
+================================================================
+
+1. THE BROKER NAME - WHY THE SCREEN SAID "NO BROKER" TEN TIMES
+
+His Brokerage screen listed the fields that DID arrive, and every one of them
+ended in " DESC": VCHSALESMANNAME DESC (10), TDLFREIGHT DESC (10),
+SHGRANDTOTAL DESC (10) and so on. The value was arriving; the name was not
+being recognised. Tally writes a UDF as <UDF:VCHSALESMANNAME.DESC>value</...>
+(or <UDF:VMETER.LIST> with the value inside), and our reader kept the suffixed
+name as the key. Every lookup then asked for "VCHSALESMANNAME" and found only
+"VCHSALESMANNAME.DESC".
+
+Fixed: udfName() strips the Tally suffixes (.DESC, .LIST, and a trailing
+" DESC" / " LIST") before the name is used, on voucher fields and on item
+fields. The screen's own matcher does the same.
+
+PROVED against a reply shaped exactly like his (MOCK_UDF=desc): the voucher now
+carries SALESMANNAME "Ramesh Dalal", TDLFREIGHT "740.00" and SHGRANDTOTAL
+"100.00", where before the same reply gave keys "VCHSALESMANNAME.DESC" and no
+broker at all.
+
+This was possibility (1) from the two I was given: the element arrives with a
+value and our lookup failed. It was not his data.
+
+2. GST v1 IS NOW B2B ONLY, AND SAYS SO
+
+The card no longer promises the B2C summary or the HSN summary: those two
+sections are not drawn, their two counters are gone from the summary row, and
+one line on the card reads "This version reconciles B2B invoices only. B2C
+summary and HSN summary are not covered." The parsers stay in the tree, unused,
+so they can come back when he wants them.
+
+WHAT THE DUMMY RUN PROVES
+
+Every screen unchanged: Schedule III 22,22,250.00 / 22,74,250.00, plain
+Balance Sheet the same, Profit & Loss 1,85,000.00 / 1,33,000.00 / 52,000.00,
+Trial Balance 12 rows Dr = Cr = 24,07,250.00, Outstanding 1,00,000.00, Sales 2
+bills 1,94,250.00, Receipts 4 bills 7,00,000.00, Bank 5 vouchers.
+
+WHAT IS STILL NOT PROVEN
+
+- That his vouchers carry a VALUE in those .DESC elements rather than only the
+  element with the field's own name. The dummy proves the reader now handles
+  his shape; only his next sync proves his data. If the next Brokerage screen
+  still says "no broker", the field is genuinely empty on those vouchers and
+  the answer is his Salesman master or the Dalali ledger line, not this reader.
+
+
+================================================================
+1.146 - 18 Dec 2026, 12:37pm
+================================================================
+
+FROM HIS 1.143 SYNC LOG
+
+1. Trial Balance answered 2,723 bytes and 10 rows for a company with 222
+   ledgers in List of Accounts. We do not cap rows, so the document itself held
+   10: that is the report at summary level, the top groups, not the ledgers.
+   In 1.143 it was not the balance source (the 222-row ledger list was), so it
+   is not the cause of the Rs 1,24,710.90 difference - but it was one step away
+   from becoming one, because a short export used to replace the ledger list
+   wholesale.
+   Fixed: an export carrying fewer than half the ledgers in the list is now
+   rejected as a summary, in one line, and the ledger list's own closing
+   balances are used. The Trial Balance request now also carries EXPLODEFLAG,
+   in case this TallyPrime will hand over the ledgers when asked.
+
+2. Sales Register (2,928 bytes) and Purchase Register (2,936 bytes) answer with
+   no rows on his Tally. They were being asked on every sync, producing two
+   alarming lines and two dead reports. Now they are not asked when the Day Book
+   has carried the vouchers, and one line says so.
+
+WHAT THE FIXTURES PROVE
+
+- MOCK_SHORT_TB=1 (a Trial Balance export with 4 group rows against 17 ledgers):
+  the sync log reads "the Trial Balance export carried 4 rows against 17
+  ledgers in the book, so it is a group summary, not a ledger list; the ledger
+  list's own closing balances are used instead", the source is List of
+  Accounts, and the Trial Balance screen still shows all 17 rows.
+- MOCK_NO_REG=1 (both registers answer with nothing): one line reads "Sales and
+  Purchase Register are not asked for: the Day Book already carried the
+  vouchers from this Tally", and no register request is made.
+
+WHAT THE DUMMY RUN PROVES (normal books)
+
+Schedule III 22,22,250.00 / 22,74,250.00, plain Balance Sheet the same,
+Profit & Loss 1,85,000.00 / 1,33,000.00 / 52,000.00, Trial Balance 12 rows
+Dr = Cr = 24,07,250.00, Outstanding 1,00,000.00, Sales 2 bills 1,94,250.00,
+Receipts 4 bills 7,00,000.00, Bank 5 vouchers.
+
+STILL OPEN
+
+- The "Groups:" line is not in the part of his log he sent. It is further down;
+  asked for the rest of the log rather than guessing.
+
+
+================================================================
+1.147 - 18 Dec 2026, 12:45pm
+================================================================
+
+FROM HIS 1.143 LOG (the part below the fold)
+
+  Groups: fetch sent 29 groups with their parents
+  Groups: fetch also sent a closing balance for 17 of them
+  Balances: Trial Balance export sent 11 ledgers with a closing balance
+  Balances: Tally sent closing balances from its the Trial Balance export report (11 ledgers)
+  Ledger groups: native request sent 191 ledgers with their group
+  Ledger groups: group collection sent 29 groups
+
+1. THE BALANCE SOURCE - the 11 rows. His company has 222 ledgers and the app
+   took the Trial Balance export's 11 rows as the whole book. 1.146's guard
+   rejects exactly this (11 x 2 < 222) and falls back to the 222-row ledger
+   list's own closing balances; 222 is under the 500-ledger limit, so those
+   balances are used rather than set aside. This build adds nothing to that -
+   it makes the outcome readable.
+
+2. THE 31 LEDGERS WITHOUT A GROUP. New line, every sync:
+   "Ledger groups: N of M ledgers in the list carry a group; without one, for
+   example: ..." - so his next log settles whether they are genuinely ungrouped
+   or being lost in the read. On the dummy books it prints "14 of 17 ... without
+   one, for example: Ungrouped A, Ungrouped B, Ungrouped C", which are the three
+   the fixture deliberately leaves ungrouped.
+
+3. NO LINE CAN GO MISSING AGAIN. ensureGroupsLine() runs before the log is
+   written: if no "Groups:" line was logged, one is added saying the group read
+   did not run and why. Twice today a missing line was read as a missing step.
+
+WHAT THE DUMMY RUN PROVES
+
+Balance Sheet 22,74,250.00 / 22,22,250.00, Trial Balance 12 rows
+Dr = Cr = 24,07,250.00, and the log carries the four lines above.
+
+
+================================================================
+1.150 - 18 Dec 2026, 4:36pm
+================================================================
+
+THE PUBLISH BUTTON COULD NOT WORK. Fixed.
+
+Since 1.127 the publish sent the running Munshi.exe along with the phone page,
+so the URL would be a direct download of the app. Google's Spark plan refuses
+executable files, and the whole deploy returned 400 with "Executable files are
+forbidden on the Spark billing plan". Every press of that button failed, on
+every build since 1.127, and nothing on his side could have made it work.
+
+Fixed in three parts:
+  1. the exe is no longer uploaded;
+  2. the upload is an explicit allowlist, not a filter - eight paths, named;
+  3. a pre-flight check runs before any network call and stops with
+     "refusing to publish: <file> is not part of the phone page, so it was not
+     sent" if anything else is in the list.
+
+THE EXACT LIST THAT GOES TO GOOGLE, from the fixture run:
+  /cover.jpg /drive.js /icon-192.png /icon-512.png /index.html
+  /manifest.webmanifest /sw.js /version.json
+Eight paths, no exe. Two tests hold this: one asserts no .exe and nothing
+outside the allowlist, the other feeds it a fake /Munshi.exe and an empty list
+and asserts it refuses and names the file.
+
+NOT CHANGED: nothing else. Same figures, same screens - the full fixture sweep
+was run on this tree and every screen is identical to 1.149.
+
+BUILD FIX, same day, 4:41pm
+
+The exes I built today (1.147 and the first 1.150) were compiled without
+-H=windowsgui, so they carried the CONSOLE subsystem: Windows opens a black
+console window, and double-clicking looks like the program did not start.
+1.149's exe is GUI subsystem, which is why it runs.
+
+Every build from now on uses:
+  GOOS=windows GOARCH=amd64 go build -ldflags="-s -w -H=windowsgui" -o Munshi.exe .
+Checked in the delivered file itself: subsystem = 2 (GUI), size 10,889,216 bytes.
+
+1.151 - STARTUP NOW EXPLAINS ITSELF
+
+A windowed program has no console, so every startup failure printed into
+nothing: he saw "the exe does not run" with no message at all. Now:
+
+- startup.log sits beside Munimji and gets one line per step, flushed as it
+  goes: start, data folder, settings, lock, server, window. A crash leaves the
+  last step visible.
+- Every fatal path shows a Windows message box with the same sentence that went
+  to the log. No silent exit remains in main.
+
+Proof from a real run of this build (Linux rig, same code path):
+
+  16:48:02  v1.151  start: exe ./munshi151 in /tmp/logtest
+  16:48:02  v1.151  data folder ready: /tmp/logtest/Hisab-Private-Data
+  16:48:02  v1.151  settings loaded
+  16:48:02  v1.151  lock held - this copy owns the data folder
+  16:48:02  v1.151  server running at http://127.0.0.1:8090
+  16:48:02  v1.151  window opened
+
+THE EXE IS BUILT AS A WINDOWED PROGRAM, checked in the delivered file:
+  GOOS=windows GOARCH=amd64 go build -ldflags="-s -w -H=windowsgui" -o Munshi.exe .
+  subsystem = 2 (GUI), 10,895,872 bytes
+  1.147 and the first 1.150 were built WITHOUT that flag - console subsystem -
+  which is what made them open a black window or nothing at all.
+
+1.152 - THE PUBLISH SENDS GZIP, AND GOOGLE'S OWN WORDS ARE KEPT
+
+Google answered: "content must be gzipped". The page files were already
+gzipped; version.json was not, and one raw file fails the whole populateFiles
+call. Now every published file is gzip, its hash is the hash of the gzipped
+bytes, and the upload carries Content-Encoding: gzip.
+
+Test: every file the publish sends starts with the gzip magic bytes, opens as
+gzip, decompresses, and its declared hash matches the gzipped bytes.
+
+Error text: Google's message was cut at 300 characters ("1.50 per"). It is now
+kept to 900 with the HTTP status, so the next refusal arrives with its own
+words.
+
+1.153 - THE HASH IS OF THE FILE, NOT OF THE COMPRESSED COPY
+
+Google answered "content hash doesn't match content" to 1.152. The declared
+hash was the SHA-256 of the gzipped bytes; Google matches the hash against the
+file's own bytes and treats the gzip only as transport. Now every file declares
+SHA-256 of its uncompressed bytes, and the upload still carries the gzip bytes
+with Content-Encoding: gzip.
+
+The test asserts both directions: the declared hash equals the SHA-256 of the
+file read back out of its gzip, and it does NOT equal the SHA-256 of the gzipped
+bytes - so the mistake cannot come back unnoticed.
+
+1.154 - THE HEADER WAS THE BUG, AND THE DOCS SETTLE THE HASH
+
+Firebase's own deploy-by-API guide says: "calculate a hash for each static
+file by Gzipping the files then taking the SHA256 hash of each newly compressed
+file." So the hash is of the COMPRESSED bytes - 1.152 had that right. What was
+wrong in 1.152 and 1.153 was the Content-Encoding: gzip header on the upload:
+with it, Google decompresses the body before checking, so in 1.152 the hash
+(gzip) did not match the content it saw (raw), and in 1.153 the content it saw
+(raw) was not gzipped. Both of Google's messages are explained by that one
+header.
+
+Final shape, all three in place together:
+  - every file is gzipped, including version.json;
+  - the declared hash is SHA-256 of the gzipped bytes, hex;
+  - the upload PUT carries the gzip bytes with no Content-Encoding header.
+
+The test asserts the hash equals the SHA-256 of the gzipped bytes for every
+file the publish sends, and that each of those bytes really is gzip.
+
+1.155 - THE PHONE DROPS NOTHING, AND NO SCREEN SHOWS A BARE ZERO
+
+Found by inspecting a real payload: the phone sorted vouchers by the words in
+their type name, and threw away anything containing delivery, freight, journal,
+receipt or payment. His book's types are GST INVOICE, DELIVERY NOTE, Receipt,
+Payment - so three of his five registers could never fill, while P&L and Trial
+Balance (computed on the PC) showed real figures. That is exactly the picture he
+reported.
+
+Now: type words first, then the voucher's own ledger lines (a sales ledger on
+the credit side is a sale; cash or bank debited is a receipt; credited is a
+payment; a purchase ledger debited is a purchase), then "other" - never dropped.
+
+Proof on the fixture payload (10 vouchers): bucket counts are now
+4 bank_receipt, 3 payment, 2 sales, 1 purchase, 0 other, and the totals add to
+3,00,72,50 - the same figures the desktop shows.
+
+Empty screens: the shared register view and the voucher lists now say which zero
+it is, with the count that exists in the snapshot, instead of "Nothing in this
+period".
+
+NOT VERIFIED: his own payload is not on this machine, so the per-screen counts
+for his 359 vouchers are stated as the rule, not as measured numbers.
+
+1.156 - RECEIVABLES AND PAYABLES WERE A REAL ZERO, AND WHY
+
+His phone showed Receivables 0 and Payables 0 while the desktop's Outstanding
+had parties. The phone only shows 0 when the block exists, so the PC had
+computed a total of zero. Cause: the fallback counted a ledger only when its
+group was exactly "Sundry Debtors" or "Sundry Creditors". His parties sit under
+their own groups, so nothing matched and the total stayed 0 - a clean-looking
+wrong number, the worst kind.
+
+Fixed: the count now walks the group chain upwards (inGroupChain), the same way
+cash and bank ledgers are found, so a party under "Debtors - Gujarat" under
+"Sundry Debtors" is counted.
+
+Stock: the line now says which request came back empty instead of the generic
+"Tally did not send stock".
+
+NOT PROVEN: his own payload is not on this machine. The chain fix is proved by
+the code path and the fixture; his next sync is what shows the two totals.
+
+1.157 - ONE ROW THAT SAYS WHICH COPY IS ON THE PHONE
+
+Added above the tiles on the home screen, outside the theme branches so no
+theme can return before reaching it - the bug tonight was a settings list that
+four themes skipped.
+
+Two states, never both:
+  - imported copy: "Sign in to see the live copy", with the imported copy's own
+    time, and tapping signs in with Google;
+  - reading what the PC sends: "Live from your PC" with the snapshot's own time
+    (cloud_sent_at, else generated_at), tapping offers sign out or forget.
+
+VERIFIED: the function was run on its own with three states (imported, live, no
+cloud config) and gives the right sentence and the right time in each; with no
+Firebase config it returns nothing at all, so a page with no cloud route does
+not show a dead row. In a headless render of the real page with data and a
+config present, the live DOM contains the row (id="cloudRow") and the page
+reports no script error.
+
+NOT VERIFIED YET: a screenshot of the row in place. Two attempts captured the
+page before the row was drawn. This must be closed before the build is sent -
+it is the one thing left on 1.157.
+
+THE CLOUD CARD'S "0 LEDGERS" - WHAT IT MEANT
+
+His card read "370 vouchers, 0 ledgers, 966546 bytes, 2 parts". That line
+counted the snapshot's trial_balance array and called it "ledgers". So it said
+nothing about whether the ledger list went up - and 370 vouchers in the same
+line proves the payload arrived, because a half-assembled chunk would not parse
+at all and the phone would show nothing.
+
+Now the line counts three things separately: vouchers, ledger rows, parties.
+
+STILL OPEN: whether his payload's ledger list is full or empty. His own file is
+not on this machine. The next sync's line settles it: if it reads 370 vouchers,
+222 ledger rows, N parties, the data is fine and the phone's totals were the
+group-match bug fixed in 1.156. If it reads 0 ledger rows, the ledger loop is
+dropping his rows and that is the next fix.
+
+1.158 - THE CLOUD ENTRY ROUTE IS OFF BY DEFAULT
+
+Before this build, a phone entry went to the cloud as soon as the phone was
+signed in, and the cloud copy holds the party name, the amount and the
+narration as plain text. The phone now sends entries to the cloud only after
+"Turn on cloud sending" is pressed on the Phone entries screen, and that button
+says in plain words that the route is not encrypted.
+
+Checked by running the route chooser itself against six states (harness, not a
+screenshot):
+  signed in, never turned on  -> no route (entry stays on the phone)  PASS
+  turned on                   -> cloud                                  PASS
+  turned off again            -> no route                               PASS
+  turned on but signed out    -> no route                               PASS
+  Drive folder connected      -> drive (wins over cloud)               PASS
+  PC code set                 -> LAN (wins over both)                  PASS
+
+Both inline script blocks of the phone page parse. The exe and the page build
+number both read 1.158.
+
+1.159 - THE BALANCE SHEET / P&L GROUP CHAIN
+
+The statements walked the ledger list and only counted a ledger whose group name
+was one of the standard Tally names, matched by exact text. A book with its own
+group names produced an empty Balance Sheet, an empty P&L and an empty Trial
+Balance. Now the group chain is walked up to Tally's primary group, and the sync
+log names where every ledger landed.
+
+TESTED ON A BOOK WITH CUSTOM GROUP NAMES, not a standard fixture
+The dummy book now has MOCK_CUSTOM_GROUPS=1: every ledger sits under its own
+group ("Party Khata", "Karigar Khata", "Bikri", "Kharid", "Ghar Kharcha",
+"Galla", "Bank Ka Paisa"), each of those hanging from the real Tally primary.
+
+  standard fixture        Balance Sheet 22,22,250 liab / 22,74,250 asset, P&L net 52,000
+  custom group names      Balance Sheet 22,22,250 liab / 22,74,250 asset, P&L net 52,000
+  same book, 1.157        Balance Sheet 0 / 0, P&L net 0 (the fault)
+
+  These two must agree, and they do - the same books under different group names
+  give the same statements, and they match ANSWERS.md.
+
+Regression checks, each run against the 1.157 binary as well:
+  MOCK_SHORT_TB=1 (his PC's shape: TB export returns 4 group rows) - unchanged,
+    Balance Sheet 22,22,250 / 22,74,250, P&L 52,000, and the log says which
+    report the closing balances came from.
+  MOCK_GROUPS=none - unchanged from 1.157 (24,07,250 both sides, P&L 0): with no
+    group names at all there is no chain to walk, and this was the same before.
+
+One bug found and fixed inside this change: the expense map was being keyed by
+the lowercased primary group, so Indirect Expenses silently dropped to 0 and net
+profit read 64,000 instead of 52,000. Caught by comparing against the 1.157
+binary on the standard fixture, fixed, re-run.
+
+1.160 - WHY BALANCES WERE EMPTY ON HIS PC
+
+The balance source was Tally's built-in "List of Accounts" collection. A
+built-in collection takes no field list, so it returns ledger names and nothing
+else. The dummy book hid this because the mock put balances into that reply;
+a real Tally does not. That is the same class of mistake as a fixture that
+agrees with the code instead of with Tally.
+
+Now the balances are asked for with a COLLECTION + FETCH that names the fields:
+Name, Parent, ClosingBalance, OpeningBalance. The built-in reply is still used
+first, and if it carries no balance the fetch is used and the log says so.
+
+Tested on a book shaped like his - MOCK_BUILTIN_NO_BAL=1 (built-in answers names
+only), MOCK_CUSTOM_GROUPS=1 (every ledger under its own group), MOCK_PARENT_OMIT=1
+(five ledgers whose group is missing from the bulk replies):
+
+  Balances: the ledger list carried no closing balance, so the ledger fetch was
+            used - 17 ledgers, 17 with a balance
+  Ledger groups: 2 ledgers got their group by asking Tally for that ledger by name
+  Ledger groups: even after asking by name, no group for: Ungrouped A, B, C
+  Balances: 11 ledgers placed on a primary group - capital account 1, current
+            assets 5, current liabilities 4, fixed assets 1
+  Balance Sheet 22,22,250 liab / 22,74,250 asset, P&L net 52,000
+
+The three ledgers that stay ungrouped are the ones the fixture defines with no
+group at all; they are named, not silently dropped.
+
+Also fixed: three screens said "Tally sent no ledger group" when what had
+happened was that one party's head was unknown. That sentence sent us both
+looking for a missing request. It now says "no group came for this ledger".
+
+1.161 - OUTSTANDING: PARTY-WISE, AND NO FAKE AGEING
+
+Rows now come from Tally's own closing balances, one row per party, only when
+the balance on that side is non-zero, and the total at the top is the sum of the
+rows. Before this the screen listed parties from the vouchers and put every
+party's whole balance in the 90+ column, which reads like a real ageing report
+and is not one.
+
+Age columns now appear only when the bills behind a party carry real dates and
+their amounts add up to the party's balance. Otherwise the row shows the party
+and the amount, nothing else.
+
+Verified on the book shaped like his (built-in without balances, custom group
+names, five ledgers with no group in the bulk replies), read off the running app:
+  Outstanding, payment to be received: 2 rows - Debtor One 84,000.00,
+  Debtor Two 16,000.00; total 1,00,000.00 = 84,000 + 16,000; no age columns.
+
+WHAT IS NOT DONE, AND WHY AGEING CANNOT WORK YET
+The Bills Receivable request we send is Tally's built-in collection by name,
+with no field list - the same fault the balance request had. A built-in cannot
+carry a bill number, a bill date or an amount. Its reply is also never read.
+So there is no bill-level detail anywhere in the app today, and ageing and the
+per-party bill list cannot be built until that request is replaced with one that
+asks for bill allocations.
+
+1.162 - THE SCREEN NOW READS THE BILLS IT FETCHES
+
+The bills were already being fetched and then thrown away: the desktop screen
+rebuilt its own list from the vouchers and never looked at the fetched rows.
+It now reads them.
+
+Verified on the book shaped like his, with the bills report answering
+(MOCK_BILLS=1, built-in without balances, custom group names, five ledgers with
+no group in the bulk replies). Read off the running app:
+
+  Debtor One   84,000.00   0-30 34,000.00 | 31-60 0.00 | 61-90 50,000.00 | 90+ 0.00
+  Debtor Two   16,000.00   0-30 16,000.00 | 31-60 0.00 | 61-90 0.00 | 90+ 0.00
+  total        1,00,000.00
+
+The three bills behind Debtor One are 50,000 dated 01-Oct (79 days, 61-90),
+24,000 dated 20-Nov (29 days, 0-30) and 10,000 dated 10-Dec (9 days, 0-30):
+34,000 + 50,000 = 84,000, which is the party's closing balance. So the buckets
+are the bills themselves, not a split of the total.
+
+The rule is in the code, not just the behaviour: a bucket appears only when the
+bills carry real dates AND their open amounts add up to that party's closing
+balance, within one rupee. A party whose bills do not reconcile shows its total
+and the screen says so, rather than a half-adding breakdown.
+
+Log lines, so his next sync settles it: "Outstanding: Bills Receivable gave N
+open bills" and the same for Bills Payable, or the fallback line naming the
+group summary when Tally answers neither.
+
+1.163 - OUTSTANDING AS A PAGE
+
+Left: the party list with a Total row at the top whose figure is the sum of the
+rows under it. Right: the selected party's bills - bill number, date, party,
+amount, still open, days. The first party is selected on load, so the right
+pane is never empty, and the two panes split the page 2:3 instead of leaving a
+narrow card in the middle.
+
+Looked at, not just measured: a 1366x900 screenshot of the running app on the
+book shaped like his, saved as outstanding-page.png with this build. It shows
+Total 1,00,000.00 with two parties, Debtor One selected, and its three bills
+1-Oct 50,000 (79 days), 20-Nov 24,000 (29 days), 10-Dec 10,000 (9 days).
+
+Also fixed: the note under the bills said Tally's bill-wise settlement had not
+come in this sync, which was no longer true - it now says the bills are Tally's
+own when they are.
+
+1.164 - THE TOTAL BLOCK AND THE TABLE HEADERS
+
+Top of Outstanding: the whole amount in a ring, with Current and Overdue beside
+it. Current is a bill whose due date has not passed; Overdue is one that has.
+If Tally sends no due date for any bill in the party list, the ring is a single
+piece, both figures read a dash, and the screen says "Tally sent no due date for
+these bills in this sync, so Current and Overdue are not split". No split is
+invented.
+
+The party list now carries headers - PARTY, AMOUNT, AGE - with the Total row
+under them and the parties below, and the right pane holds the selected party's
+bills with bill number, date, party, amount, still open and days.
+
+Looked at on a 1366x900 screenshot of the running app (outstanding-page.png with
+this build), not only measured: ring 1,00,000.00, Total 1,00,000.00, two parties,
+Debtor One selected with its three bills.
+
+Known cosmetic fault, not fixed: on a five-figure total the amount in the middle
+of the ring is wider than the ring's hole and slightly overlaps it. It is legible
+and it does not affect any figure; it needs a smaller type size or a wider ring.
+
+1.165 - FULL AREA, AND THE RING IN EVERY THEME
+
+Book screens no longer sit in a 660px column with the page showing either side:
+the list and the detail pane now share the full width between them. Outstanding
+splits 2:3, screens with a bill pane 3:2.
+
+The ring takes the theme's own colour - green in the default theme, indigo in
+the second, amber in the third, terracotta in the fourth, red in the fifth - and
+the hero block behind it uses that same colour at low strength, so nothing on
+the new page is a colour the theme does not own.
+
+Looked at on 1366-wide screenshots of the running app, saved with this build:
+sales-A.png (a book screen filling the width) and out-A.png / out-D.png (the
+Outstanding page in two themes).
+
+Still open on this screen, named rather than hidden: the chart the reference
+asks for above each list is not built yet.
+
+1.166 - THE BOOK SHELL FILLS THE PAGE
+
+One change to the shared shell, not eleven screens: the list fills the whole
+content width until a row is picked, and only then does the detail pane open
+beside it. Sales was still a 660px column with two thirds of the page empty
+because the detail pane had nothing in it and still held its half.
+
+Measured, then looked at: the wrap is now 1096px of a 1124px content area with
+one column on the Sales screen, and a 1366-wide screenshot (sales-A.png) shows
+the register spanning the page.
+
+Two things from the same screenshot, fixed with it:
+- "STILL OPEN" showed "not known" on every row; it now shows a dash, with one
+  sentence at the foot of the table saying how many bills have no open amount
+  in the saved vouchers.
+- The long paragraph about Tally being read and books being kept on the PC no
+  longer prints under every book screen. It is a Settings statement.
+
+1.167 - ONE OPEN AT A TIME, AND THE DASHBOARD ON ONE SCREEN
+
+The left menu now opens one group at a time: opening Reports closes Books, with
+a 0.42s slide and a rotating chevron. Checked by driving the real app:
+  open Books   -> books=true  reports=false
+  open Reports -> books=false reports=true
+
+The dashboard fits one viewport at 1366x768 without scrolling, measured in the
+running app rather than by eye: document scrollHeight 768, window innerHeight
+768, dashboard height 469. Nothing is below the fold at that size.
+
+Not yet done on this rule: Settings still opens one item at a time the old way,
+and dashboard tiles do not shrink each other - they already fit, so nothing is
+hidden, but the mechanism is not there yet.
+
+1.168 - THE DASHBOARD ON ONE SCREEN, AND THE NOTE OFF IT
+
+Measured in the running app, not by eye:
+  1366x768  page scrollHeight 768, window 768, dashboard height 470 - no scroll
+  1920x1080 page scrollHeight 1080, window 1080, dashboard height 487 - no scroll
+
+The long paragraph about Tally being read and books being kept on the PC is off
+the dashboard now. It was still there because the dashboard sets the screen name
+to empty rather than "dashboard", so the rule written for it never matched.
+
+The dashboard's figures on this book are the real ones from the sync: 10
+vouchers, total 30,07,250, 2 sales bills, 1 purchase bill, 4 receipts, 3
+payments, 6 parties. This morning the same screen said "not read" four times.
+
+1.169 - THE UPDATE FEED
+
+The version comparison only read the first two parts of a version, so a manifest
+carrying 1.168.3 compared equal to 1.168 and a newer build could be called "the
+same". It now reads three parts, ignores any suffix, and is tested both as a
+unit test (nine cases) and end to end against a manifest served over HTTP:
+
+  manifest 1.161  vs this build 1.169 -> older, nothing to install
+  manifest 1.169  vs this build 1.169 -> same,  nothing to install
+  manifest 1.168.3 vs this build 1.169 -> older, nothing to install
+  manifest 1.94   vs this build 1.169 -> older, nothing to install
+
+and, from the same run before this build was stamped, with the app at 1.168:
+  1.161 -> older, 1.168 -> same, 1.168.3 -> NEWER and available, 1.94 -> older.
+
+The feed file itself (update.json) is now written by the same step that publishes
+the phone page, carrying the version, the zip address and its checksum, so a
+build cannot be published without its version line going with it. The app reads
+that file from the same place it publishes to, not from a second address that
+can be forgotten.
+
+A FAILED DOWNLOAD CANNOT BREAK THE APP
+The update downloads to a temporary file first, checks its SHA256 against the
+manifest, unpacks it to a temporary folder, and only then sets the running exe
+aside as Munshi.old.exe and copies the new one into place. Any failure before
+that point - no connection, a half download, a bad checksum, a zip without the
+exe in it - returns an error and changes nothing. If the final copy fails after
+the old exe was set aside, Munshi.old.exe is still there and the app restores it
+on the next start. The data folder is never touched by any of this.
+
+1.170 - THE CHART STRIP, AND THE PUBLISH THAT MAKES UPDATES WORK
+
+Dashboard: a money-in-and-out strip under the tiles. One pair of bars per month
+that has a figure - a strong bar for money in, a faint one for money out, the
+month named under each - and the totals at the right. A month with no figure is
+not drawn, and if no month has one the strip says "No month in this sync carries
+a sales or purchase figure, so there is no chart to draw. Nothing is shown
+rather than a flat line." That is the rule: no data means words, never a flat
+zero.
+
+Measured in the running app after the strip went in:
+  1366x768   page 768, window 768 - no scroll
+  1920x1080  page 1080, window 1080 - no scroll
+
+Publish now does three things in the one press he already makes: it sends the
+phone page, it puts this build's own program on the host as Munshi-<version>.exe,
+and it writes update.json beside it with the version, that address and the
+program's SHA256. The app reads the feed from the same place it publishes to, so
+a build cannot be published without its version line. The program is about 11 MB
+and the host serves files up to 100 MB, so the size is well inside the limit.
+
+The updater takes that exe directly - download to a temp file, check the SHA256,
+set the old program aside as Munshi.old.exe, copy the new one in, and put the old
+one back if the copy fails. No zip, no extraction, no data folder touched.
+
+1.171 - RECEIPTS AND PAYMENTS SHOW ONLY PARTY MONEY
+
+Both screens decided "is this a party voucher?" from the party ledger's group as
+Tally sent it. When no group came, or no party came at all, the voucher was
+shown anyway so a real party would not vanish - and that let bank-to-cash
+transfers, cash withdrawals and bank charges into both reports.
+
+Now three things are checked before a voucher is left out, and none of them
+needs a group from Tally:
+  1. no party on the voucher - there is no party money in it
+  2. the party ledger is itself cash or bank - the money moved between two of
+     the owner's own accounts, it did not come from or go to a party
+  3. when the party column holds a bank or cash ledger but one line of the
+     voucher is a sundry debtor (or creditor), that line is the party and the
+     row is shown under the right name - on a copy, so no other screen's data
+     is changed by this one
+A voucher left out is counted at the foot of the screen with its name and the
+reason, so nothing disappears silently.
+
+Checked in the running app on the dummy books:
+  Receipts   2 parties, 4 bills, 7,00,000.00   (was 4 vouchers, 6,60,000.00)
+  Payments   2 parties, 2 bills, 19,80,000.00  (was 3 vouchers, 19,92,000.00)
+Payments leaves out the 12,000.00 cash rent payment and says so on the screen.
+
+ANSWERS.md carried two wrong expected figures - Receipts as 6,60,000.00, which
+is the bank-only dashboard tile, and Payments as 19,92,000.00, which included
+the cash rent payment. Both corrected, with the arithmetic written beside them.
+
+New regression test: bookscreen_test.go runs the screen's own JavaScript from
+ui.html against vouchers shaped like TallyPrime's - receipt, payment, contra,
+bank charges and a voucher with no party - and fails if any non-party voucher
+reaches either screen.
+
+================================================================================
+1.172 - THE NEW SHELL AND THE DASHBOARD (structure and paint only)
+================================================================================
+What changed: the page frame every screen sits in (sidebar, group strip, top bar,
+page head, card, table, pill, button, input, book list and detail, settings
+accordion, phone bottom bar and sheets) and the Dashboard laid out to the two deep
+renders. No fetch, no endpoint and no field mapping was touched.
+
+How it was checked:
+- Built on Linux and cross-built for Windows (Munshi.exe, 11,065,856 bytes).
+- go test ./... green, including TestUIScriptsParse.
+- Ran on the fixture (Sample Traders, 10 vouchers) and photographed every screen in
+  light and dark at 1440x1024: Dashboard, Sales, Outstanding, Bank, Settings, Sync,
+  and the phone page at 390x844 in light and dark plus the Books sheet.
+- The figures on the photographed Dashboard are the fixture's own: Sales 1,94,250
+  (2 bills), Purchases 1,21,000 (1 bill), Receipts 7,00,000 (4 receipts),
+  Outstanding 1,00,000 (2 parties), total 30,07,250 - the same numbers ANSWERS.md
+  fixes for this fixture.
+- Dashboard tiles, the dial, the top-parties list and the "This sync" block read
+  only fields already in /api/dashboard: cash_bank, dash.books.totals,
+  dash.counts, debtors (with ageing), creditors, sales_monthly, purchases_monthly,
+  pnl, dash.books.party_balances. Nothing new is asked of Tally.
+- One month of data: the three chart slots say so in words rather than drawing a
+  single bar. Checked on the fixture, which has only April 2026.
+- Cover test: cover_test.go required a photo at the top of the left menu. The new
+  shell carries the wordmark and the company card there instead, so that assertion
+  was changed to check for those. Both covers are still embedded and served.
+
+Known gaps at handover:
+- The phone's dark home screen keeps its own layout (the shell and bar are new).
+- The Dashboard's Profit card shows net profit and draws sales against purchases by
+  month; the render's Gross/Net series is not in the payload, so it is not drawn.
+
+--------------------------------------------------------------------------------
+1.172 - DAY BOOK VOUCHER AMOUNT (the number he photographed)
+--------------------------------------------------------------------------------
+Fault: the voucher amount was taken from the largest AMOUNT tag in the voucher
+block. On a book shaped like his, the register row carries the party's running
+balance there, so 10 vouchers read as 4,14,85,253.60.
+Cure: the amount comes from the voucher's own ledger lines - the sum of both
+sides divided by two, with at least two lines required. No request changed, no new
+field, no new endpoint: the same reply, read by the lines it already carries.
+Where a voucher has no ledger lines the register figure is kept and the dashboard
+prints, in words, how many vouchers that is and that they are unchecked.
+
+Proof, same fixture, three ways:
+
+  Fixture mode            Total        Sales      Purchase   Receipts   Payments
+  register row = balance  30,07,250    1,94,250   1,21,000   7,00,000   19,92,000
+  normal                  30,07,250    1,94,250   1,21,000   7,00,000   19,92,000
+  no register collection  30,07,250    1,94,250   1,21,000   7,00,000   19,92,000
+
+  Five buckets add to the book total in all three: 1,94,250 + 1,21,000 + 7,00,000
+  + 19,92,000 = 30,07,250.
+  Per-voucher amounts, all three modes identical:
+    1,21,000 / 89,250 / 1,05,000 / 12,000 / 4,80,000 / 15,00,000 / 40,000 /
+    60,000 / 2,00,000 / 4,00,000
+  The bogus 41,48,525.36 appears in no voucher, no tile and no bucket.
+  Screens photographed on the stress fixture: Dashboard light and dark, Sales,
+  Outstanding - the figures on screen are the ones in the table above.
+
+--------------------------------------------------------------------------------
+1.172 - PHONE HOME
+--------------------------------------------------------------------------------
+Redrawn to the phone render: one column of cards, the four figures (Cash & Bank,
+Sales, Purchases, Receipts) in one card at 32px with their captions, the ageing
+ring with the four-step legend, the profit card, the top party, then key metrics.
+Light and dark are the same layout. Checked at 390x844 in both modes on the
+fixture. No data read changed; every figure comes from the payload the phone
+already fetched.
+
+--------------------------------------------------------------------------------
+1.172 - PHONE AND DESKTOP: THE SAME BOOK, THE SAME FIGURES
+--------------------------------------------------------------------------------
+Fault: the phone subtracted GST from Sales and printed 1,85,000 while the PC
+printed the gross 1,94,250. One book, two answers.
+Cure: the phone reads the same field with no subtraction. Both screens are
+painted from the same /api/dashboard payload, so this was never two reads -
+it was one read and one sum taken off it.
+
+Same sync, same fixture, read out of each page as rendered:
+
+  Figure        Desktop          Phone        Where the number comes from
+  Cash & Bank   10,17,000.00 Cr  10,17,000    sum of dash.cash_bank
+  Sales         1,94,250.00      1,94,250     dash.books.totals.sales (gross)
+  Purchases     1,21,000.00      1,21,000     totals.purchase
+  Receipts      7,00,000.00      7,00,000     totals.bank_receipt
+  Outstanding   1,00,000.00      1,00,000     debtors.total (all in 0-30 d)
+
+Both now say what the figure is: "2 bills - incl. GST" on Sales, "1 bill -
+incl. GST" on Purchases. A figure with no label is how two answers get born.
+
+--------------------------------------------------------------------------------
+1.172 - BALANCE SHEET: GROUP NAMES, THE LOG, AND PAISE
+--------------------------------------------------------------------------------
+Three changes, all in the sync's balance-sheet read:
+
+1. Five of Tally's own primary group names are now known: Loans (Liability),
+   Branch/Divisions, Suspense A/c, Profit & Loss A/c and Misc. Expenses (Asset).
+   Before, a ledger sitting in one of them was silently left out of the sheet and
+   that was the difference between the two sides.
+2. Every ledger that carries a balance writes one log line: the group as Tally
+   sent it, the primary it resolved to, the side it landed on, the balance with
+   paise, and whether it counted as cash/bank. First 40 ledgers only, so a
+   full-year sync does not fill the log. The count of ledgers left out now names
+   their groups instead of only counting them.
+3. The sheet carries paise. It used to round to whole rupees, which turned a
+   1,24,710.90 difference into 1,24,711 and hid it. The shared name-and-amount
+   type still holds whole rupees for every other screen; the sheet has its own.
+
+Checked on a real fixture sync (MOCK_BS=1, a ledger in Loans (Liability) against
+its pair in Loans & Advances (Asset)):
+
+  BS ledger: HDFC Term Loan | group "Loans (Liability)" | primary "loans
+  (liability)" | liabilities | 124710.90 | cashbank no
+  BS ledger: Advance to Supplier | group "Loans & Advances (Asset)" | primary
+  "loans & advances (asset)" | assets | 124710.90 | cashbank no
+
+  19 log lines, 2 of them cashbank YES (Sample Bank, Cash), 17 no.
+  Balance Sheet totals from /api/tb: liabilities 23,46,960.90 against assets
+  23,98,960.90 - the paise are in the payload, not rounded away.
+
+On screen: the PC Balance Sheet shows the paise (Loans (Liability) 1,24,710.90
+and Loans & Advances (Asset) 1,24,710.90). The phone Balance Sheet now shows
+them too - 23,46,960.90 against 23,98,960.90 - because that screen's whole job
+is to show whether the two sides agree, and ninety paise is exactly what we are
+chasing. The phone's other money stays in whole rupees on purpose: tiles are
+read at a glance, a balance sheet is read to the paisa.
+
+Screens photographed: PC Balance Sheet and phone Balance Sheet, same sync.
+
+================================================================
+1.173 - THE NAME: MUNIMJI (MUNIMजी)
+================================================================
+
+WHAT THIS BUILD CHANGES
+
+1. The product name. Munshiji becomes Munimji, and on screen MUNIMजी. 191
+   occurrences in 37 files. Where the name is visible: the window title, the
+   sidebar wordmark, the phone header when no book is open, the tab titles, the
+   install name and the home-screen label, the printed voucher page title, both
+   READMEs, and the cover image.
+
+2. What deliberately did NOT move, and why:
+   - The exe is still Munshi.exe. The updater finds the running binary by that
+     name and sets it aside as Munshi.old.exe; renaming the file would break the
+     update path fixed in 1.170. The visible name changed (window title,
+     shortcut), not the file on disk.
+   - The data folder path is unchanged. If it moved, his saved books and settings
+     would disappear from the app's point of view, which looks exactly like data
+     loss.
+   - The Drive inbox folder keeps the name "Munshiji inbox" (phonedrive.go,
+     phone/drive.js). It is matched by name against the folder already in his
+     Drive; renaming it would orphan the entries sitting in it.
+   - The Firebase project label in the source comment is untouched: it is the
+     existing project, not a name on screen.
+   - The old "Munshiji" Run registry value was added to startupOldValues
+     (startup.go), so the stale autostart entry is removed on the next run
+     instead of pointing at a name that no longer exists.
+
+3. The wordmark face. Mukta ExtraBold, weight 800, embedded rather than hoped
+   for: his PC may be offline and his phone certainly can be.
+   - Subset to Devanagari U+0900-097F, basic Latin U+0020-007E, ₹, en/em dash,
+     curly quotes, bullet, ZWJ/ZWNJ; no hinting; woff2, 64,708 bytes.
+   - Carried inside the page as a data URI in an @font-face rule, in ui.html,
+     phone/index.html and pages/index.html. Nothing to install, nothing to
+     fetch, so the phone page and the published copy get the same file.
+   - Family name "Munimji Mukta", first in the stack, then Mukta, Noto Sans
+     Devanagari, Nirmala UI, Mangal.
+   - letter-spacing 0, because tracking pulls a matra off its consonant.
+   - line-height 1.5 on the wordmark, because the ु hangs below the baseline and
+     1.3 clips it at some sizes.
+   - The phone header keeps the company name, as approved in 1.172: the firm is
+     more use there than the product name. MUNIMजी shows in the phone header when
+     no book is open, and in the tab title, the install name and the home-screen
+     label the rest of the time.
+
+WHAT WAS CHECKED
+
+- go build: OK. go test ./...: green. The one test that hard-coded the window
+  title now reads appWindowTitle instead of a literal, so it follows the name.
+- Rendered at 2x in Chrome, from the built app running on the fixture:
+  sidebar light, sidebar dark, phone header light, phone header dark. No boxes,
+  no clipped matras; every matra sits on its consonant and the ु hangs clear.
+- The face in the running app is the embedded file, not a system fallback: the
+  wordmark is visibly heavier and wider than the Nirmala UI fallback at the same
+  size, which is what the poster asked for.
+- The subset keeps Devanagari shaping: akhn, rphf, blwf, half, pstf, vatu, cjct,
+  pres, blws, abvs, psts, haln, abvm, blwm, dist, nukt, mark, mkmk, kern, liga,
+  rlig, locl, ccmp.
+- Names checked in the tree after the rename: the only "Munshiji" left is the
+  Drive folder name, the old Run value in startupOldValues, and the install-folder
+  path in startup_test.go. Munshi.exe is the only exe name anywhere.
+
+WHAT IS NOT PROVEN
+
+- Not run on a Windows machine. The font is embedded so nothing needs installing,
+  but I have not seen it through Windows ClearType.
+- The cover image's word is the serif face drawn for the poster. The app wordmark
+  is Mukta 800 as instructed, so the two differ in family on purpose: the weight
+  and the width are matched, not the letterforms.
+
+================================================================
+1.174 - THE WORDMARK: MUNIMजी (his words: "MUNIM in English and JI in Hindi")
+================================================================
+
+WHAT THIS BUILD CHANGES
+
+1. The name as it is drawn: MUNIMजी - MUNIM in the Latin cut, जी in Devanagari,
+   one word, no space, same weight and colour. The M is a raised initial.
+   The string follows: window title, tab titles, install name, home-screen
+   label, printed voucher page title, both READMEs. The cover image keeps its
+   own artwork (the poster); the design side is drawing alternatives for him.
+
+2. The lockup, set in the code so no font stack has to guess:
+   - The M is set at 1.25em of the wordmark size and carries line-height 1 on
+     its own span, so its taller box does not grow the row.
+   - "UNIM" and "जी" are at 1em of the wordmark size: the जी belongs with the
+     small letters, not with the M.
+   - letter-spacing 0 and no word space anywhere in the lockup; the ज begins
+     where the last M of UNIM ends.
+   - All sizes are in em, so the same step holds at 17.5px in the sidebar and
+     16px in the phone header without being recomputed per screen.
+
+3. Markup: <span class="mw">M</span>UNIM<span class="dev">जी</span>, styled by
+   one rule in ui.html and one in the phone page. The phone shows the lockup when
+   no book is open; a book's name replaces it whole, as before.
+
+WHAT WAS CHECKED
+
+- go build OK, go test ./... green.
+- Rendered from the built app on the fixture at the two sizes actually used
+  (17.5px sidebar, 16px phone header), light and dark, inspected at 3x: the step
+  reads as one word, the जी headstroke starts where the last M ends with no gap
+  and no overlap, no matra clipped.
+- Three steps compared on the same rail at the same size: M at 1.15x (step
+  almost invisible at sidebar size), 1.25x (set), 1.35x (the M starts to read as
+  a separate capital in front of "UNIMजी"). He picked this shape; the neighbours
+  were shown rather than a silent choice.
+
+WHAT IS NOT PROVEN
+
+- It is an eye judgement at the two real sizes, not a measurement.
+- The poster still carries मुनीमजी until the design side's treatments are chosen.
