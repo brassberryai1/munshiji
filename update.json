@@ -1,8 +1,8 @@
 {
-  "version": "1.206",
+  "version": "1.207",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "129fda2d19beeeca2b4d72bb9d9d5421cb5a5db9510f8fc37af29fe01e40ad1d",
-  "size": 12477440,
-  "notes": "auto-update: app checks the feed at start and on Update, one press installs and restarts"
+  "sha256": "390fd90a45ff40693692203f1b1c8ba4da4f499bae5e0801e403def02e715d65",
+  "size": 12525568,
+  "notes": "Bank page: side proved by Tally's own arithmetic, PDF, period filter, theme tokens; logo and window title fixed; phone theme matches the PC"
 }
