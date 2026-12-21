@@ -1,8 +1,8 @@
 {
-  "version": "1.208",
+  "version": "1.209",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "9dc091c2e654d0852e3ff920284c7ec8ee7750cf6fb02690733f77ce436dd91e",
-  "size": 12638720,
-  "notes": "updater uses the running exe; phone self-update; voucher bill outputs; auto sync 15/30/60/Off"
+  "sha256": "3b30a0e4e6d69b9dd78fbefe2800ace309eb5050b5862008dcbc56cf48259f41",
+  "size": 12808704,
+  "notes": "Bank: month-by-month chain with Tally's own opening for the first month; voucher Print \u0026 Share menu; reminder text on screen; phone header no longer squeezes the company name."
 }
