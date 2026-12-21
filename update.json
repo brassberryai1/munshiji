@@ -1,8 +1,8 @@
 {
-  "version": "1.215",
+  "version": "1.216",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "a12f4af1932fb86f13d69227f2005b0476d70519c3d72970a3e25dca4e21c0e8",
-  "size": 12871680,
-  "notes": "Party ledger: the opening Tally sent now shows with Dr/Cr and is included in the running balance. When the columns cannot reach Tally's closing, the screen prints the gap and its cause instead of a bare closing. Voucher table split into date, voucher number, type, debit, credit and balance on a dark card, with row and column separators and a PDF in the same colours. Ledger list has a search box on name and group."
+  "sha256": "9d207e8374c20788d0b0852a8c9b8cc0142d96dc443748e4125f48c7c38b76f1",
+  "size": 12874752,
+  "notes": "1.216: phone voucher table back to the plain format that never overlapped (date, voucher with its type, Dr, Cr, Balance); six-column table now only in the PDF, dark header row with light rows; bill row on the party ledger opens in place; party opening now read from Tally's own opening balance."
 }
