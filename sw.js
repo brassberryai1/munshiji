@@ -1,16 +1,57 @@
-var CACHE = "munimji-1.205";
+var CACHE = "munimji-1.207";
 var FILES = ["./", "./index.html", "./data.js", "./drive.js", "./manifest.webmanifest",
              "./icon-192.png", "./icon-512.png", "./cover.jpg",
              "./splash-track.png", "./splash-fill.png"];
 self.addEventListener("install", function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){ return c.addAll(FILES); }).catch(function(){}));
+  // 1.208: naya worker turant le - purana intezaar nahi, warna page
+  // agle kholne tak purana build dikhata rehta hai.
   self.skipWaiting();
 });
+// page se "abhi le lo" ka ishara
+self.addEventListener("message", function(e){
+  if(e && e.data && e.data.type === "skip"){ self.skipWaiting(); }
+});
+// 6:16pm: purana page (1.205) controllerchange sunta hi nahi, isliye use naye
+// worker ko khud uthana padta hai: activate par har window client se poochho
+// ki koi kaam adhoora hai kya, aur saaf ho to usko naye shell par le jao.
+// Jo client jawab na de (purana page), use bhi le aate hain - warna wo phone
+// kabhi aage na badhe.
+function askCleanAndNavigate(client){
+  return new Promise(function(resolve){
+    var done = false, ch;
+    function go(){
+      if(done) return; done = true;
+      try{ client.navigate(client.url); }catch(e){}
+      resolve();
+    }
+    var timer = setTimeout(go, 900);
+    try{
+      ch = new MessageChannel();
+      ch.port1.onmessage = function(ev){
+        if(done) return;
+        clearTimeout(timer); done = true;
+        var dirty = !!(ev.data && ev.data.dirty);
+        // kaam adhoora hai to chhedo mat - chip uska intezaar karega
+        if(!dirty){ try{ client.navigate(client.url); }catch(e){} }
+        resolve();
+      };
+      client.postMessage({type:"munimji-dirty?"}, [ch.port2]);
+    }catch(e){ clearTimeout(timer); go(); }
+  });
+}
 self.addEventListener("activate", function(e){
-  e.waitUntil(caches.keys().then(function(keys){
-    return Promise.all(keys.map(function(k){ if(k!==CACHE) return caches.delete(k); }));
-  }));
-  self.clients.claim();
+  e.waitUntil(
+    caches.keys().then(function(keys){
+      return Promise.all(keys.map(function(k){ if(k!==CACHE) return caches.delete(k); }));
+    }).then(function(){
+      return self.clients.claim();
+    }).then(function(){
+      return self.clients.matchAll({type:"window", includeUncontrolled:true});
+    }).then(function(cs){
+      return Promise.all((cs||[]).map(function(c){ return askCleanAndNavigate(c); }));
+    }).catch(function(){})
+  );
 });
 self.addEventListener("fetch", function(e){
   if(e.request.method !== "GET") return;
