@@ -1,0 +1,8 @@
+{
+  "version": "1.206",
+  "zip_url": "",
+  "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
+  "sha256": "129fda2d19beeeca2b4d72bb9d9d5421cb5a5db9510f8fc37af29fe01e40ad1d",
+  "size": 12477440,
+  "notes": "auto-update: app checks the feed at start and on Update, one press installs and restarts"
+}
