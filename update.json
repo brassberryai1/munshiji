@@ -1,8 +1,8 @@
 {
-  "version": "1.212",
+  "version": "1.213",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "08eb27bc77b81baacd1140494d778fe7596d560094112a6d7d4662080577d1bf",
-  "size": 12832256,
-  "notes": "Bill weights: every bag weight under the item, six per line, plus Gross Wt / less / Net Wt, on the PC bill and both phone bills. Saved ledger openings. Bank month chain."
+  "sha256": "601b134c99c28fd39ebaae8ceeed6b5013736a83b7490d87ae371bce96917ad8",
+  "size": 12834816,
+  "notes": "Openings screen on PC and phone: every ledger Tally sent, with its group and Dr/Cr opening. Per-bag weights on the PC bill print, the phone full bill and the compact bill, six to a line, with gross/less/net. Cash and Bank no longer show a minus; Dr/Cr words instead. Print and Share is one collapsible menu."
 }
