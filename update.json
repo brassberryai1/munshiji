@@ -1,8 +1,8 @@
 {
-  "version": "1.230",
+  "version": "1.231",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "a2ede376722039bbb1909822c0357b10f35877f3dbc6a0c2aca7e285dc1e0a6c",
-  "size": 12967936,
-  "notes": "1.230: openings reach the ledger rows from Tally's reply, the TDL opening request uses a header ID Tally can match, opening rows read both group and parent"
+  "sha256": "e77817defa864c65cf18130e54b1f48b151f5f31499468957bb99433eed0cfbf",
+  "size": 12972032,
+  "notes": "1.231: a half-arrived cloud snapshot is never shown - the phone keeps the last complete copy, says when it was sent and what went wrong; the manifest carries a complete flag and the sections it holds"
 }
