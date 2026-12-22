@@ -1,8 +1,8 @@
 {
-  "version": "1.237",
+  "version": "1.238",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "ace1a324558c48f14019925124610d8e2308ed7189ea445c337c022279cc989d",
-  "size": 13068288,
-  "notes": "1.237: an entry the phone had already saved to a file can now be sent to the PC over the WiFi once the phone is paired - before this it was left out of every send and stayed stuck on 'Saved in a file for the PC'. The PC keeps each entry once, by its id, so a second send cannot double it."
+  "sha256": "2f5cbffea4fff09af446f8b410d2893be68ea1a957e51642e8d797746f6bc254",
+  "size": 13075456,
+  "notes": "1.238: the PC now says plainly that it looks in your cloud space by itself every 30 seconds, with Tally closed, and the empty screen names the route that is actually on. A phone entry already saved to a file now counts as waiting and can be sent to the cloud at once with Send to PC now. Some screen captions that were in Roman Hinglish are now plain English."
 }
