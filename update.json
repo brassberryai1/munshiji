@@ -1,8 +1,8 @@
 {
-  "version": "1.262",
+  "version": "1.263",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "a0c2e07ae41181605a7caf2a8cd9eecc6a979a6fd8dfa5aa957e3fbf4a4c7f3e",
-  "size": 13471744,
-  "notes": "1.262: Scan PDF, next to Settings. Read a bank statement (digital PDF, CSV or text) on the PC, see every row as the statement has it, choose the party yourself, tick the rows and write only those into Tally through the same guarded path. Nothing is uploaded anywhere; a scanned picture of a statement cannot be read yet."
+  "sha256": "66f7069a2c04b7d56afb6556ce83c536fe39e2631f26d42b6017e6f0b6f9e14c",
+  "size": 13561344,
+  "notes": "1.263: Scan PDF now reads Excel (.xlsx) as well as digital PDF, CSV and text; the screen starts at the top like the rest of the app; a statement is checked before anything is written (rows, bank ledger, debit/credit direction, and Munimji's own totals against the statement's own opening and closing balance), and only the rows he confirms go to Tally. Re-reading the same statement after a restart, or an overlapping export, writes nothing twice; two identical rows both survive. If Tally says it created a voucher but its Day Book does not show it, the row stays pending verification and is never sent again."
 }
