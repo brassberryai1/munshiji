@@ -1,8 +1,8 @@
 {
-  "version": "1.260",
+  "version": "1.261",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "0c2c5a318a013d025adfd43491c7419754d547440c82300d108e1807a2b95c94",
-  "size": 13340160,
-  "notes": "1.260: edit and delete on the phone now work away from the house. The phone sends the change to the cloud in the same sealed envelope a new entry uses, and the PC applies it on its next sync; the direct route to the PC is only a fast path. The edit screen has Delete too, and an amount with paise is kept exactly as typed."
+  "sha256": "e735a1f26877d7b461cc5b4d3c3013035b2cbf4fb5f30a52066241b862ed066e",
+  "size": 13346816,
+  "notes": "1.261: the phone is an inbox. An entry the PC takes leaves the phone, and an entry deleted on the PC is gone from the phone the next time the page opens. Edit and delete on the phone go through the cloud - the only route the hosted page can use - and an unsent change is kept and retried."
 }
