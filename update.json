@@ -1,8 +1,8 @@
 {
-  "version": "1.223",
+  "version": "1.224",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "d50a50689c2ea38db2f0289a850e0942a15bc4971a61a5591112756a99b01be8",
-  "size": 12919808,
-  "notes": "1.223: Tally's native JSON export added as a fifth way to read ledger openings (TallyPrime 7.x, SVEXPORTFORMAT JSon), parsed with the same sign and suffix rules; Save Tally reply saves that JSON reply as its own file and says in the header which opening fields came back in it."
+  "sha256": "5bceeffc8b9f60410ca3d0e5686f199409ed7caa2dadb45ac87e10bf811ca700",
+  "size": 12921344,
+  "notes": "1.224: ledger identity from Tally's MasterID kept with every opening, JSON replies asked in plain format with a UTF-8 charset (and decoded if Tally sends UTF-16), and the Save Tally reply card points to Tally's own Event Log (F1, Troubleshooting) when a reply comes back empty."
 }
