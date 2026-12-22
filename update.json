@@ -1,8 +1,8 @@
 {
-  "version": "1.220",
+  "version": "1.221",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "ee7f17021627ec303866842296f8979c8389068260d8376c14424f7a9cf7b42c",
-  "size": 12890112,
-  "notes": "1.220: gap note and the note under the table are collapsible with the same + / - icon as the bills block; gap wording rewritten - when no opening is saved it now says what the vouchers give, what Tally's closing is, and the opening that would reconcile them, instead of calling it a shortfall; same wording on the PC and in the PDF."
+  "sha256": "102eb695958128719470a72a980b668e7b7149fdf30c2bc2a9da98cb546aa090",
+  "size": 12912640,
+  "notes": "1.221: new Save Tally reply button on the PC writes Tally's raw answers (ledger openings in three request shapes including Tally's documented one, stock items, groups, Trial Balance, and every master field at once) into one folder and shows its full path; ledger opening is asked for with Tally's own documented shape first (BELONGSTO Yes, NATIVEMETHOD Name/Parent/OpeningBalance/ClosingBalance)."
 }
