@@ -1,8 +1,8 @@
 {
-  "version": "1.234",
+  "version": "1.235",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "cbf517b41e11d9de1ff831a66a71b1e23a4bbf1d302313d20b292a2b8ef54c13",
-  "size": 13049344,
-  "notes": "1.234: the Trial Balance now opens on the four-column screen on a real book too - a copy made by an older version says so instead of showing a summary with inverted sides; the period is Tally's own (1-Apr to 31-Mar), not the last voucher's date; the PDF button is gone from this screen until it prints the four-column list"
+  "sha256": "626b2c0f9717d2dca4a3de144adc72f8a75d99d39f8a5475b9be9979f926fea1",
+  "size": 13056512,
+  "notes": "1.235: the opening comes from Tally's own Trial Balance export when that report carries the four columns, so one read gives opening, debit, credit and closing; when no opening comes at all the Trial Balance says so in Tally's terms and names which read came back empty, instead of leaving a silent column of 'not sent'"
 }
