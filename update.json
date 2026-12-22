@@ -1,8 +1,8 @@
 {
-  "version": "1.242",
+  "version": "1.243",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "35fbb4c2e246947b19b67410e8dee79c6d9a84446ee2a4156afc61ffc96b4d28",
-  "size": 13082112,
-  "notes": "1.242: when a send fails, the phone now prints exactly what it tried - which entry it was creating, which keys it sent, whether the entry was sealed, how long the sealed text was, and the cloud's own answer - instead of one line that fits several different faults. It also fetches a fresh sign-in token before every cloud send."
+  "sha256": "a9ba54eecb1306fe849c1ea1237b0f0368b428dc97e0fd529df0e168eec7c57f",
+  "size": 13206016,
+  "notes": "1.243: Received from phone now has a tick box on every row, Select all, and one Write to Tally button. Only the ticked entries are written, and an entry is never written twice. Writing stays locked until the one-rupee check has passed in your test company, automatic writing is off, and a refused write leaves the entry waiting with the plain reason on it."
 }
