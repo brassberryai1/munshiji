@@ -1,8 +1,8 @@
 {
-  "version": "1.235",
+  "version": "1.236",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "626b2c0f9717d2dca4a3de144adc72f8a75d99d39f8a5475b9be9979f926fea1",
-  "size": 13056512,
-  "notes": "1.235: the opening comes from Tally's own Trial Balance export when that report carries the four columns, so one read gives opening, debit, credit and closing; when no opening comes at all the Trial Balance says so in Tally's terms and names which read came back empty, instead of leaving a silent column of 'not sent'"
+  "sha256": "078121788112f467e75124428fc3b0f2a57b7a1a15ea2cbd19baecb8094a5bef",
+  "size": 13068288,
+  "notes": "1.236: a tab of its own, Received from phone, beside Sync - every entry that came from the phone, newest first, waiting or already typed, with a count on the tab and the whole entry behind a tap; the phone pairing code now sits on the Settings screen itself, not only inside a collapsible; the Settings section that came up empty now shows its content"
 }
