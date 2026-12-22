@@ -1,8 +1,8 @@
 {
-  "version": "1.239",
+  "version": "1.240",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "c75b7bcfcfdd2db534e4ed8f930e13be44e83a614e07adcda7f33e267caebc07",
-  "size": 13076992,
-  "notes": "1.239: on the phone every line now says what the route actually does - the cloud route no longer talks about the PC being unreachable or about your home WiFi, and when a send fails the real reason is shown instead of a guess. The top card no longer claims every entry is locked when the cloud route is not."
+  "sha256": "4e6de14f23974a77bd3750b938a65120d5a6c8ccd8811941f6ae3514d0331dd3",
+  "size": 13078016,
+  "notes": "1.240: fixed the fault that stopped a phone entry from being sent to the cloud at all - the phone read the failure answer the wrong way and crashed before it could say why. Now both kinds of answer are read the same way, and if the reason itself is a code fault the screen says so in plain words instead of showing a JavaScript error."
 }
