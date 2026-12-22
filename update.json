@@ -1,8 +1,8 @@
 {
-  "version": "1.238",
+  "version": "1.239",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "2f5cbffea4fff09af446f8b410d2893be68ea1a957e51642e8d797746f6bc254",
-  "size": 13075456,
-  "notes": "1.238: the PC now says plainly that it looks in your cloud space by itself every 30 seconds, with Tally closed, and the empty screen names the route that is actually on. A phone entry already saved to a file now counts as waiting and can be sent to the cloud at once with Send to PC now. Some screen captions that were in Roman Hinglish are now plain English."
+  "sha256": "c75b7bcfcfdd2db534e4ed8f930e13be44e83a614e07adcda7f33e267caebc07",
+  "size": 13076992,
+  "notes": "1.239: on the phone every line now says what the route actually does - the cloud route no longer talks about the PC being unreachable or about your home WiFi, and when a send fails the real reason is shown instead of a guess. The top card no longer claims every entry is locked when the cloud route is not."
 }
