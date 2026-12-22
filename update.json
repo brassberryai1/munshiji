@@ -1,8 +1,8 @@
 {
-  "version": "1.221",
+  "version": "1.222",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "102eb695958128719470a72a980b668e7b7149fdf30c2bc2a9da98cb546aa090",
-  "size": 12912640,
-  "notes": "1.221: new Save Tally reply button on the PC writes Tally's raw answers (ledger openings in three request shapes including Tally's documented one, stock items, groups, Trial Balance, and every master field at once) into one folder and shows its full path; ledger opening is asked for with Tally's own documented shape first (BELONGSTO Yes, NATIVEMETHOD Name/Parent/OpeningBalance/ClosingBalance)."
+  "sha256": "cb4808193f369554718fab5717cbd23d1d78ac8804bc69c1896baab259c85380",
+  "size": 12913664,
+  "notes": "1.222: ledger openings are now asked for with Tally's own documented collection shape first (BELONGSTO Yes, NATIVEMETHOD Name/Parent/OpeningBalance/ClosingBalance), then the native shape, the FETCH shape and a FETCHLIST object export; Save Tally reply also captures the every-field masters shape."
 }
