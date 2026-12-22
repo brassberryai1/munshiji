@@ -1,8 +1,8 @@
 {
-  "version": "1.254",
+  "version": "1.255",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "cbc31f1d5203d8df369e23358d00cc926d062733d0ecd420b1848e594e8040e2",
-  "size": 13252096,
-  "notes": "1.254: the Rs 1 card cannot send a second voucher for a date. It refuses on any earlier attempt - written, unknown, or one whose Day Book check found nothing - and when Tally says it took the voucher but its Day Book does not show it back, it says that plainly instead of asking for another press."
+  "sha256": "b0a9e001ae76f2c981026bd9923475cde14711a0585af31b7fbb20ff03019961",
+  "size": 13306368,
+  "notes": "1.255: undo and edit. A voucher Munimji wrote can be deleted from the app, named by the voucher number Tally gave back, checked in Tally's Day Book afterwards. An entry can be edited on the PC before it is written, and says on the row what changed. An entry can be deleted from the list before writing, without touching Tally. If a voucher is removed in Tally by hand, the app says so instead of insisting it is still there."
 }
