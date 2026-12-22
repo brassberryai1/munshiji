@@ -1,8 +1,8 @@
 {
-  "version": "1.218",
+  "version": "1.219",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "866a406ed1a96f084ba120ab9660ec104bfeb6deb5c464a54890722f112ce6cc",
-  "size": 12879360,
-  "notes": "1.218: PDF ledger table - last column gets its right padding and the table sits clear of the A4 edge, every cell auto-fits its column so a long voucher number cannot clip."
+  "sha256": "007e3e3c21bbcd46c5db4c129d3eda64b6db28938cbfccf2268819db9820a04d",
+  "size": 12886016,
+  "notes": "1.219: openings are never lost - a sync that cannot read them keeps the last good copy; the ledger says which of the three opening states it is in (no openings saved in this copy / Tally sent no opening for this ledger / Tally's opening is Rs 0.00); ledger names match openings even with extra spaces or an M/s prefix; the sync log line about openings is plain."
 }
