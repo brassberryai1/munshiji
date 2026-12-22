@@ -1,8 +1,8 @@
 {
-  "version": "1.228",
+  "version": "1.229",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "ca7696447130575e3df2efc4b791faf5b54441f2455c7f19d6a0c6905969d4bf",
-  "size": 12964352,
-  "notes": "1.228: voucher ledger lines on the normal XML path, cash/bank opening shown as not sent instead of zero, one sign decision for the whole book, voucher identity from Tally's own id"
+  "sha256": "f6e46f76c72a6aa91abb583b5ea2dadecb6c64a2d356f3e9f1468b6ebedf6807",
+  "size": 12965376,
+  "notes": "1.229: the Bank screen prints the side Tally sent for the closing and fills the running balance from a known opening (1.228 showed a Dr closing on a Cr account and blanked the balance column)"
 }
