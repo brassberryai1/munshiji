@@ -1,8 +1,8 @@
 {
-  "version": "1.226",
+  "version": "1.227",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "e9653ec6dcd7b4635162c1d08f8dd806fd0d8a637ff4c141f4351f101c8df592",
-  "size": 12940288,
-  "notes": "1.226: the snapshot progress screen speaks plainly - every stage says Tally did not answer on port 9000 and what to do, with the raw error kept in the log file; no Roman Hinglish in the new screen."
+  "sha256": "838e7d41b09c9f19f55faa612e34c71d4a07e537b77ecca671fa0f10dbc2c783",
+  "size": 12952576,
+  "notes": "1.227: ledgers are read twice - once with no dates for the master opening, once with the period dates - and the period opening is preferred, with the source kept per ledger; the bug that dropped every Dr/Cr-suffixed opening is fixed; groups carry Tally's Nature/IsRevenue/IsDeemedPositive; Save Tally reply prints the book's reconciliation (opening Dr vs Cr, closing Dr vs Cr)."
 }
