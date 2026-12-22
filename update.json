@@ -1,8 +1,8 @@
 {
-  "version": "1.236",
+  "version": "1.237",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "078121788112f467e75124428fc3b0f2a57b7a1a15ea2cbd19baecb8094a5bef",
+  "sha256": "ace1a324558c48f14019925124610d8e2308ed7189ea445c337c022279cc989d",
   "size": 13068288,
-  "notes": "1.236: a tab of its own, Received from phone, beside Sync - every entry that came from the phone, newest first, waiting or already typed, with a count on the tab and the whole entry behind a tap; the phone pairing code now sits on the Settings screen itself, not only inside a collapsible; the Settings section that came up empty now shows its content"
+  "notes": "1.237: an entry the phone had already saved to a file can now be sent to the PC over the WiFi once the phone is paired - before this it was left out of every send and stayed stuck on 'Saved in a file for the PC'. The PC keeps each entry once, by its id, so a second send cannot double it."
 }
