@@ -1,8 +1,8 @@
 {
-  "version": "1.253",
+  "version": "1.254",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "2a97d03ce92331482633fd3aeb96d4fc5cadc29a23742d189542cf69c8fdfa7f",
-  "size": 13249536,
-  "notes": "1.253: Check Tally's write door - one press that asks Tally a question which cannot create anything, and says whether the write door is open, refused whole, or not answering at all. It separates a field problem from a blocked import, so the next press does not need another guess."
+  "sha256": "cbc31f1d5203d8df369e23358d00cc926d062733d0ecd420b1848e594e8040e2",
+  "size": 13252096,
+  "notes": "1.254: the Rs 1 card cannot send a second voucher for a date. It refuses on any earlier attempt - written, unknown, or one whose Day Book check found nothing - and when Tally says it took the voucher but its Day Book does not show it back, it says that plainly instead of asking for another press."
 }
