@@ -1,8 +1,8 @@
 {
-  "version": "1.240",
+  "version": "1.241",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "4e6de14f23974a77bd3750b938a65120d5a6c8ccd8811941f6ae3514d0331dd3",
-  "size": 13078016,
-  "notes": "1.240: fixed the fault that stopped a phone entry from being sent to the cloud at all - the phone read the failure answer the wrong way and crashed before it could say why. Now both kinds of answer are read the same way, and if the reason itself is a code fault the screen says so in plain words instead of showing a JavaScript error."
+  "sha256": "027a9ebbd259baddbf7e7a4e6720979969bcd9453d3ea28a537341801bccfa75",
+  "size": 13080064,
+  "notes": "1.241: the phone shows which Google account it is signed in as, right on the phone-entries screen, with Switch account beside it, and the refusal now names that account. The PC shows the address it writes to the cloud as, so the two can be compared by looking."
 }
