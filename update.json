@@ -1,8 +1,8 @@
 {
-  "version": "1.241",
+  "version": "1.242",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "027a9ebbd259baddbf7e7a4e6720979969bcd9453d3ea28a537341801bccfa75",
-  "size": 13080064,
-  "notes": "1.241: the phone shows which Google account it is signed in as, right on the phone-entries screen, with Switch account beside it, and the refusal now names that account. The PC shows the address it writes to the cloud as, so the two can be compared by looking."
+  "sha256": "35fbb4c2e246947b19b67410e8dee79c6d9a84446ee2a4156afc61ffc96b4d28",
+  "size": 13082112,
+  "notes": "1.242: when a send fails, the phone now prints exactly what it tried - which entry it was creating, which keys it sent, whether the entry was sealed, how long the sealed text was, and the cloud's own answer - instead of one line that fits several different faults. It also fetches a fresh sign-in token before every cloud send."
 }
