@@ -1,8 +1,8 @@
 {
-  "version": "1.233",
+  "version": "1.234",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "3bf9b397f694e2ae1a7b8d7db7430a80d78d182645108887aa91367db0ea5764",
-  "size": 13046272,
-  "notes": "1.233: Trial Balance in four columns - opening, debit, credit, closing - grouped with the ledgers under each group and a ledger-wise view one tap away, on the PC and on the phone; every group and ledger opens, the Grand Total opens nothing; his own rule (opening + debit - credit = closing) is checked on every line and a line that does not reconcile says so in his numbers instead of being changed"
+  "sha256": "cbf517b41e11d9de1ff831a66a71b1e23a4bbf1d302313d20b292a2b8ef54c13",
+  "size": 13049344,
+  "notes": "1.234: the Trial Balance now opens on the four-column screen on a real book too - a copy made by an older version says so instead of showing a summary with inverted sides; the period is Tally's own (1-Apr to 31-Mar), not the last voucher's date; the PDF button is gone from this screen until it prints the four-column list"
 }
