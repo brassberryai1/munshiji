@@ -1,8 +1,8 @@
 {
-  "version": "1.219",
+  "version": "1.220",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "007e3e3c21bbcd46c5db4c129d3eda64b6db28938cbfccf2268819db9820a04d",
-  "size": 12886016,
-  "notes": "1.219: openings are never lost - a sync that cannot read them keeps the last good copy; the ledger says which of the three opening states it is in (no openings saved in this copy / Tally sent no opening for this ledger / Tally's opening is Rs 0.00); ledger names match openings even with extra spaces or an M/s prefix; the sync log line about openings is plain."
+  "sha256": "ee7f17021627ec303866842296f8979c8389068260d8376c14424f7a9cf7b42c",
+  "size": 12890112,
+  "notes": "1.220: gap note and the note under the table are collapsible with the same + / - icon as the bills block; gap wording rewritten - when no opening is saved it now says what the vouchers give, what Tally's closing is, and the opening that would reconcile them, instead of calling it a shortfall; same wording on the PC and in the PDF."
 }
