@@ -1,8 +1,8 @@
 {
-  "version": "1.247",
+  "version": "1.248",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "a22c657aaaadc1628f7cf6779ea525a39c3b657b130797ec6df648f686f90f4a",
-  "size": 13233152,
-  "notes": "1.247: every voucher write now saves exactly what was sent to Tally and exactly what Tally answered, into your data folder as tally-write-last.xml. A write that creates nothing now says so in red, and the card never looks like a pass when nothing was created."
+  "sha256": "cf5efd1a1f7f1007ddc1bf82e0d284a4868b06e1d9a81e139f74e5376a3801ff",
+  "size": 13236224,
+  "notes": "1.248: Save Tally reply now also saves today's Day Book in two shapes, and its summary line counts the vouchers, ledger lines and item lines that came back - the one thing needed to know why a bill's items do not reach the phone."
 }
