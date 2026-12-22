@@ -1,8 +1,8 @@
 {
-  "version": "1.257",
+  "version": "1.258",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "02eecc8ea8938efdcbe2207b490f604ea02eee764ab64dd25acaa5cb9e2d60a5",
-  "size": 13307392,
-  "notes": "1.257: Edit and Delete sit on the row itself, beside the state, without opening anything. A written entry shows Delete voucher <number>; an entry deleted on this PC shows that, with the time, and no controls."
+  "sha256": "a995bbd3efc9e70aaac401fa4802f5409250afd3de43ae0fe8eab8f5ae43f7e2",
+  "size": 13316096,
+  "notes": "1.258: an entry deleted on the phone now reads as that on the PC - both the row and the report say which side deleted it and when. The write path takes one last look at the entry immediately before sending, and refuses if it was deleted or edited in the meantime."
 }
