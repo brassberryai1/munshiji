@@ -1,8 +1,8 @@
 {
-  "version": "1.232",
+  "version": "1.233",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "443dac31514b7c3c3d168c69f73c8c3ffa8120abd19699f5812e08a1214e1d19",
-  "size": 12973568,
-  "notes": "1.232: an opening's side follows Tally's own convention for the whole book, the same way the closing does - a debtor's debit opening no longer prints as Cr; a zero opening shows no side at all"
+  "sha256": "3bf9b397f694e2ae1a7b8d7db7430a80d78d182645108887aa91367db0ea5764",
+  "size": 13046272,
+  "notes": "1.233: Trial Balance in four columns - opening, debit, credit, closing - grouped with the ledgers under each group and a ledger-wise view one tap away, on the PC and on the phone; every group and ledger opens, the Grand Total opens nothing; his own rule (opening + debit - credit = closing) is checked on every line and a line that does not reconcile says so in his numbers instead of being changed"
 }
