@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Munimji - matte executive look (preview)</title>
+<style>
+:root{
+  --navy:#142F43; --teal:#346C7E; --mist:#9FC0C6; --cream:#F4EFE6; --sand:#DFA55B; --rust:#C15226;
+  --studio-bg:#E5DDD0; --shell-bg:#F3EEE5; --sidebar-bg:#FAF7F1; --sidebar-border:#E5DDD0;
+  --card-bg:#FCF9F3; --card-border:#E4DBCE; --card-shadow:0 2px 10px rgba(20,47,67,.045);
+  --elev-bg:#F0EADF; --divider:#E7DFD2; --text:#142F43; --text-2:#5B6D78; --text-muted:#768690;
+  --nav-active-bg:#153247; --nav-active-text:#FAF7F1; --cta-bg:#E5B777; --cta-text:#142F43;
+  --track:#E7DFD2; --pos:#2A6D67; --pos-bg:rgba(52,108,126,.12); --bad:#C15226; --bad-bg:rgba(193,82,38,.12);
+  --warn:#A86F24; --warn-bg:rgba(223,165,91,.22);
+  --font:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--studio-bg);color:var(--text);min-height:100vh}
+.num{font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.bar{max-width:1240px;margin:12px auto 10px;padding:8px 14px;background:var(--card-bg);border:1px solid var(--card-border);border-radius:14px;box-shadow:var(--card-shadow);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.bar .t{font-size:12px;font-weight:700;letter-spacing:.02em}
+.bar .t span{font-weight:600;color:var(--text-2)}
+.seg{display:inline-flex;background:var(--shell-bg);border:1px solid var(--divider);border-radius:10px;padding:2px;gap:2px}
+.seg button{border:none;background:transparent;color:var(--text-2);font:600 11px/1 var(--font);padding:7px 11px;border-radius:8px;cursor:pointer}
+.seg button.on{background:var(--nav-active-bg);color:var(--nav-active-text)}
+.stage{max-width:1240px;margin:0 auto 28px;padding:0 12px}
+.frame{background:var(--shell-bg);border:1px solid var(--sidebar-border);border-radius:18px;overflow:hidden;display:flex;min-height:640px}
+.side{width:230px;background:var(--sidebar-bg);border-right:1px solid var(--sidebar-border);padding:16px 12px;display:flex;flex-direction:column;gap:14px;flex:0 0 230px}
+.brand{display:flex;align-items:center;gap:9px;padding:2px 6px 10px}
+.mark{width:30px;height:30px;border-radius:9px;background:var(--navy);color:var(--cream);display:grid;place-items:center;font-weight:800;font-size:14px}
+.brand b{font-size:15px;letter-spacing:-.01em}
+.brand i{display:block;font-style:normal;font-size:10.5px;color:var(--text-muted);margin-top:1px}
+.grp{font-size:10px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--text-muted);padding:0 8px;margin-bottom:4px}
+.nav a{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:9px;font-size:12.5px;color:var(--text-2);text-decoration:none}
+.nav a.on{background:var(--nav-active-bg);color:var(--nav-active-text);font-weight:650}
+.nav a .d{width:6px;height:6px;border-radius:50%;background:var(--mist)}
+.nav a.on .d{background:var(--sand)}
+.cta{margin-top:auto;display:flex;flex-direction:column;gap:8px}
+.cta button{border:none;background:var(--cta-bg);color:var(--cta-text);font:700 12.5px/1 var(--font);padding:11px 12px;border-radius:10px;cursor:pointer}
+.cta .hint{font-size:10.5px;color:var(--text-muted);line-height:1.45}
+.main{flex:1;padding:16px 18px;min-width:0}
+.head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.head h1{font-size:19px;letter-spacing:-.02em}
+.head .sub{font-size:11.5px;color:var(--text-muted)}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;font-weight:700;padding:4px 9px;border-radius:99px;background:var(--warn-bg);color:var(--warn)}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.card{background:var(--card-bg);border:1px solid var(--card-border);border-radius:14px;box-shadow:var(--card-shadow);padding:13px 14px}
+.card .lab{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}
+.card .val{font-size:23px;font-weight:750;margin-top:6px;letter-spacing:-.03em}
+.card .note{font-size:11px;color:var(--text-2);margin-top:5px;line-height:1.4}
+.grid2{display:grid;grid-template-columns:1.15fr .85fr;gap:10px;margin-top:10px}
+.sect{background:var(--card-bg);border:1px solid var(--card-border);border-radius:14px;box-shadow:var(--card-shadow);padding:13px 14px}
+.sect h2{font-size:13px;letter-spacing:-.01em;margin-bottom:2px}
+.sect .s{font-size:11px;color:var(--text-muted);margin-bottom:10px}
+.row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--divider)}
+.row:first-of-type{border-top:0}
+.row .nm{flex:1;min-width:0;font-size:12.5px}
+.row .nm i{display:block;font-style:normal;font-size:10.5px;color:var(--text-muted);margin-top:2px}
+.row .am{font-size:12.5px;font-weight:700}
+.band{display:flex;align-items:center;gap:9px;padding:7px 0}
+.band .l{width:74px;font-size:11px;color:var(--text-2)}
+.band .tr{flex:1;height:9px;border-radius:99px;background:var(--track);overflow:hidden}
+.band .fl{height:100%;background:var(--teal)}
+.band .v{width:104px;text-align:right;font-size:11.5px;font-weight:700}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tabs button{border:1px solid var(--divider);background:var(--card-bg);color:var(--text-2);font:650 11.5px/1 var(--font);padding:9px 12px;border-radius:10px;cursor:pointer}
+.tabs button.on{background:var(--nav-active-bg);border-color:var(--nav-active-bg);color:var(--nav-active-text)}
+table{width:100%;border-collapse:collapse}
+th{font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:var(--text-muted);text-align:left;padding:6px 4px;border-bottom:1px solid var(--divider)}
+td{font-size:12.5px;padding:9px 4px;border-bottom:1px solid var(--divider)}
+td.num,th.num{text-align:right}
+.empty{font-size:11.5px;color:var(--text-2);background:var(--elev-bg);border-radius:10px;padding:11px 12px;line-height:1.5}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}
+.chip{border:1px solid var(--divider);background:var(--shell-bg);color:var(--text-2);font:650 11.5px/1 var(--font);padding:9px 12px;border-radius:9px}
+.chip.on{background:var(--navy);border-color:var(--navy);color:var(--cream)}
+.alloc{font-size:11.5px;color:var(--pos);background:var(--pos-bg);border-radius:10px;padding:10px 11px;line-height:1.5}
+.phone-wrap{display:flex;justify-content:center;padding:6px 0 12px}
+.phone{width:330px;background:var(--cream);border:1px solid var(--card-border);border-radius:26px;box-shadow:0 6px 22px rgba(20,47,67,.10);padding:14px 12px 0;overflow:hidden}
+.phead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.phead b{font-size:13px}
+.phead i{font-style:normal;font-size:10px;color:var(--text-muted)}
+.pcards{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pcards .card{padding:10px 11px;border-radius:12px}
+.pcards .card .val{font-size:17px}
+.pnav{display:flex;justify-content:space-between;gap:4px;border-top:1px solid var(--divider);margin-top:12px;padding:9px 2px}
+.pnav div{flex:1;text-align:center;font-size:9.5px;color:var(--text-muted)}
+.pnav div.on{color:var(--navy);font-weight:800}
+.fab{position:relative;margin:-30px auto 8px;width:44px;height:44px;border-radius:50%;background:var(--navy);color:var(--cream);display:grid;place-items:center;font-size:20px;box-shadow:0 4px 14px rgba(20,47,67,.24)}
+.note{max-width:1240px;margin:0 auto 30px;padding:0 14px;font-size:11.5px;color:#5B6D78;line-height:1.6}
+.screen{display:none}.screen.on{display:block}
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="t">Munimji - matte executive look <span>&middot; preview only, the app itself is unchanged</span></div>
+  <div class="seg" id="seg">
+    <button data-s="dash" class="on">Dashboard</button>
+    <button data-s="out">Outstanding</button>
+    <button data-s="scan">Scan &amp; entry</button>
+    <button data-s="phone">Phone</button>
+  </div>
+</div>
+
+<div class="stage">
+<div class="frame">
+  <aside class="side">
+    <div class="brand"><div class="mark">M</div><div><b>Munimji</b><i>Sample Traders (Demo Data)</i></div></div>
+    <div>
+      <div class="grp">Core reports</div>
+      <div class="nav">
+        <a class="on"><span class="d"></span>Dashboard</a>
+        <a><span class="d"></span>Outstanding</a>
+        <a><span class="d"></span>Sales register</a>
+        <a><span class="d"></span>Purchase register</a>
+        <a><span class="d"></span>Cash &amp; bank</a>
+        <a><span class="d"></span>Ledger vouchers</a>
+      </div>
+    </div>
+    <div>
+      <div class="grp">Extra tools</div>
+      <div class="nav">
+        <a><span class="d"></span>Scan a statement</a>
+        <a><span class="d"></span>Day book</a>
+        <a><span class="d"></span>Trial balance</a>
+      </div>
+    </div>
+    <div class="cta">
+      <button>+ Quick entry / Scan</button>
+      <div class="hint">Every figure here is read from Tally by the PC. The phone never changes a number.</div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <!-- DASHBOARD -->
+    <section class="screen on" id="s-dash">
+      <div class="head"><h1>Good morning</h1><span class="pill">sample book &middot; demo data</span></div>
+      <div class="cards">
+        <div class="card"><div class="lab">Sales</div><div class="val num">&#8377;43,100.00</div><div class="note">2 invoices, before GST</div></div>
+        <div class="card"><div class="lab">Receivables</div><div class="val num">&#8377;70,300.00</div><div class="note">customers owe you, as in Tally</div></div>
+        <div class="card"><div class="lab">Bank and cash</div><div class="val num">&#8377;1,60,400.00</div><div class="note">HDFC Bank 1,52,000 + Cash 8,400</div></div>
+        <div class="card"><div class="lab">Payables</div><div class="val num">&#8377;21,800.00</div><div class="note">you owe suppliers, as in Tally</div></div>
+      </div>
+      <div class="grid2">
+        <div class="sect">
+          <h2>Receivables by age</h2>
+          <div class="s">as Tally sent</div>
+          <div class="band"><div class="l">0-30 days</div><div class="tr"><div class="fl" style="width:100%"></div></div><div class="v num">&#8377;70,300</div></div>
+          <div class="band"><div class="l">31-60 days</div><div class="tr"><div class="fl" style="width:0"></div></div><div class="v num">&#8377;0</div></div>
+          <div class="band"><div class="l">61-90 days</div><div class="tr"><div class="fl" style="width:0"></div></div><div class="v num">&#8377;0</div></div>
+          <div class="band"><div class="l">over 90</div><div class="tr"><div class="fl" style="width:0"></div></div><div class="v num">&#8377;0</div></div>
+          <div class="empty" style="margin-top:8px">The four amounts are Tally's bill-wise ageing. The bar shares are worked out by Munimji from those four amounts.</div>
+        </div>
+        <div class="sect">
+          <h2>Latest vouchers</h2>
+          <div class="s">newest first, as Tally sent</div>
+          <div class="row"><div class="nm">Agarwal &amp; Sons<i>GST invoice GS/1042 &middot; 28-Nov-2026</i></div><div class="am num">&#8377;24,500.00</div></div>
+          <div class="row"><div class="nm">Sharma Traders<i>Receipt RE/0881 &middot; 28-Nov-2026</i></div><div class="am num">&#8377;12,000.00</div></div>
+          <div class="row"><div class="nm">Singh Transport<i>Freight FR/0142 &middot; 28-Nov-2026</i></div><div class="am num">&#8377;3,400.00</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- OUTSTANDING -->
+    <section class="screen" id="s-out">
+      <div class="head"><h1>Outstanding</h1><span class="sub">open bills, as Tally sent</span></div>
+      <div class="tabs"><button class="on">Date wise</button><button>Party wise</button><button>Ledger wise</button></div>
+      <div class="sect">
+        <h2>Party wise</h2>
+        <div class="s">tap a party to open all of its open bills</div>
+        <table>
+          <tr><th>Party</th><th class="num">Bills</th><th class="num">Amount</th></tr>
+          <tr><td>Agarwal &amp; Sons</td><td class="num">&mdash;</td><td class="num num">&#8377;38,500.00</td></tr>
+          <tr><td>Sharma Traders</td><td class="num">&mdash;</td><td class="num">&#8377;22,700.00</td></tr>
+          <tr><td>Metro Traders</td><td class="num">&mdash;</td><td class="num">&#8377;9,100.00</td></tr>
+          <tr><td><b>Total</b></td><td class="num"></td><td class="num"><b>&#8377;70,300.00</b></td></tr>
+        </table>
+        <div class="empty" style="margin-top:10px">This demo book carries party balances but no open-bill detail, so the Bills column is blank and Date wise has nothing to list. On a real sync Tally sends the bills and they appear here; the column is left blank rather than filled with a guess.</div>
+      </div>
+    </section>
+
+    <!-- SCAN -->
+    <section class="screen" id="s-scan">
+      <div class="head"><h1>Scan a statement</h1><span class="sub">bank PDF read on the phone</span></div>
+      <div class="sect">
+        <h2>Row 1 &middot; 2026-11-01 &middot; Dr &#8377;486.00</h2>
+        <div class="s">UPI/COCO UPI-630573686466 Vejalpur/630513518892/PaidViaKotakApp</div>
+        <div class="row" style="border-top:0"><div class="nm"><b>Gupta &amp; Co</b><i>Sundry Creditors</i></div><div class="am" style="color:var(--teal)">Change</div></div>
+        <div class="chips"><div class="chip on">Against Bill</div><div class="chip">New Reference</div><div class="chip">Advance</div><div class="chip">On Account</div></div>
+        <div class="empty">This demo book carries no open bills, so the list under Against Bill stays empty here. On a real sync the party's open bills appear with number, date, amount and days, and tapping one fills the row.</div>
+        <div class="alloc" style="margin-top:10px">Will go to Tally as <b>New Reference</b> &middot; no bill is closed by this money. Choose Against Bill to settle one.</div>
+      </div>
+      <div class="sect" style="margin-top:10px">
+        <h2>What the row carries</h2>
+        <div class="s">same entry path as the Payment screen</div>
+        <div class="row" style="border-top:0"><div class="nm">Amount<i>from the PDF, locked</i></div><div class="am num">&#8377;486.00</div></div>
+        <div class="row"><div class="nm">Reference type<i>chosen by you, never assumed</i></div><div class="am">Against Bill / New Reference / Advance / On Account</div></div>
+        <div class="row"><div class="nm">Bill<i>only when Against Bill is chosen</i></div><div class="am">Tally's own bill name</div></div>
+      </div>
+    </section>
+
+    <!-- PHONE -->
+    <section class="screen" id="s-phone">
+      <div class="head"><h1>Phone page</h1><span class="sub">the same figures, same look, at 390 px</span></div>
+      <div class="phone-wrap">
+        <div class="phone">
+          <div class="phead"><b>Sample Traders</b><i>synced 13 d ago</i></div>
+          <div class="pcards">
+            <div class="card"><div class="lab">Sales</div><div class="val num">&#8377;43,100.00</div><div class="note">before GST</div></div>
+            <div class="card"><div class="lab">Receivables</div><div class="val num">&#8377;70,300.00</div><div class="note">customers owe you</div></div>
+            <div class="card"><div class="lab">Bank and cash</div><div class="val num">&#8377;1,60,400.00</div><div class="note">2 accounts</div></div>
+            <div class="card"><div class="lab">Payables</div><div class="val num">&#8377;21,800.00</div><div class="note">you owe suppliers</div></div>
+          </div>
+          <div class="card" style="margin-top:8px"><div class="lab">Receivables by age</div>
+            <div class="band" style="padding:8px 0 2px"><div class="l" style="width:64px">0-30 days</div><div class="tr"><div class="fl" style="width:100%"></div></div><div class="v num" style="width:84px">&#8377;70,300</div></div>
+            <div class="note">as Tally sent; the rest of the bands are zero in this book</div>
+          </div>
+          <div class="fab">+</div>
+          <div class="pnav"><div class="on">Dashboard</div><div>Books</div><div>Reports</div><div>More</div></div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+</div>
+
+<div class="note">
+  Preview only. Nothing here is the app: the live page is still 1.289 and its look is unchanged. Every figure shown is the demo book that ships with Munimji, labelled as a sample book, so nothing is invented. The mockup's firm selector (Spice House / Vimal Singh Dugar H.U.F. / Combined Group) is not in this preview because Munimji reads one company from one Tally on one PC, and a combined-group view would be a new feature, not a look.
+</div>
+
+<script>
+document.getElementById('seg').addEventListener('click', function(e){
+  var b = e.target.closest('button'); if(!b) return;
+  [].forEach.call(this.querySelectorAll('button'), function(x){ x.classList.toggle('on', x === b); });
+  [].forEach.call(document.querySelectorAll('.screen'), function(s){ s.classList.toggle('on', s.id === 's-' + b.dataset.s); });
+});
+</script>
+</body>
+</html>
