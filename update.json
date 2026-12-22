@@ -1,8 +1,8 @@
 {
-  "version": "1.222",
+  "version": "1.223",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "cb4808193f369554718fab5717cbd23d1d78ac8804bc69c1896baab259c85380",
-  "size": 12913664,
-  "notes": "1.222: ledger openings are now asked for with Tally's own documented collection shape first (BELONGSTO Yes, NATIVEMETHOD Name/Parent/OpeningBalance/ClosingBalance), then the native shape, the FETCH shape and a FETCHLIST object export; Save Tally reply also captures the every-field masters shape."
+  "sha256": "d50a50689c2ea38db2f0289a850e0942a15bc4971a61a5591112756a99b01be8",
+  "size": 12919808,
+  "notes": "1.223: Tally's native JSON export added as a fifth way to read ledger openings (TallyPrime 7.x, SVEXPORTFORMAT JSon), parsed with the same sign and suffix rules; Save Tally reply saves that JSON reply as its own file and says in the header which opening fields came back in it."
 }
