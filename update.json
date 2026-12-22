@@ -1,8 +1,8 @@
 {
-  "version": "1.227",
+  "version": "1.228",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "838e7d41b09c9f19f55faa612e34c71d4a07e537b77ecca671fa0f10dbc2c783",
-  "size": 12952576,
-  "notes": "1.227: ledgers are read twice - once with no dates for the master opening, once with the period dates - and the period opening is preferred, with the source kept per ledger; the bug that dropped every Dr/Cr-suffixed opening is fixed; groups carry Tally's Nature/IsRevenue/IsDeemedPositive; Save Tally reply prints the book's reconciliation (opening Dr vs Cr, closing Dr vs Cr)."
+  "sha256": "ca7696447130575e3df2efc4b791faf5b54441f2455c7f19d6a0c6905969d4bf",
+  "size": 12964352,
+  "notes": "1.228: voucher ledger lines on the normal XML path, cash/bank opening shown as not sent instead of zero, one sign decision for the whole book, voucher identity from Tally's own id"
 }
