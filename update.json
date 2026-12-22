@@ -1,8 +1,8 @@
 {
-  "version": "1.224",
+  "version": "1.225",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "5bceeffc8b9f60410ca3d0e5686f199409ed7caa2dadb45ac87e10bf811ca700",
-  "size": 12921344,
-  "notes": "1.224: ledger identity from Tally's MasterID kept with every opening, JSON replies asked in plain format with a UTF-8 charset (and decoded if Tally sends UTF-16), and the Save Tally reply card points to Tally's own Event Log (F1, Troubleshooting) when a reply comes back empty."
+  "sha256": "706c11ede860874b3ba1a1cccff92c49a3c973971f60895ef510f889a1a6ac68",
+  "size": 12936704,
+  "notes": "1.225: first cut of the full company snapshot - a four-stage read (groups; ledgers with opening and Tally's MasterID; stock; vouchers from the company's own start date) with a per-stage checkpoint, last-good kept per stage, and a progress screen on the PC that names each stage and says what completed and what did not. Read-only."
 }
