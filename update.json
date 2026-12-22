@@ -1,8 +1,8 @@
 {
-  "version": "1.259",
+  "version": "1.260",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "05d231471fa3ae72c17e7422e6d513fe39e463d10296951be12e1ea2b8080f80",
-  "size": 13327872,
-  "notes": "1.259: edit and delete on the phone. An entry that has reached the PC can be edited or deleted from the phone, and the PC says which side did it. An entry already written into Tally shows its voucher number and 'change it on the PC' - no buttons that could make a second truth."
+  "sha256": "0c2c5a318a013d025adfd43491c7419754d547440c82300d108e1807a2b95c94",
+  "size": 13340160,
+  "notes": "1.260: edit and delete on the phone now work away from the house. The phone sends the change to the cloud in the same sealed envelope a new entry uses, and the PC applies it on its next sync; the direct route to the PC is only a fast path. The edit screen has Delete too, and an amount with paise is kept exactly as typed."
 }
