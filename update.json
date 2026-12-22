@@ -1,8 +1,8 @@
 {
-  "version": "1.216",
+  "version": "1.217",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "9d207e8374c20788d0b0852a8c9b8cc0142d96dc443748e4125f48c7c38b76f1",
-  "size": 12874752,
-  "notes": "1.216: phone voucher table back to the plain format that never overlapped (date, voucher with its type, Dr, Cr, Balance); six-column table now only in the PDF, dark header row with light rows; bill row on the party ledger opens in place; party opening now read from Tally's own opening balance."
+  "sha256": "fbf567379984e84cadfb836cefffbc52ba88a23564c0832e21925bc0c6a3d805",
+  "size": 12878848,
+  "notes": "1.217: party ledger - bills block moved below the vouchers and made collapsible, voucher balance column now a running balance from Tally's opening (with Dr/Cr side) even when the columns do not reconcile to Tally's closing; same running balance on the PC ledger view."
 }
