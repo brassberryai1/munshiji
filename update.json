@@ -1,8 +1,8 @@
 {
-  "version": "1.252",
+  "version": "1.253",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "0637d93ce0efc8217862759937c06ac7a0b86defe8c629f7bb3be697072d052e",
-  "size": 13244416,
-  "notes": "1.252: the voucher request now matches the documented Tally import shape exactly - no VERSION in the header, OBJVIEW on the voucher, EFFECTIVEDATE with the date, a stable REMOTEID on every voucher, and every name escaped so a raw & cannot break it. The saved file now records the bytes sent, how many raw & were left, and how it was delivered."
+  "sha256": "2a97d03ce92331482633fd3aeb96d4fc5cadc29a23742d189542cf69c8fdfa7f",
+  "size": 13249536,
+  "notes": "1.253: Check Tally's write door - one press that asks Tally a question which cannot create anything, and says whether the write door is open, refused whole, or not answering at all. It separates a field problem from a blocked import, so the next press does not need another guess."
 }
