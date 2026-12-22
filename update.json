@@ -1,8 +1,8 @@
 {
-  "version": "1.246",
+  "version": "1.247",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "2001d6655557cad77f1577ac18af1e16856ab6d4521c4a62501d809a78a46c86",
-  "size": 13230080,
-  "notes": "1.246: Received from phone has a One real voucher, Rs 1 card. Type the party ledger as Tally has it, tick that you know it is real, press once. It writes one Rs 1 receipt dated today into your own company, then reads your own Day Book back and tells you the voucher number. Once per day, never again by itself."
+  "sha256": "a22c657aaaadc1628f7cf6779ea525a39c3b657b130797ec6df648f686f90f4a",
+  "size": 13233152,
+  "notes": "1.247: every voucher write now saves exactly what was sent to Tally and exactly what Tally answered, into your data folder as tally-write-last.xml. A write that creates nothing now says so in red, and the card never looks like a pass when nothing was created."
 }
