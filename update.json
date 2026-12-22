@@ -1,8 +1,8 @@
 {
-  "version": "1.255",
+  "version": "1.256",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "b0a9e001ae76f2c981026bd9923475cde14711a0585af31b7fbb20ff03019961",
-  "size": 13306368,
-  "notes": "1.255: undo and edit. A voucher Munimji wrote can be deleted from the app, named by the voucher number Tally gave back, checked in Tally's Day Book afterwards. An entry can be edited on the PC before it is written, and says on the row what changed. An entry can be deleted from the list before writing, without touching Tally. If a voucher is removed in Tally by hand, the app says so instead of insisting it is still there."
+  "sha256": "efe174afd6a1d0793bc530fbe3bd1e7e96542e1e404592cab6ce39ad99d6db66",
+  "size": 13307392,
+  "notes": "1.256: the Test company box can no longer be given your own company - the app refuses it and says which box to clear. Refusals that come from a setting now name the setting and the fix. Deleting an entry from the phone list is one press and leaves a record of when it was deleted on the PC."
 }
