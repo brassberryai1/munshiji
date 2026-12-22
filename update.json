@@ -1,8 +1,8 @@
 {
-  "version": "1.244",
+  "version": "1.245",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "0c36cc379ec3869c8fd26f18073d18f1559be42d79924b05d8a2200a158b9e4f",
-  "size": 13219328,
-  "notes": "1.244: tapping a row on Received from phone opens the whole entry - every field the phone sent, with its label, and 'not entered' where the phone sent nothing. Under it there is a phone entries report: pick a date range and see every entry with its state and its Tally voucher."
+  "sha256": "e67c73112ceecb5819c9a24c2861a9d561866118b1f4e13a28e8886c7613bb09",
+  "size": 13219840,
+  "notes": "1.245: the phone entries report now shows the same state as the list above it - written, with its Tally voucher number, or waiting with the reason. Both read the same write journal, so they cannot disagree."
 }
