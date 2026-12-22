@@ -1,8 +1,8 @@
 {
-  "version": "1.258",
+  "version": "1.259",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "a995bbd3efc9e70aaac401fa4802f5409250afd3de43ae0fe8eab8f5ae43f7e2",
-  "size": 13316096,
-  "notes": "1.258: an entry deleted on the phone now reads as that on the PC - both the row and the report say which side deleted it and when. The write path takes one last look at the entry immediately before sending, and refuses if it was deleted or edited in the meantime."
+  "sha256": "05d231471fa3ae72c17e7422e6d513fe39e463d10296951be12e1ea2b8080f80",
+  "size": 13327872,
+  "notes": "1.259: edit and delete on the phone. An entry that has reached the PC can be edited or deleted from the phone, and the PC says which side did it. An entry already written into Tally shows its voucher number and 'change it on the PC' - no buttons that could make a second truth."
 }
