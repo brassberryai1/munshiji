@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Munimji - entry, OCR, PC queue and write-back (preview)</title>
+<style>
+:root{--navy:#142F43;--teal:#346C7E;--mist:#9FC0C6;--cream:#F4EFE6;--sand:#DFA55B;--rust:#C15226;
+--studio:#E5DDD0;--shell:#F3EEE5;--side:#FAF7F1;--card:#FCF9F3;--line:#E4DBCE;--div:#E7DFD2;
+--text:#142F43;--text2:#5B6D78;--muted:#768690;--ok:#2A6D67;--okbg:rgba(52,108,126,.12);
+--warn:#A86F24;--warnbg:rgba(223,165,91,.22);--bad:#C15226;--badbg:rgba(193,82,38,.12);
+--font:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--studio);color:var(--text);min-height:100vh}
+.num{font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.bar{max-width:1240px;margin:12px auto 10px;padding:8px 14px;background:var(--card);border:1px solid var(--line);border-radius:14px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.bar .t{font-size:12px;font-weight:700}.bar .t span{font-weight:600;color:var(--text2)}
+.seg{display:inline-flex;background:var(--shell);border:1px solid var(--div);border-radius:10px;padding:2px;gap:2px;flex-wrap:wrap}
+.seg button{border:none;background:transparent;color:var(--text2);font:600 11px/1 var(--font);padding:7px 10px;border-radius:8px;cursor:pointer}
+.seg button.on{background:#153247;color:#FAF7F1}
+.stage{max-width:1240px;margin:0 auto 26px;padding:0 12px}
+.frame{background:var(--shell);border:1px solid var(--line);border-radius:18px;display:flex;min-height:660px;overflow:hidden}
+.side{width:222px;flex:0 0 222px;background:var(--side);border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:14px}
+.brand{display:flex;align-items:center;gap:9px;padding:2px 6px 8px}
+.mark{width:30px;height:30px;border-radius:9px;background:var(--navy);color:var(--cream);display:grid;place-items:center;font-weight:800}
+.brand b{font-size:15px}.brand i{display:block;font-style:normal;font-size:10.5px;color:var(--muted);margin-top:1px}
+.grp{font-size:10px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);padding:0 8px;margin-bottom:4px}
+.nav a{display:flex;gap:8px;align-items:center;padding:8px 10px;border-radius:9px;font-size:12.5px;color:var(--text2);text-decoration:none}
+.nav a.on{background:#153247;color:#FAF7F1;font-weight:650}
+.nav a .d{width:6px;height:6px;border-radius:50%;background:var(--mist)}
+.main{flex:1;min-width:0;padding:16px 18px}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.head h1{font-size:19px;letter-spacing:-.02em}
+.head .sub{font-size:11.5px;color:var(--muted)}
+.pill{display:inline-flex;gap:6px;align-items:center;font-size:10.5px;font-weight:700;padding:4px 9px;border-radius:99px;background:var(--warnbg);color:var(--warn)}
+.pill.red{background:var(--badbg);color:var(--bad)}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 14px}
+.card .lab{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.card .val{font-size:22px;font-weight:750;margin-top:6px;letter-spacing:-.03em}
+.card .note{font-size:11px;color:var(--text2);margin-top:5px;line-height:1.45}
+.grid2{display:grid;grid-template-columns:1.1fr .9fr;gap:10px;margin-top:10px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:10px}
+.sect{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 14px}
+.sect h2{font-size:13px;margin-bottom:2px}
+.sect .s{font-size:11px;color:var(--muted);margin-bottom:10px}
+.row{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--div)}
+.row:first-of-type{border-top:0}
+.row .nm{flex:1;min-width:0;font-size:12.5px}
+.row .nm i{display:block;font-style:normal;font-size:10.5px;color:var(--muted);margin-top:2px}
+.row .am{font-size:12.5px;font-weight:700;white-space:nowrap}
+.empty{font-size:11.5px;color:var(--text2);background:#F0EADF;border-radius:10px;padding:11px 12px;line-height:1.55}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;text-align:left}
+.tile b{display:block;font-size:12.5px;margin-top:8px}
+.tile i{display:block;font-style:normal;font-size:10px;color:var(--muted);margin-top:3px;line-height:1.4}
+.tile .ic{width:26px;height:26px;border-radius:8px;background:#EAF1F3;display:grid;place-items:center;font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}
+.chip{border:1px solid var(--div);background:var(--shell);color:var(--text2);font:650 11.5px/1 var(--font);padding:9px 12px;border-radius:9px}
+.chip.on{background:var(--navy);border-color:var(--navy);color:var(--cream)}
+.alloc{font-size:11.5px;color:var(--ok);background:var(--okbg);border-radius:10px;padding:10px 11px;line-height:1.5}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.check{display:flex;gap:9px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:10px 11px}
+.check .st{width:18px;height:18px;border-radius:50%;flex:0 0 18px;display:grid;place-items:center;font-size:11px;font-weight:800}
+.check.ok .st{background:var(--okbg);color:var(--ok)}
+.check.warn .st{background:var(--warnbg);color:var(--warn)}
+.check.na .st{background:#EDE7DA;color:var(--muted)}
+.check b{font-size:12px;display:block}
+.check i{font-style:normal;font-size:10.5px;color:var(--muted);display:block;margin-top:2px;line-height:1.4}
+pre{background:#0F1D2A;color:#D8E4E8;border-radius:12px;padding:12px 14px;font:11px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;overflow-y:auto;max-height:280px}
+.steps{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.step{flex:1 1 150px;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:10px 11px}
+.step b{font-size:11.5px;display:block}
+.step i{font-style:normal;font-size:10.5px;color:var(--muted);display:block;margin-top:3px;line-height:1.4}
+.step .n{font-size:10px;font-weight:800;color:var(--muted);letter-spacing:.08em}
+.off{display:inline-flex;align-items:center;gap:7px;background:var(--badbg);color:var(--bad);font:700 11px/1 var(--font);padding:7px 10px;border-radius:99px}
+table{width:100%;border-collapse:collapse}
+th{font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);text-align:left;padding:6px 4px;border-bottom:1px solid var(--div)}
+td{font-size:12px;padding:8px 4px;border-bottom:1px solid var(--div)}
+td.num,th.num{text-align:right}
+.q3{display:grid;grid-template-columns:.9fr 1.3fr .9fr;gap:10px}
+.screen{display:none}.screen.on{display:block}
+.note{max-width:1240px;margin:0 auto 30px;padding:0 14px;font-size:11.5px;color:#5B6D78;line-height:1.6}
+.phone{width:360px;margin:0;background:var(--cream);border:1px solid var(--line);border-radius:24px;padding:14px 12px 10px}
+.pnav{display:flex;justify-content:space-between;border-top:1px solid var(--div);margin-top:12px;padding:9px 2px}
+.pnav div{flex:1;text-align:center;font-size:9.5px;color:var(--muted)}
+.pnav div.on{color:var(--navy);font-weight:800}
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="t">Munimji - entry, OCR, PC queue, write-back <span>&middot; preview only, the app is unchanged at 1.293</span></div>
+  <div class="seg" id="seg">
+    <button data-s="hub" class="on">Phone entry hub</button>
+    <button data-s="form">Entry form</button>
+    <button data-s="rate">Rate card</button>
+    <button data-s="ocr">Bill OCR</button>
+    <button data-s="bank">Bank import</button>
+    <button data-s="queue">PC queue</button>
+    <button data-s="xml">Checks &amp; XML</button>
+  </div>
+</div>
+
+<div class="stage"><div class="frame">
+  <aside class="side">
+    <div class="brand"><div class="mark">M</div><div><b>Munimji</b><i>Sample Traders (Demo Data)</i></div></div>
+    <div><div class="grp">Core</div><div class="nav">
+      <a class="on"><span class="d"></span>Dashboard</a>
+      <a><span class="d"></span>Outstanding</a>
+      <a><span class="d"></span>Sales register</a>
+      <a><span class="d"></span>Cash &amp; bank</a>
+    </div></div>
+    <div><div class="grp">Entry</div><div class="nav">
+      <a><span class="d"></span>Quick entry</a>
+      <a><span class="d"></span>Scan a statement</a>
+      <a><span class="d"></span>Bill OCR</a>
+    </div></div>
+    <div><div class="grp">PC</div><div class="nav">
+      <a><span class="d"></span>Queue</a>
+      <a><span class="d"></span>Checks</a>
+      <a><span class="d"></span>Write-back</a>
+    </div></div>
+  </aside>
+  <div class="main">
+
+    <!-- PHONE ENTRY HUB -->
+    <section class="screen on" id="s-hub">
+      <div class="head"><h1>Quick entry</h1><span class="pill">preview &middot; no write-back</span></div>
+      <div class="phone">
+        <div class="head" style="margin-bottom:8px"><h1 style="font-size:15px">Choose the voucher</h1><span class="sub">as Tally, F6 to F4</span></div>
+        <div class="tiles">
+          <div class="tile"><div class="ic">&#128176;</div><b>Receipt</b><i>Money in from a party &middot; F6</i></div>
+          <div class="tile"><div class="ic">&#128179;</div><b>Payment</b><i>Money out to a party &middot; F5</i></div>
+          <div class="tile"><div class="ic">&#128230;</div><b>Purchase</b><i>Supplier's bill with items &middot; F9</i></div>
+          <div class="tile"><div class="ic">&#128200;</div><b>Sales</b><i>Your bill with items &middot; F8</i></div>
+          <div class="tile"><div class="ic">&#8644;</div><b>Journal</b><i>Dr / Cr between ledgers &middot; F7</i></div>
+          <div class="tile"><div class="ic">&#127974;</div><b>Contra</b><i>Cash / bank to cash / bank &middot; F4</i></div>
+          <div class="tile"><div class="ic">&#8617;</div><b>Credit Note</b><i>Sales return to a party</i></div>
+          <div class="tile"><div class="ic">&#8618;</div><b>Debit Note</b><i>Purchase return to a supplier</i></div>
+        </div>
+        <div class="pnav"><div class="on">Dashboard</div><div>Books</div><div>Reports</div><div>More</div></div>
+      </div>
+      <div class="sect" style="margin-top:12px"><h2>Why Credit Note and Debit Note are new here</h2>
+        <div class="s">they exist in Tally, not yet in Munimji's six tiles</div>
+        <div class="empty">The app today offers the six Tally vouchers (Receipt, Payment, Purchase, Sales, Journal, Contra). Credit Note and Debit Note are drawn here because the flow asks for them; adding them means a new entry form each, with its own ledger rules, and that is a build decision, not a look.</div>
+      </div>
+    </section>
+
+    <!-- ENTRY FORM -->
+    <section class="screen" id="s-form">
+      <div class="head"><h1>Payment - money out to a party</h1><span class="sub">the form Munimji already has, with the reference type</span></div>
+      <div class="grid2">
+        <div class="sect">
+          <h2>Voucher</h2><div class="s">party from your Tally ledgers</div>
+          <div class="row"><div class="nm">Date</div><div class="am num">23-Dec-2026</div></div>
+          <div class="row"><div class="nm">Party<i>Gupta &amp; Co &middot; Sundry Creditors</i></div><div class="am">Change</div></div>
+          <div class="row"><div class="nm">Amount</div><div class="am num">&#8377;4,800.00</div></div>
+          <div class="chips"><div class="chip">Against Bill</div><div class="chip on">New Reference</div><div class="chip">Advance</div><div class="chip">On Account</div></div>
+          <div class="alloc">Will go to Tally as <b>New Reference</b> &middot; no bill is closed by this money.</div>
+        </div>
+        <div class="sect">
+          <h2>Bill allocation</h2><div class="s">opens only under Against Bill</div>
+          <div class="empty">The demo book carries party balances but no open bills, so the list under Against Bill is empty here. On a real sync Tally sends the bills and they appear with number, date, amount and days - the same list the Payment screen already shows.</div>
+          <div class="row" style="border-top:1px solid var(--div);margin-top:10px"><div class="nm">What the voucher carries<i>alloc + bill name</i></div><div class="am">new_reference</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RATE CARD -->
+    <section class="screen" id="s-rate">
+      <div class="head"><h1>Rate decision</h1><span class="sub">landed cost, break-even, last three sold rates</span></div>
+      <div class="cards">
+        <div class="card"><div class="lab">Landed cost</div><div class="val num">&mdash;</div><div class="note">needs a purchase bill with freight and charges</div></div>
+        <div class="card"><div class="lab">Break-even</div><div class="val num">&mdash;</div><div class="note">needs the landed cost above</div></div>
+        <div class="card"><div class="lab">Last sold</div><div class="val num">&mdash;</div><div class="note">needs item lines in the sync</div></div>
+        <div class="card"><div class="lab">Margin at the rate typed</div><div class="val num">&mdash;</div><div class="note">worked out only when both sides exist</div></div>
+      </div>
+      <div class="sect" style="margin-top:10px"><h2>Why this panel is empty</h2>
+        <div class="s">honest empty state, not zeros</div>
+        <div class="empty">This demo book has no purchase bills with freight, no item lines on the sales vouchers, and no landed-cost history. Every figure in this card would have to be worked out from those, so the card shows a dash and says what it needs instead of printing a number. On his book the same panel fills from Tally's own purchase and sales data; the margin line would be Munimji's own arithmetic and would say so, as the ageing bands already do.</div>
+      </div>
+    </section>
+
+    <!-- BILL OCR -->
+    <section class="screen" id="s-ocr">
+      <div class="head"><h1>Purchase bill OCR</h1><span class="sub">read on the phone, mapped to Tally items</span></div>
+      <div class="grid2">
+        <div class="sect"><h2>Bill</h2><div class="s">photo or PDF of the supplier's bill</div>
+          <div class="empty">No bill is attached in this preview. The reader runs on the phone and nothing is uploaded; the fields it fills are the ones below.</div>
+          <div class="row" style="border-top:1px solid var(--div);margin-top:10px"><div class="nm">Supplier<i>matched to a Sundry Creditors ledger</i></div><div class="am">&mdash;</div></div>
+          <div class="row"><div class="nm">Bill no. and date</div><div class="am">&mdash;</div></div>
+          <div class="row"><div class="nm">Taxable, tax, total</div><div class="am">&mdash;</div></div>
+        </div>
+        <div class="sect"><h2>Item mapping</h2><div class="s">each printed line to one of your stock items</div>
+          <table><tr><th>Printed on the bill</th><th>Your Tally item</th><th class="num">Qty</th><th class="num">Rate</th></tr>
+            <tr><td>&mdash;</td><td>nothing mapped yet</td><td class="num">&mdash;</td><td class="num">&mdash;</td></tr>
+          </table>
+          <div class="empty" style="margin-top:10px">A mapping is only offered where the item exists in your Tally stock list. Nothing is guessed from a similar name: an unmatched line stays unmatched and the voucher waits.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BANK IMPORT -->
+    <section class="screen" id="s-bank">
+      <div class="head"><h1>Bank statement import</h1><span class="sub">the batch Munimji already reads on the phone</span></div>
+      <div class="cards">
+        <div class="card"><div class="lab">Rows read</div><div class="val num">86</div><div class="note">Kotak, November 2026 - the statement already tested</div></div>
+        <div class="card"><div class="lab">Opening</div><div class="val num">&#8377;2,58,539.83</div><div class="note">the statement's own figure</div></div>
+        <div class="card"><div class="lab">Closing</div><div class="val num">&#8377;4,74,378.27</div><div class="note">the statement's own figure</div></div>
+        <div class="card"><div class="lab">Dr / Cr read</div><div class="val num">&#8377;14.03 L / &#8377;16.19 L</div><div class="note">Munimji's own addition, checked against the statement</div></div>
+      </div>
+      <div class="sect" style="margin-top:10px"><h2>What the batch does</h2>
+        <div class="s">each row becomes a Receipt or Payment you confirm</div>
+        <div class="row"><div class="nm">Row 1<i>UPI/COCO UPI-630573686466 &middot; 2026-11-01 &middot; Dr 486.00</i></div><div class="am">party: Gupta &amp; Co</div></div>
+        <div class="row"><div class="nm">Row 2<i>UPI/RANAVEER/AIRP/219452606378 &middot; 2026-11-01 &middot; Dr 450.00</i></div><div class="am">not picked yet</div></div>
+        <div class="row"><div class="nm">Row 3<i>UPI/JAY BAJRANG UPI-630578234697 &middot; 2026-11-01 &middot; Dr 1,400.00</i></div><div class="am">not picked yet</div></div>
+        <div class="empty" style="margin-top:10px">These three rows are the first three of the 86 the reader already parses; the amounts and narrations are the statement's. No party is filled in by the preview - picking one is his job on the phone, and a row with no party does not go.</div>
+      </div>
+    </section>
+
+    <!-- PC QUEUE -->
+    <section class="screen" id="s-queue">
+      <div class="head"><h1>PC queue</h1><span class="sub">list, form, checks - what the PC shows before anything is written</span></div>
+      <div class="q3">
+        <div class="sect"><h2>Queue</h2><div class="s">from this phone and the other devices</div>
+          <div class="row"><div class="nm">Receipt &middot; Sharma Traders<i>RE/0881 &middot; 28-Nov-2026</i></div><div class="am num">&#8377;12,000</div></div>
+          <div class="row"><div class="nm">Payment &middot; Gupta &amp; Co<i>from scan row 1 &middot; 01-Nov-2026</i></div><div class="am num">&#8377;486</div></div>
+          <div class="row"><div class="nm">GST invoice &middot; Agarwal &amp; Sons<i>GS/1042 &middot; 28-Nov-2026</i></div><div class="am num">&#8377;24,500</div></div>
+        </div>
+        <div class="sect"><h2>Form</h2><div class="s">the voucher as it will go</div>
+          <div class="row"><div class="nm">Voucher type</div><div class="am">Receipt</div></div>
+          <div class="row"><div class="nm">Party</div><div class="am">Sharma Traders</div></div>
+          <div class="row"><div class="nm">Amount</div><div class="am num">&#8377;12,000.00</div></div>
+          <div class="row"><div class="nm">Reference type</div><div class="am">Against Bill</div></div>
+          <div class="row"><div class="nm">Bill</div><div class="am">Tally's own bill name</div></div>
+          <div class="row"><div class="nm">Through</div><div class="am">Bank &middot; HDFC</div></div>
+        </div>
+        <div class="sect"><h2>Checks</h2><div class="s">ten, before any write</div>
+          <div class="empty">The checks panel is on the next tab, with all ten and the XML that would be posted.</div>
+          <div class="off" style="margin-top:10px">Write-back OFF &middot; waits for the Rs 1 test</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHECKS + XML -->
+    <section class="screen" id="s-xml">
+      <div class="head"><h1>Ten checks, then the XML</h1><span class="pill red">nothing is written</span></div>
+      <div class="checks">
+        <div class="check ok"><div class="st">&#10003;</div><div><b>Company is the exact company</b><i>the voucher's company name must equal Tally's, letter for letter</i></div></div>
+        <div class="check ok"><div class="st">&#10003;</div><div><b>Date inside the year, after the lock</b><i>in the financial year and not before the books' lock date</i></div></div>
+        <div class="check ok"><div class="st">&#10003;</div><div><b>Dr equals Cr</b><i>the voucher balances to the paisa</i></div></div>
+        <div class="check ok"><div class="st">&#10003;</div><div><b>Ledger exists in Tally</b><i>no ledger is created, ever - an unknown name stops the row</i></div></div>
+        <div class="check warn"><div class="st">!</div><div><b>Stock item exists</b><i>item lines must match a stock item; unmatched lines hold the voucher</i></div></div>
+        <div class="check ok"><div class="st">&#10003;</div><div><b>GSTIN and tax split</b><i>the party's GSTIN as Tally has it, CGST + SGST or IGST by place of supply</i></div></div>
+        <div class="check warn"><div class="st">!</div><div><b>HSN on every line</b><i>a line without HSN is flagged, not silently filled</i></div></div>
+        <div class="check ok"><div class="st">&#10003;</div><div><b>No duplicate reference</b><i>same voucher number and date in Tally stops the row</i></div></div>
+        <div class="check ok"><div class="st">&#10003;</div><div><b>UDF registry</b><i>every field name checked against his TDL before it is sent</i></div></div>
+        <div class="check ok"><div class="st">&#10003;</div><div><b>Idempotency key and backup checkpoint</b><i>one key per voucher, and a copy taken before the first write</i></div></div>
+      </div>
+      <div class="sect" style="margin-top:10px"><h2>The XML that would be posted</h2><div class="s">shown, not sent</div>
+<pre>&lt;ENVELOPE&gt;
+  &lt;HEADER&gt;&lt;TALLYREQUEST&gt;Import Data&lt;/TALLYREQUEST&gt;&lt;/HEADER&gt;
+  &lt;BODY&gt;&lt;IMPORTDATA&gt;
+    &lt;REQUESTDESC&gt;
+      &lt;REPORTNAME&gt;Vouchers&lt;/REPORTNAME&gt;
+      &lt;STATICVARIABLES&gt;&lt;SVCURRENTCOMPANY&gt;<span style="color:#DFA55B">Sample Traders (Demo Data)</span>&lt;/SVCURRENTCOMPANY&gt;&lt;/STATICVARIABLES&gt;
+    &lt;/REQUESTDESC&gt;
+    &lt;REQUESTDATA&gt;&lt;TALLYMESSAGE&gt;
+      &lt;VOUCHER VCHTYPE="Receipt" ACTION="Create"&gt;
+        &lt;DATE&gt;20261128&lt;/DATE&gt;
+        &lt;NARRATION&gt;Receipt RE/0881&lt;/NARRATION&gt;
+        &lt;PARTYLEDGERNAME&gt;<span style="color:#DFA55B">Sharma Traders</span>&lt;/PARTYLEDGERNAME&gt;
+        &lt;ALLLEDGERENTRIES.LIST&gt;
+          &lt;LEDGERNAME&gt;Sharma Traders&lt;/LEDGERNAME&gt;&lt;ISDEEMEDPOSITIVE&gt;No&lt;/ISDEEMEDPOSITIVE&gt;&lt;AMOUNT&gt;12000.00&lt;/AMOUNT&gt;
+          &lt;BILLALLOCATIONS.LIST&gt;&lt;NAME&gt;<span style="color:#DFA55B">(Tally's own bill name)</span>&lt;/NAME&gt;&lt;BILLTYPE&gt;New Ref&lt;/BILLTYPE&gt;&lt;AMOUNT&gt;12000.00&lt;/AMOUNT&gt;&lt;/BILLALLOCATIONS.LIST&gt;
+        &lt;/ALLLEDGERENTRIES.LIST&gt;
+        &lt;ALLLEDGERENTRIES.LIST&gt;
+          &lt;LEDGERNAME&gt;HDFC Bank&lt;/LEDGERNAME&gt;&lt;ISDEEMEDPOSITIVE&gt;Yes&lt;/ISDEEMEDPOSITIVE&gt;&lt;AMOUNT&gt;-12000.00&lt;/AMOUNT&gt;
+        &lt;/ALLLEDGERENTRIES.LIST&gt;
+        &lt;UDF:VCHSalesmanName&gt;<span style="color:#DFA55B">(from his TDL)</span>&lt;/UDF:VCHSalesmanName&gt;
+      &lt;/VOUCHER&gt;
+    &lt;/TALLYMESSAGE&gt;&lt;/REQUESTDATA&gt;
+  &lt;/IMPORTDATA&gt;&lt;/BODY&gt;
+&lt;/ENVELOPE&gt;</pre>
+      </div>
+      <div class="sect" style="margin-top:10px"><h2>Write-back: five steps, all inert</h2>
+        <div class="s">the order it will run in, when he switches it on</div>
+        <div class="steps">
+          <div class="step"><span class="n">01</span><b>Backup checkpoint</b><i>a copy of the company before anything</i></div>
+          <div class="step"><span class="n">02</span><b>Post one voucher</b><i>one only, the Rs 1 test voucher</i></div>
+          <div class="step"><span class="n">03</span><b>Read it back</b><i>the voucher Tally says it received</i></div>
+          <div class="step"><span class="n">04</span><b>Match every field</b><i>amount, party, bill, date, UDFs</i></div>
+          <div class="step"><span class="n">05</span><b>Then, and only then, the rest</b><i>the queue, one at a time, each checked</i></div>
+        </div>
+        <div class="off" style="margin-top:10px">Write-back stays OFF until his own Rs 1 test passes</div>
+        <div class="empty" style="margin-top:10px">Nothing on this page writes to Tally. The app's write button is hidden until he passes his own test, and this preview does not change that. The XML above is a picture of what would be sent, with the real field names and the real structure.</div>
+      </div>
+    </section>
+
+  </div>
+</div></div>
+
+<div class="note">
+  Preview only. The app itself is unchanged at 1.293; this page is one file at /preview-flow/ and writes nothing anywhere.
+  Figures shown are either the demo book that ships with Munimji (labelled as such) or the Kotak statement already tested with him - no figure is invented.
+  The UDF registry is shown by name only for the fields verified in our own source (VCHSalesmanName, TDLFREIGHT, SHGRANDTOTAL, SHWEIGHTLESS, VMETERTOTAL, VAIBHTOTALTHAN, BASICSHIPPEDBY, BASICFINALDESTINATION); his full 21-field TDL list is not reproduced here rather than guessed.
+  Left out of this preview: the mockup's invented ledgers and sample vouchers, the Sync Monitor panel, and the audit log table - they repeat the queue or invent data.
+</div>
+
+<script>
+document.getElementById('seg').addEventListener('click', function(e){
+  var b = e.target.closest('button'); if(!b) return;
+  [].forEach.call(this.querySelectorAll('button'), function(x){ x.classList.toggle('on', x === b); });
+  [].forEach.call(document.querySelectorAll('.screen'), function(s){ s.classList.toggle('on', s.id === 's-' + b.dataset.s); });
+});
+</script>
+</body>
+</html>
