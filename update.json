@@ -1,8 +1,8 @@
 {
-  "version": "1.249",
+  "version": "1.251",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "6190e29e3e30e320189889d1e9967b4a009fb46e86f672c76a17a147508dbcdc",
-  "size": 13236224,
-  "notes": "1.249: the voucher request is now exactly the envelope Tally documents for Import Data - nothing extra in the body, and no export setting inside an import. His Tally said Unknown Request to the old shape; this is the shape it expects."
+  "sha256": "f169f90b936e4ea141dc74f5eee5ecf4746ec91236444eec0290d81ca33ffb5d",
+  "size": 13242880,
+  "notes": "1.251: Save what Tally sent is a button on the Sync Process page, and it opens the folder it saves into. The voucher write file now records how it was sent - method, address, content type, status and Tally's headers - plus a read check right after, and the first bytes actually sent."
 }
