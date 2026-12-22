@@ -1,8 +1,8 @@
 {
-  "version": "1.261",
+  "version": "1.262",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "e735a1f26877d7b461cc5b4d3c3013035b2cbf4fb5f30a52066241b862ed066e",
-  "size": 13346816,
-  "notes": "1.261: the phone is an inbox. An entry the PC takes leaves the phone, and an entry deleted on the PC is gone from the phone the next time the page opens. Edit and delete on the phone go through the cloud - the only route the hosted page can use - and an unsent change is kept and retried."
+  "sha256": "a0c2e07ae41181605a7caf2a8cd9eecc6a979a6fd8dfa5aa957e3fbf4a4c7f3e",
+  "size": 13471744,
+  "notes": "1.262: Scan PDF, next to Settings. Read a bank statement (digital PDF, CSV or text) on the PC, see every row as the statement has it, choose the party yourself, tick the rows and write only those into Tally through the same guarded path. Nothing is uploaded anywhere; a scanned picture of a statement cannot be read yet."
 }
