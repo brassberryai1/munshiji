@@ -1,8 +1,8 @@
 {
-  "version": "1.225",
+  "version": "1.226",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "706c11ede860874b3ba1a1cccff92c49a3c973971f60895ef510f889a1a6ac68",
-  "size": 12936704,
-  "notes": "1.225: first cut of the full company snapshot - a four-stage read (groups; ledgers with opening and Tally's MasterID; stock; vouchers from the company's own start date) with a per-stage checkpoint, last-good kept per stage, and a progress screen on the PC that names each stage and says what completed and what did not. Read-only."
+  "sha256": "e9653ec6dcd7b4635162c1d08f8dd806fd0d8a637ff4c141f4351f101c8df592",
+  "size": 12940288,
+  "notes": "1.226: the snapshot progress screen speaks plainly - every stage says Tally did not answer on port 9000 and what to do, with the raw error kept in the log file; no Roman Hinglish in the new screen."
 }
