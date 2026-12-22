@@ -1,8 +1,1 @@
-{
-  "version": "1.263",
-  "zip_url": "",
-  "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "66f7069a2c04b7d56afb6556ce83c536fe39e2631f26d42b6017e6f0b6f9e14c",
-  "size": 13561344,
-  "notes": "1.263: Scan PDF now reads Excel (.xlsx) as well as digital PDF, CSV and text; the screen starts at the top like the rest of the app; a statement is checked before anything is written (rows, bank ledger, debit/credit direction, and Munimji's own totals against the statement's own opening and closing balance), and only the rows he confirms go to Tally. Re-reading the same statement after a restart, or an overlapping export, writes nothing twice; two identical rows both survive. If Tally says it created a voucher but its Day Book does not show it, the row stays pending verification and is never sent again."
-}
+{"version":"1.266","zip_url":"","exe_url":"https://brassberryai1.github.io/munshiji/Munshi-latest.exe","sha256":"e43de4402f4ae6914445a2dba5e10c34cfe2e7ff997e0a89ff24022b31f37b0a","size":13391360,"notes":"1.266: Scan PDF reads a bank statement clean. The reader was dropping letters in words (Kotak, NISARG) because of how the PDF stores two of them - fixed, so every narration now reads whole. The Read the statement button on the Scan PDF page was wired to the wrong file box, so picking a statement and pressing it could do nothing; that is fixed and proved by picking the real file and pressing the button. Amounts, dates, sides and balances were already exact and are unchanged: on a Kotak statement, 86 rows, opening and closing matching the statements own, and no row failing the balance check."}
