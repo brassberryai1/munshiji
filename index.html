@@ -1112,7 +1112,7 @@ body.th-paper #tabbar.dock .askai span{color:#64748B}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.287";                       // is page ka apna build
+var BUILD = "1.288";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -2924,7 +2924,7 @@ try{ if(/[?&]debug=1\b/.test(location.search)) window.__munshiSync = {pushQueue:
   fbApply: function(txt, f){ return fbApply(txt, f||{}); },
   now: function(){ return D; }, depth: function(){ return stack.length; },
   // 1.196: invoice PDF aur bill screen test ke liye
-  invPdf: function(no){ var m=D.invoices[no]; return invPdf(m, D.invoice_profile); },
+  invPdf: function(no){ return invPdf(invModelFor(no), invProfileFor()); },
   openBill: openBill, shareInvoice: shareInvoice, openStock: openStock, openAmountCheck: openAmountCheck,
   openCashBank: openCashBank, openBankAccount: openBankAccount,
   top: function(){ return stack.length? stack[stack.length-1].title : ""; } }; }catch(e){}
@@ -9496,10 +9496,58 @@ function pdfOpsToSvg(ops, pics, W, H){
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'">'
     + '<rect width="'+W+'" height="'+H+'" fill="#fff"/>' + out.join("") + '</svg>';
 }
+/* 1.288: bill ka invoice dhoondhna. PC invoices ko trim kiye number se
+   rakhta hai (phoneinvoice.go), par bill screen Tally ka number jaisa aaya
+   waisa deti hai - aage/peeche ki jagah, NBSP ya case ka farq ho to seedha
+   D.invoices[no] khaali aata tha aur "not in the last sync" dikhta tha,
+   jabki invoice sync me tha. Ab pehle seedha, phir wahi tulna jo PC ka
+   spiceSameNo karta hai. */
+function invNoNorm(s){
+  return String(s==null?"":s).replace(/\u00a0/g," ").replace(/\s+/g,"").toUpperCase();
+}
+function invModelFor(no){
+  var inv = (D && D.invoices) ? D.invoices : null;
+  if(!inv) return null;
+  if(inv[no]) return inv[no];
+  var want = invNoNorm(no);
+  if(!want) return null;
+  for(var k in inv){
+    if(Object.prototype.hasOwnProperty.call(inv, k) && invNoNorm(k) === want) return inv[k];
+  }
+  return null;
+}
+/* 1.288: profile PC par khaali ho (naam, GSTIN, logo kuch nahi) to PC use
+   bhejta hi nahi. invPdf khaali profile sambhal leta hai, isliye bill rokne
+   ki jagah company ke naam se chhaapo. */
+function invProfileFor(){
+  if(D && D.invoice_profile) return D.invoice_profile;
+  return {name: (D && D.company) ? String(D.company) : ""};
+}
+function invVoucherFor(no){
+  var want = invNoNorm(no), v = null;
+  (D && D.vouchers || []).forEach(function(x){ if(!v && invNoNorm(x.no) === want) v = x; });
+  return v;
+}
+/* 1.288: invoice na mile to wajah saaf - aur jahan chhota bill ban sakta
+   hai wahan wahi pesh karo. */
+function invMissing(no){
+  var v = invVoucherFor(no);
+  if(v && !(v.items && v.items.length)){
+    if(confirm("Tally sent no item lines for this bill, so the full GST invoice cannot be drawn. Print the compact bill instead?")){
+      openCompactBill(no);
+    }
+    return;
+  }
+  if(v){
+    alert("This bill has item lines, but the PC did not build its invoice in the last sync. Update Munimji on the PC, sync, and open it again.");
+    return;
+  }
+  alert("The invoice for this bill is not in the last sync. Sync on the PC and open it again.");
+}
 function printFullBillSheet(no){
-  var m = (D && D.invoices) ? D.invoices[no] : null;
-  var pr = D ? D.invoice_profile : null;
-  if(!m || !pr){ return false; }
+  var m = invModelFor(no);
+  var pr = invProfileFor();
+  if(!m){ return false; }
   var res;
   INV_OPS_ONLY = true;
   try{ res = invPdf(m, pr); } finally { INV_OPS_ONLY = false; }
@@ -9534,12 +9582,9 @@ function printHtmlInSheet(html){
   });
 }
 function openFullBillLocal(no){
-  var m = (D && D.invoices) ? D.invoices[no] : null;
-  var pr = D ? D.invoice_profile : null;
-  if(!m || !pr){
-    alert("The invoice for this bill is not in the last sync. Sync on the PC and open it again.");
-    return;
-  }
+  var m = invModelFor(no);
+  var pr = invProfileFor();
+  if(!m){ invMissing(no); return; }
   var bytes = invPdf(m, pr);
   var url = URL.createObjectURL(new Blob([bytes], {type:"application/pdf"}));
   /* 1.264: Android Chrome naye tab me blob PDF nahi dikhata (khaali ya
@@ -9575,7 +9620,7 @@ function openFullBill(no){
   var mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
   if(HOSTED || mobile){
     if(printFullBillSheet(no)) return;
-    if(HOSTED){ openFullBillLocal(no); return; }
+    if(HOSTED){ invMissing(no); return; }
   }
   // 6:25pm: PC ka apna bill renderer - param "v" (voucher number), warna
   // key khaali reh jaati hai aur pehla voucher chhap jaata hai.
@@ -9587,7 +9632,7 @@ function openFullBill(no){
   printUrlInFrame(url);
 }
 function billReminderText(no){
-  var m = (D && D.invoices) ? D.invoices[no] : null;
+  var m = invModelFor(no);
   var v = null;
   (D && D.vouchers || []).forEach(function(x){ if(!v && String(x.no||"") === String(no||"")) v = x; });
   var lines = [];
@@ -9679,9 +9724,8 @@ function showReminderText(no){
   };
 }
 function openCompactBill(no){
-  var m = (D && D.invoices) ? D.invoices[no] : null;
-  var v = null;
-  (D && D.vouchers || []).forEach(function(x){ if(!v && String(x.no||"") === String(no||"")) v = x; });
+  var m = invModelFor(no);
+  var v = invVoucherFor(no);
   if(!m && !v){ alert("This bill is not in the last sync. Sync on the PC and open it again."); return; }
   var esc2 = function(t){ return String(t==null?"":t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); };
   // 6:27pm: khaali cell hataane se column header se aage khisak jaate the.
@@ -9754,11 +9798,11 @@ function openCompactBill(no){
 /* bill ke teen output test se bhi chalane ke liye - page ka apna code hi,
    koi doosra raasta nahi. */
 try{ window.__ledOut = { pdf: function(){ return (CUR_LED_TABLE && CUR_LED_TABLE.rows && CUR_LED_TABLE.rows.length) ? ledgerPdf(CUR_LED_TABLE) : null; } }; }catch(e){}
-try{ window.__billOut = { reminder: billReminderText, compact: openCompactBill, full: openFullBill, local: openFullBillLocal, pdf: function(no){ var m=D.invoices[no]; return invPdf(m, D.invoice_profile); } }; }catch(e){}
+try{ window.__billOut = { reminder: billReminderText, compact: openCompactBill, full: openFullBill, local: openFullBillLocal, pdf: function(no){ return invPdf(invModelFor(no), invProfileFor()); } }; }catch(e){}
 function shareInvoice(no){
-  var m = D && D.invoices ? D.invoices[no] : null;
-  var pr = D ? D.invoice_profile : null;
-  if(!m || !pr){ alert("The invoice for this bill is not in the last sync. Sync on the PC and open it again."); return; }
+  var m = invModelFor(no);
+  var pr = invProfileFor();
+  if(!m){ invMissing(no); return; }
   var bytes = invPdf(m, pr);
   var name = "invoice-" + String(no||"bill").replace(/[^A-Za-z0-9]+/g,"-") + ".pdf";
   var file = null;
@@ -9799,7 +9843,7 @@ function openShareSheet(){
     + (facts.hasParty ? '<div class="shf warn"><b>Has party names</b><span>yes - party and ledger names are in the file</span></div>' : '')
     + (facts.hasBank ? '<div class="shf warn"><b>Has bank detail</b><span>yes - bank or instrument reference is in the file</span></div>' : '')
     + '<div class="shnote">Only this page goes in the file - the company, the period and the rows above. Nothing else from the books. It is made on this phone; nothing is uploaded. You pick who gets it in the next step.</div>';
-  var invNo = (CUR_BILL && D && D.invoices && D.invoices[CUR_BILL.no] && D.invoice_profile) ? CUR_BILL.no : "";
+  var invNo = (CUR_BILL && invModelFor(CUR_BILL.no)) ? CUR_BILL.no : "";
   box.innerHTML = '<div class="shcard">'
     + '<div class="shhead">Share this page</div>'
     + factsHTML
@@ -9924,7 +9968,7 @@ function openBill(v){
       + '<div class="no">'+esc(v.no)+' &middot; '+esc(v.date)+'</div>'
       + '</div>';
     /* 1.196: bill ko uske apne GST invoice format me share karna */
-    var _inv = (D && D.invoices) ? D.invoices[v.no] : null;
+    var _inv = invModelFor(v.no);
     // 10:29pm: chaar button ki row nahi - ek menu. Heading ek row hai jo
     // khulti hai, aur uske andar chaar poori rows. Pehli baar band, uske baad
     // wahi haal jo pichhli baar chhoda tha.
