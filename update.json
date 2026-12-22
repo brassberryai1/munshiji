@@ -1,8 +1,8 @@
 {
-  "version": "1.217",
+  "version": "1.218",
   "zip_url": "",
   "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-latest.exe",
-  "sha256": "fbf567379984e84cadfb836cefffbc52ba88a23564c0832e21925bc0c6a3d805",
-  "size": 12878848,
-  "notes": "1.217: party ledger - bills block moved below the vouchers and made collapsible, voucher balance column now a running balance from Tally's opening (with Dr/Cr side) even when the columns do not reconcile to Tally's closing; same running balance on the PC ledger view."
+  "sha256": "866a406ed1a96f084ba120ab9660ec104bfeb6deb5c464a54890722f112ce6cc",
+  "size": 12879360,
+  "notes": "1.218: PDF ledger table - last column gets its right padding and the table sits clear of the A4 edge, every cell auto-fits its column so a long voucher number cannot clip."
 }
