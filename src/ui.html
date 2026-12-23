@@ -11426,7 +11426,8 @@ function scanListView(i, q){
   const d = scanDialog(), x = SCAN_ROWS[i];
   d.innerHTML = scanHead(i)
     + '<input class="input" data-q placeholder="Search ledger" autocomplete="off" style="width:100%">'
-    + (SCAN_LED.msg ? '<div style="color:#e0665c;font-size:12.5px;margin-top:6px">'+esc(SCAN_LED.msg)+'</div>' : '')
+    + (SCAN_LED.msg ? '<div style="color:#e0665c;font-size:12.5px;margin-top:6px">'+esc(SCAN_LED.msg)+'</div>'
+        + (SCAN_LED.list.length ? '' : '<div style="margin-top:8px"><button type="button" class="btn small" data-retry>Try again</button></div>') : '')
     + '<div data-list style="margin-top:8px;max-height:calc(100vh - 260px);overflow:auto"></div>'
     + '<div class="dlgfoot" style="display:flex;gap:8px;margin-top:10px"><button type="button" class="btn primary small" data-new>+ Create ledger</button>'
     + (x.party ? '<button type="button" class="btn ghost small" data-clear>Remove ledger</button>' : '') + '</div>';
@@ -11436,7 +11437,9 @@ function scanListView(i, q){
     const hits = SCAN_LED.list.filter(function(l){ return l.name.toLowerCase().indexOf(s) >= 0; });
     box.innerHTML = hits.slice(0,100).map(function(l, k){
       return '<div data-k="'+k+'" tabindex="0" style="display:flex;justify-content:space-between;gap:10px;padding:8px 4px;border-bottom:1px solid var(--brd);cursor:pointer"><b>'+esc(l.name)+'</b><span class="muted">'+esc(l.group||"")+'</span></div>';
-    }).join("") || '<div class="muted" style="padding:8px 4px">No ledger matches. Use + Create ledger.</div>';
+    }).join("") || (SCAN_LED.list.length
+        ? '<div class="muted" style="padding:8px 4px">No ledger matches. Use + Create ledger.</div>'
+        : '<div class="muted" style="padding:8px 4px">The list has not been read yet, so there is nothing to match against. Press Try again above.</div>');
     if(hits.length > 100) box.innerHTML += '<div class="muted" style="padding:6px">'+(hits.length-100)+' more. Type to narrow.</div>';
     box.querySelectorAll("[data-k]").forEach(function(row){
       row.onclick = function(){
@@ -11450,6 +11453,10 @@ function scanListView(i, q){
   inp.value = q; inp.oninput = fill; fill(); inp.focus();
   d.querySelector("[data-x]").onclick = function(){ d.close(); };
   d.querySelector("[data-new]").onclick = function(){ scanNewView(i, inp.value.trim()); };
+  /* 1.349: "Try again" ab asli button hai. Pehle line us button ko bula rahi thi
+     jo screen par hi nahi tha. */
+  const rt = d.querySelector("[data-retry]");
+  if(rt) rt.onclick = function(){ rt.disabled = true; rt.textContent = "Reading..."; scanLoadLedgers(true).then(function(){ scanListView(i, inp.value); }); };
   const c = d.querySelector("[data-clear]");
   if(c) c.onclick = function(){ x.party = ""; x.alloc = ""; x.picked = []; x.ref = ""; scanDone(i); };
 }
