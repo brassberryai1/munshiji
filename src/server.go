@@ -1990,6 +1990,9 @@ func startServer() (string, error) {
 	// 1.204: phone ki band entries PC par apne aap aati rahein - koi file
 	// uthane ki zaroorat nahi, koi button nahi. Sirf jab cloud chal raha ho.
 	go pairInboxLoop()
+	// 1.337: PC apna abhi ka pairing code apne hi Firestore document me rakhta
+	// hai, taaki phone use bina WiFi, bina type kiye padh sake.
+	go fbPairCodeLoop()
 	// 1.112: page apne aap publish - sirf jab build ka page badla ho.
 	go func() { time.Sleep(25 * time.Second); autoHostCheck() }()
 	return fmt.Sprintf("http://127.0.0.1:%d", APPPORT), nil

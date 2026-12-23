@@ -95,8 +95,7 @@ func fbListPending(tok, project string) ([]fbDoc, error) {
 	token := ""
 	seen := 0
 	for page := 0; page < 12; page++ {
-		u := "https://firestore.googleapis.com/v1/projects/" + project +
-			"/databases/(default)/documents/entries?pageSize=300"
+		u := fbCollURL(project, "entries") + "?pageSize=300"
 		if token != "" {
 			u += "&pageToken=" + url.QueryEscape(token)
 		}
@@ -156,8 +155,7 @@ func fbPatchEntry(tok, project, id string, fields map[string]string) error {
 	for k := range fields {
 		keys = append(keys, "updateMask.fieldPaths="+k)
 	}
-	u := "https://firestore.googleapis.com/v1/projects/" + project +
-		"/databases/(default)/documents/entries/" + id + "?" + strings.Join(keys, "&")
+	u := fbDocURL(project, "entries/"+id) + "?" + strings.Join(keys, "&")
 	req, err := http.NewRequest("PATCH", u, bytes.NewReader(body))
 	if err != nil {
 		return err

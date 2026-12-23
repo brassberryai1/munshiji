@@ -185,9 +185,26 @@ func fbAccessTokenScoped(k fbKey, scope string) (string, error) {
 }
 
 // fbDocURL: books/latest jaisa document.
+// FirestoreAPI: asli Firestore. Test rig ise HISAB_FIRESTORE_API se badalta hai,
+// taaki PC jo likhta hai wahi dikhe jo asli cloud par jaata - bina asli account
+// chhue. Default wahi hai jo hamesha se tha.
+var FirestoreAPI = "https://firestore.googleapis.com/v1"
+
+func init() {
+	if v := os.Getenv("HISAB_FIRESTORE_API"); v != "" {
+		FirestoreAPI = strings.TrimRight(v, "/")
+	}
+}
+
 func fbDocURL(project, path string) string {
-	return "https://firestore.googleapis.com/v1/projects/" + url.PathEscape(project) +
+	return FirestoreAPI + "/projects/" + url.PathEscape(project) +
 		"/databases/(default)/documents/" + path
+}
+
+// fbCollURL: poora collection, jaise entries.
+func fbCollURL(project, coll string) string {
+	return FirestoreAPI + "/projects/" + url.PathEscape(project) +
+		"/databases/(default)/documents/" + coll
 }
 
 // fbPutStrings: ek document me sirf string fields likhna.
@@ -367,8 +384,13 @@ func fbPush() error {
 		// 1.231: kaun-kaun se hisse is snapshot me hain, aur poora hai ya
 		// nahi. Phone inhi par faisla karta hai ki naya generation le ya
 		// pichhla poora hi dikhaye.
-		"sections":  fbSectionsOf(raw),
-		"complete":  "1",
+		"sections": fbSectionsOf(raw),
+		"complete": "1",
+		// 1.337: PC ka abhi ka pairing code, usi document me jise phone pehle se
+		// padhta hai. Phone isi se apni padi entries dobara band karke bhejta
+		// hai - kuch type kiye bina, WiFi ke bina. Code uske apne account wale
+		// document me hi rehta hai; rules ko chhua nahi jaata.
+		"pair_code": pairCode(),
 	}
 	if len(chunks) == 0 {
 		fields["json"] = string(raw)
@@ -391,6 +413,84 @@ func fbPush() error {
 	}
 	fbNote(true, note)
 	return nil
+}
+
+// fbWritePairCode: PC apna abhi ka code books/latest me likhta hai - sirf wahi
+// ek field, updateMask ke saath, taaki manifest ka baaki hissa waisa hi rahe.
+// Document pehle se na ho to kuch nahi likha jaata: pehla poora push khud hi is
+// field ke saath jaata hai, aur aadha-adhoora document phone ko nahi dikhana.
+func fbWritePairCode() error {
+	st.mu.Lock()
+	on := st.settings.FBOn
+	st.mu.Unlock()
+	if !on {
+		return nil
+	}
+	code := pairCode()
+	if code == "" {
+		return nil
+	}
+	k, err := fbLoadKey()
+	if err != nil {
+		return err
+	}
+	tok, err := fbAccessToken(k)
+	if err != nil {
+		return err
+	}
+	cli := &http.Client{Timeout: 20 * time.Second}
+	req, err := http.NewRequest("GET", fbDocURL(k.ProjectID, "books/latest"), nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+tok)
+	resp, err := cli.Do(req)
+	if err != nil {
+		return fmt.Errorf("the cloud could not be reached: %v", err)
+	}
+	io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
+	resp.Body.Close()
+	if resp.StatusCode == 404 {
+		return nil
+	}
+	if resp.StatusCode/100 != 2 {
+		return fmt.Errorf("the cloud refused the look: %s", resp.Status)
+	}
+	body, _ := json.Marshal(map[string]interface{}{"fields": map[string]interface{}{
+		"pair_code": map[string]string{"stringValue": code},
+	}})
+	req2, err := http.NewRequest("PATCH", fbDocURL(k.ProjectID, "books/latest")+"?updateMask.fieldPaths=pair_code", bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req2.Header.Set("Authorization", "Bearer "+tok)
+	req2.Header.Set("Content-Type", "application/json")
+	resp2, err := cli.Do(req2)
+	if err != nil {
+		return fmt.Errorf("the cloud could not be reached: %v", err)
+	}
+	defer resp2.Body.Close()
+	rb, _ := io.ReadAll(io.LimitReader(resp2.Body, 1<<20))
+	if resp2.StatusCode/100 != 2 {
+		return fmt.Errorf("the cloud refused the code: %s", strings.TrimSpace(string(rb)))
+	}
+	return nil
+}
+
+// fbPairCodeLoop: app khulte hi ek baar, phir har 15 minute - code badla ho to
+// phone ko mil jaaye.
+func fbPairCodeLoop() {
+	once := func() {
+		defer func() { recover() }()
+		if err := fbWritePairCode(); err != nil {
+			logSync("Cloud: the pairing code could not be put in the cloud - " + err.Error())
+		}
+	}
+	once()
+	for {
+		time.Sleep(15 * time.Minute)
+		once()
+	}
 }
 
 // fbSectionsOf: snapshot me kaun-kaun se hisse hain, comma se. Phone isi
