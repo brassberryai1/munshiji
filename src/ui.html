@@ -8835,7 +8835,7 @@ async function mdShowParty(name){
   if(!p){ box.innerHTML = '<div class="muted">Pick a party on the left.</div>'; return; }
   const closing = mdPartyDr(p) - mdPartyCr(p);
   const side = closing > 0 ? "Dr" : (closing < 0 ? "Cr" : "");
-  box.innerHTML = '<h2 style="margin:0">Party</h2><div class="bigline" style="font-size:15px;margin-top:4px">'+esc(name)+'</div>'
+  box.innerHTML = '<h2 style="margin:0">'+esc(name)+'</h2>'
     + '<div class="muted" style="margin-top:8px">Reading the vouchers for this party…</div>';
   // Har voucher ki apni ledger lines: yahi se party ka Dr/Cr nikalta hai, taaki
   // ek voucher jisme party ka naam hai par paisa nahi hila, wo row na bane.
@@ -8880,8 +8880,7 @@ async function mdShowParty(name){
      ne closing bheja ho aur voucher lines padhi gayi hon; warna khaali. */
   const openWb = (p.has_balance && linesRead && rows.length) ? (closing - lastRun) : null;
   const head = '<div class="row" style="justify-content:space-between;align-items:flex-start;gap:10px">'
-    + '<div style="min-width:0"><h2 style="margin:0">Party</h2>'
-    + '<div class="bigline" style="font-size:15px;margin-top:4px">'+esc(name)+'</div>'
+    + '<div style="min-width:0"><h2 style="margin:0">'+esc(name)+'</h2>'
     + '<div class="sub2">'+esc(rows.length + (rows.length===1 ? " voucher" : " vouchers"))+' in this sync</div></div>'
     + '<div style="text-align:right">'
     + (openWb !== null
