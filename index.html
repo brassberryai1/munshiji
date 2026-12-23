@@ -965,7 +965,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.335 -->
+<!-- BUILD:1.336 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1341,7 +1341,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.335";                       // is page ka apna build
+var BUILD = "1.336";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -1971,6 +1971,46 @@ function fbApply(txt, f){
    phone par likhne se. Cloud me sirf band lifafa rehta hai; PC use kholta hai. */
 function pairCodeGet(){ try{ return (localStorage.getItem("hisab_pair_code")||"").trim().toUpperCase(); }catch(e){ return ""; } }
 function pairCodeSet(c){ try{ localStorage.setItem("hisab_pair_code", String(c||"").trim().toUpperCase()); }catch(e){} }
+/* 1.336: phone purane code se band karta hai to PC use khol nahi paata. Ab phone
+   khud PC se uska abhi ka code le leta hai (wahi WiFi) aur jo entries PC tak nahi
+   pahunchi, unhe naye code se dobara band karke wahi bhej deta hai. Kuch type
+   karna nahi padta, aur lock jaisa hai waisa hi rehta hai. */
+function pcCodeURL(){
+  if(SERVED) return "/api/phone/paircode";
+  if(PC && PC.host) return "http://" + PC.host + ":" + (PC.port || 8090) + "/api/phone/paircode";
+  return "";
+}
+function refreshPairCodeFromPC(){
+  var u = pcCodeURL();
+  if(!u) return Promise.resolve(false);
+  return fetch(u, {cache:"no-store"}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
+    var c = String((j && j.code) || "").trim().toUpperCase();
+    if(!c) return false;
+    if(c === pairCodeGet()) return false;
+    pairCodeSet(c);
+    return true;
+  }).catch(function(){ return false; });
+}
+function relockQueueForPC(){
+  if(!fbOn() || !FBC.user) return Promise.resolve(0);
+  return refreshPairCodeFromPC().then(function(changed){
+    if(!changed) return 0;
+    var todo = QUEUE.filter(function(e){ return !entryReachedPC(e); });
+    var done = 0;
+    return todo.reduce(function(chain, e){
+      return chain.then(function(){
+        return fbAddEntry(e, e.id, true).then(function(r){
+          if(r && r.ok){ done++; e.sent = true; }
+          return null;
+        }).catch(function(){ return null; });
+      });
+    }, Promise.resolve()).then(function(){
+      try{ saveQueue(); }catch(err){}
+      return done;
+    });
+  }).catch(function(){ return 0; });
+}
+
 function b64bytes(u8){
   var s = ""; for(var i=0;i<u8.length;i++) s += String.fromCharCode(u8[i]);
   return btoa(s);
@@ -2027,7 +2067,15 @@ function fbAddEntry(e, id){
         }};
         FB_SEND = {op:"creating the entry", path:"entries/" + id, shape:"sealed",
                    keys:Object.keys(body.fields).sort(), status:"pending", blobLen:String(blob).length, http:0, cloud:""};
-        return fetch(u, {method:"POST", cache:"no-store",
+        /* 1.336: pehle se padi entry ko naye code se dobara band karna hai to POST nahi,
+           PATCH - wahi document, naya lifafa. Isse cloud me duplicate nahi banta. */
+        var patch = "";
+        if(arguments.length > 2 && arguments[2]){
+          var paths = Object.keys(body.fields).map(function(k){ return "updateMask.fieldPaths=" + encodeURIComponent(k); }).join("&");
+          u = fbDocBase() + "entries/" + encodeURIComponent(id) + "?" + paths;
+          patch = "PATCH";
+        }
+        return fetch(u, {method:patch || "POST", cache:"no-store",
           headers:{Authorization:"Bearer " + t, "Content-Type":"application/json"},
           body:JSON.stringify(body)}).then(function(r){
             if(r.ok) return {ok:true, status:200};
@@ -2682,7 +2730,7 @@ function push(title, renderFn, csv, bind){
   draw();
 }
 /* 1.267: the phone scan screen lives in its own script; it needs these. */
-try{ window.PH_INTERNAL={push:push,pop:pop,esc:esc,QUEUE:QUEUE,saveQueue:saveQueue,newSyncId:newSyncId,syncAfterPull:syncAfterPull,draw:draw,partyLedgerList:partyLedgerList,allLedgerList:allLedgerList,ledgerFromNarration:ledgerFromNarration,pushEntry:function(e){ try{ QUEUE.push(e); saveQueue(); }catch(err){} },queueCount:function(){ try{ return QUEUE.length; }catch(err){ return -1; } },entries:function(){ try{ return QUEUE.slice(); }catch(err){ return []; } },partyBillsOf:partyBillsOf,status:function(id){ return ENTRY_STATUS[id]; } }; }catch(e){}
+try{ window.PH_INTERNAL={push:push,pop:pop,esc:esc,QUEUE:QUEUE,saveQueue:saveQueue,newSyncId:newSyncId,syncAfterPull:syncAfterPull,draw:draw,partyLedgerList:partyLedgerList,allLedgerList:allLedgerList,ledgerFromNarration:ledgerFromNarration,pushEntry:function(e){ try{ QUEUE.push(e); saveQueue(); }catch(err){} },queueCount:function(){ try{ return QUEUE.length; }catch(err){ return -1; } },relock:function(){ try{ return relockQueueForPC(); }catch(err){ return 0; } },pairRefresh:function(){ try{ return refreshPairCodeFromPC(); }catch(err){ return false; } },entries:function(){ try{ return QUEUE.slice(); }catch(err){ return []; } },partyBillsOf:partyBillsOf,status:function(id){ return ENTRY_STATUS[id]; } }; }catch(e){}
 function pop(){
   if(stack.length > 1){
     /* browser ki history se hi wapas, taaki history aur stack saath chalein */
@@ -11510,6 +11558,17 @@ function openVouchers(){
   setTimeout(checkBuild, 4000);
   setInterval(checkBuild, 5 * 60 * 1000);
   document.addEventListener("visibilitychange", function(){ if(document.visibilityState === "visible") checkBuild(); });
+  /* 1.336: boot par ek baar - agar PC same WiFi par hai to uska code le kar
+     pending entries dobara band karke bhej do. */
+  setTimeout(function(){
+    try{
+      if(PC && PC_STATE === "ok"){
+        relockQueueForPC().then(function(n){
+          if(n > 0 && typeof draw === "function") draw();
+        });
+      }
+    }catch(e){}
+  }, 9000);
   setInterval(function(){
     if(document.visibilityState !== "visible") return;
     // 6:31pm: entry khuli hai to PC se data kheench kar uske neeche se zameen
@@ -12888,7 +12947,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.335</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.336</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
