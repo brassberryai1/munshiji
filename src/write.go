@@ -1165,6 +1165,12 @@ func writePhoneEntry(e phoneEntry, how string) writeOutcome {
 		if thru != "bank" && thru != "cash" && thru != "credit" {
 			return refuse("This " + strings.ToLower(vchType) + " does not say whether it is cash or bank, so nothing was written. Choose cash or bank on this row, then press Write to Tally.")
 		}
+		// 1.351: "credit" ka matlab hi nahi hai - Receipt/Payment me paisa
+		// kisi na kisi cash ya bank ledger se guzarta hai. Pehle ye chupchaap
+		// Cash ban jaata tha, yaani uske paise galat ledger me.
+		if thru == "credit" {
+			return refuse("This " + strings.ToLower(vchType) + " says credit, but a " + strings.ToLower(vchType) + " has to move money through a bank or a cash ledger. Nothing was written. Choose cash or bank on this row, then press Write to Tally.")
+		}
 		if thru == "bank" && strings.TrimSpace(e.BankLedger) == "" {
 			return refuse("This " + strings.ToLower(vchType) + " goes through the bank but has no bank ledger, so nothing was written. Choose the bank ledger on this row, then press Write to Tally. Munimji will not pick one for you.")
 		}

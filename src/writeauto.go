@@ -201,6 +201,11 @@ func dayBookFind(company, day, party string, amount float64, vchType, ref string
 	wantType := strings.ToLower(strings.TrimSpace(vchType))
 	refTag := strings.ToLower(strings.TrimSpace(ref))
 	partyN := normName(party)
+	// 1.351: ek hi din ek hi party ke ek hi rakam ke do voucher ho sakte hain
+	// (jaise do Rs 500 receipts). Pehle pehla match hi "likha gaya" maan liya
+	// jaata tha - yaani galat voucher ka number uski entry par chipak sakta
+	// tha. Ab party+rakam se tabhi maanenge jab wo din me ek hi ho.
+	fuzzy := []string{}
 	for _, r := range rows {
 		typ := strings.ToLower(pick(r, "type", "vouchertypename", "vchtype"))
 		if wantType != "" && !strings.Contains(typ, wantType) {
@@ -222,9 +227,13 @@ func dayBookFind(company, day, party string, amount float64, vchType, ref string
 			amt = -amt
 		}
 		if amt-amount < 0.005 && amount-amt < 0.005 {
-			return no, true, nil
+			fuzzy = append(fuzzy, no)
 		}
 	}
+	if len(fuzzy) == 1 {
+		return fuzzy[0], true, nil
+	}
+	// Do ya zyada: kaun sa apna hai, ye Day Book se pata nahi chalta.
 	return "", false, nil
 }
 

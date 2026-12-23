@@ -98,44 +98,14 @@ func voucherLegs(kind, party, other string) (vchLegs, error) {
 // carries TALLYREQUEST only, company travels inside REQUESTDESC's
 // STATICVARIABLES, and one voucher per request.
 func voucherXMLFor(kind, company string, e phoneEntry, legs vchLegs) string {
-	d := ymd(e.Date)
-	nar := strings.TrimSpace(e.Narration)
-	tag := shortEntryID(e.ID)
-	if nar == "" {
-		nar = "Phone entry " + tag
-	} else {
-		nar = nar + " (phone " + tag + ")"
+	// 1.351: ek hi builder. Pehle preview (ye function) aur asli import
+	// (writeVoucherXML) do alag payload banate the - jo lifafa owner ne
+	// dekha, wo Tally ko nahi jaata tha. Ab dono ek hi function se.
+	contra, party := legs.Cr, legs.Dr
+	if strings.EqualFold(strings.TrimSpace(kind), "Receipt") {
+		contra, party = legs.Dr, legs.Cr
 	}
-	k := kindOf(kind)
-	if k == "" {
-		k = strings.TrimSpace(kind)
-	}
-	// The REMOTEID prefix is an identifier, not a label: it stays MUNSHIJI so a
-	// re-send keeps addressing the same voucher after any rename.
-	remote := "MUNSHIJI-" + strings.TrimSpace(e.ID)
-	msg := fmt.Sprintf(`<TALLYMESSAGE xmlns:UDF="TallyUDF"><VOUCHER REMOTEID="%s" VCHTYPE="%s" ACTION="Create" OBJVIEW="Accounting Voucher View">`+
-		`<DATE>%s</DATE><EFFECTIVEDATE>%s</EFFECTIVEDATE><NARRATION>%s</NARRATION><VOUCHERTYPENAME>%s</VOUCHERTYPENAME>`+
-		`<ALLLEDGERENTRIES.LIST><LEDGERNAME>%s</LEDGERNAME><ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE><AMOUNT>%.2f</AMOUNT></ALLLEDGERENTRIES.LIST>`+
-		`<ALLLEDGERENTRIES.LIST><LEDGERNAME>%s</LEDGERNAME><ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE><AMOUNT>%.2f</AMOUNT></ALLLEDGERENTRIES.LIST>`+
-		`</VOUCHER></TALLYMESSAGE>`,
-		xesc(remote), xesc(k), d, d, xesc(nar), xesc(k),
-		xesc(legs.Dr), -e.Amount, xesc(legs.Cr), e.Amount)
-	// A voucher with a party names it, so Tally's Day Book and the party's
-	// ledger read the way the owner expects. Contra and Journal have none.
-	if k != "Contra" && k != "Journal" && legs.Cr != "" {
-		party := legs.Cr
-		if k == "Purchase" || k == "Payment" {
-			party = legs.Dr
-		}
-		msg = strings.Replace(msg, "<VOUCHERTYPENAME>", "<PARTYLEDGERNAME>"+xesc(party)+"</PARTYLEDGERNAME><VOUCHERTYPENAME>", 1)
-	}
-	sv := ""
-	if company != "" {
-		sv = "<STATICVARIABLES><SVCURRENTCOMPANY>" + xesc(company) + "</SVCURRENTCOMPANY></STATICVARIABLES>"
-	}
-	return `<ENVELOPE><HEADER><TALLYREQUEST>Import Data</TALLYREQUEST></HEADER>` +
-		`<BODY><IMPORTDATA><REQUESTDESC><REPORTNAME>Vouchers</REPORTNAME>` + sv +
-		`</REQUESTDESC><REQUESTDATA>` + msg + `</REQUESTDATA></IMPORTDATA></BODY></ENVELOPE>`
+	return writeVoucherXML(company, e, kind, contra, party)
 }
 
 func shortEntryID(id string) string {

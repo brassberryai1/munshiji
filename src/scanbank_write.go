@@ -124,7 +124,10 @@ func scanWriteHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		e := phoneEntry{
 			// id row ki apni pehchaan se - ek hi statement line do baar nahi jaati
-			ID:   "scan-" + shortEntryID(scanRowID(row)),
+			// 1.351: poori hash, katI hui nahi. shortEntryID aakhri 8 akshar
+			// rakhta tha, to do alag statement lines ek hi id par gir kar ek
+			// doosre ko chupchaap badal deti thin.
+			ID:   "scan-" + scanRowHash(scanRowID(row)),
 			From: "scan", TypedBy: "this PC", TypedAt: nowStamp(), ReceivedAt: nowStamp(),
 			Type: kind, TypeKey: strings.ToLower(kind), Date: row.Date, Party: party,
 			Amount: amount, Narration: row.Narration, Through: "bank", BankLedger: bank,

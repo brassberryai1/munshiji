@@ -404,7 +404,8 @@ func phoneEntryByID(id string) (phoneEntry, bool) {
 	defer phoneInboxMu.Unlock()
 	in := loadPhoneInboxLocked()
 	for _, e := range in.Entries {
-		if e.ID == id {
+		// 1.351: WiFi par "a1b2c3", cloud par "fb-a1b2c3" - ek hi entry.
+		if e.ID == id || entrySameID(e.ID, id) {
 			return e, true
 		}
 	}
@@ -516,7 +517,7 @@ type entryEditBody struct {
 
 // phoneEditHandler: POST /api/phone/edit - phone se, signed.
 func phoneEditHandler(w http.ResponseWriter, r *http.Request) {
-	corsPost(w)
+	corsPost(w, r)
 	if r.Method == "OPTIONS" {
 		return
 	}
@@ -549,7 +550,7 @@ func phoneEditHandler(w http.ResponseWriter, r *http.Request) {
 
 // phoneRemoveHandler: POST /api/phone/remove - phone se entry hatao, signed.
 func phoneRemoveHandler(w http.ResponseWriter, r *http.Request) {
-	corsPost(w)
+	corsPost(w, r)
 	if r.Method == "OPTIONS" {
 		return
 	}
@@ -584,12 +585,14 @@ func phoneRemoveHandler(w http.ResponseWriter, r *http.Request) {
 
 // phoneSigned: wahi auth jo /api/phone/entry par hai.
 func phoneSigned(r *http.Request, body []byte) bool {
-	key := syncKeyBytes()
-	ts, sig, ok := parseAuthHeader(r.Header.Get("X-Munshi-Auth"))
-	if !ok {
-		return false
+	// 1.351: phone apna signature "ts:sig" me bhejta hai aur MAC me asli path
+	// judta hai - pehle yahan doosra format aur path ke bina MAC dekha jaata
+	// tha, isliye phone ki apni sahi request bhi rad ho jaati thi.
+	path := r.URL.Path
+	if path == "" {
+		path = "/"
 	}
-	return verifySyncSig(key, ts, body, sig) == nil
+	return phoneAuthOK(r, path, body) == nil
 }
 
 // editEntryCore: edit ka poora niyam, ek jagah. side "pc" ya "phone" - sirf
@@ -607,7 +610,7 @@ func editEntryCore(b entryEditBody, side string) (map[string]interface{}, int) {
 	in := loadPhoneInboxLocked()
 	idx := -1
 	for i := range in.Entries {
-		if in.Entries[i].ID == id {
+		if in.Entries[i].ID == id || entrySameID(in.Entries[i].ID, id) {
 			idx = i
 			break
 		}
@@ -701,7 +704,7 @@ func removeEntryCore(id string, side string) (map[string]interface{}, int) {
 	in := loadPhoneInboxLocked()
 	idx := -1
 	for i := range in.Entries {
-		if in.Entries[i].ID == id {
+		if in.Entries[i].ID == id || entrySameID(in.Entries[i].ID, id) {
 			idx = i
 			break
 		}

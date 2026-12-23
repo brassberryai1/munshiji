@@ -2003,6 +2003,11 @@ func startServer() (string, error) {
 // endpoint. Dashboard, sync, settings - sab sirf is PC par.
 func lanGuard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// 1.351: kisi doosri website ka page is PC par POST/GET nahi kar sakta.
+		if !originAllowed(r) {
+			http.Error(w, "This request came from another website, so it was not answered.", http.StatusForbidden)
+			return
+		}
 		host, _, _ := net.SplitHostPort(r.RemoteAddr)
 		ip := net.ParseIP(host)
 		if ip != nil && ip.IsLoopback() {
@@ -2015,7 +2020,11 @@ func lanGuard(next http.Handler) http.Handler {
 			return
 		}
 		switch r.URL.Path {
-		case "/api/phone/ping", "/api/phone/data", "/api/phone/key", "/api/phone/entry":
+		case "/api/phone/ping", "/api/phone/data", "/api/phone/key", "/api/phone/entry",
+			// 1.351: phone ke apne signed routes - har ek phoneAuthOK/phoneSigned
+			// se guzarta hai, isliye WiFi par khulne se darwaza khula nahi hota.
+			"/api/phone/edit", "/api/phone/remove", "/api/phone/mine",
+			"/api/phone/format", "/api/phone/paircode":
 			next.ServeHTTP(w, r)
 		default:
 			http.Error(w, "This address only answers the Munimji phone page.", http.StatusForbidden)
@@ -2242,8 +2251,9 @@ func cloudPublishHandler(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]interface{}{"ok": true, "message": msg, "status": cloudStatus()})
 }
 
-func corsOpen(w http.ResponseWriter) {
-	w.Header().Set("Access-Control-Allow-Origin", "*")
+func corsOpen(w http.ResponseWriter, r *http.Request) {
+	setCORS(w, r)
+	// 1.351: khula CORS hata diya - sirf apna page (guard.go).
 	w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
 	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
 }
@@ -2251,9 +2261,13 @@ func corsOpen(w http.ResponseWriter) {
 func phoneCode() string {
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	if st.settings.PairCode == "" {
-		st.settings.PairCode = fmt.Sprintf("%04d", 1000+int(time.Now().UnixNano()%9000))
-		saveSettingsFile(st.settings)
+	// 1.351: 4 ank ka code 9,000 koshishon me khul jaata tha. Ab 8 akshar,
+	// crypto/rand se. Purana chhota code apne aap badal jaata hai.
+	if len(strings.TrimSpace(st.settings.PairCode)) < 8 {
+		if c := genPairCode(); c != "" {
+			st.settings.PairCode = c
+			saveSettingsFile(st.settings)
+		}
 	}
 	return st.settings.PairCode
 }
@@ -2270,7 +2284,7 @@ func phoneInfoHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func phonePingHandler(w http.ResponseWriter, r *http.Request) {
-	corsOpen(w)
+	corsOpen(w, r)
 	if r.Method == "OPTIONS" {
 		return
 	}
@@ -2278,8 +2292,18 @@ func phonePingHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func phoneDataHandler(w http.ResponseWriter, r *http.Request) {
-	corsOpen(w)
+	corsOpen(w, r)
+	setCORS(w, r)
 	if r.Method == "OPTIONS" {
+		return
+	}
+	// 1.351: yahan galat code par koi rok nahi thi - 4 ank ka code seconds me
+	// poora chalta jaata tha aur poora book utar jaata tha. Ab wahi limiter
+	// jo /api/phone/key par hai.
+	ip := remoteIP(r)
+	if !codeAllowed(ip) {
+		w.WriteHeader(http.StatusTooManyRequests)
+		writeJSON(w, map[string]interface{}{"error": "Too many wrong codes. Wait ten minutes."})
 		return
 	}
 	code := strings.TrimSpace(r.URL.Query().Get("code"))
@@ -2287,10 +2311,12 @@ func phoneDataHandler(w http.ResponseWriter, r *http.Request) {
 	want := st.settings.PairCode
 	st.mu.Unlock()
 	if want == "" || subtle.ConstantTimeCompare([]byte(code), []byte(want)) != 1 {
+		codeFail(ip)
 		w.WriteHeader(http.StatusForbidden)
 		writeJSON(w, map[string]interface{}{"error": "wrong code"})
 		return
 	}
+	codeOK(ip)
 	if RESULT_DATA != nil {
 		notePhoneFetch()
 		writeJSON(w, RESULT_DATA)

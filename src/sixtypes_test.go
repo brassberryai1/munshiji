@@ -112,13 +112,16 @@ func TestVoucherXMLPerTypeIsOneBalancedVoucher(t *testing.T) {
 			t.Fatalf("%s: debit leg is on the wrong side", kind)
 		}
 		// party named only where a party exists
-		hasParty := strings.Contains(xml, "<PARTYLEDGERNAME>")
-		if kind == "Contra" || kind == "Journal" {
-			if hasParty {
-				t.Fatalf("%s: carries a party ledger name", kind)
-			}
-		} else if !hasParty {
-			t.Fatalf("%s: does not name its party", kind)
+		// 1.351: ek hi builder. Jo lifafa preview me dikhta hai wahi Tally
+		// jaata hai, isliye Contra/Journal par bhi wahi tag hai jo import
+		// bhejta hai - d1 side ka ledger, yaani Receipt me legs.Cr, baaki me
+		// legs.Dr.
+		want := legs.Dr
+		if kind == "Receipt" {
+			want = legs.Cr
+		}
+		if !strings.Contains(xml, "<PARTYLEDGERNAME>"+xesc(want)+"</PARTYLEDGERNAME>") {
+			t.Fatalf("%s: the ledger name the import sends is not in the envelope", kind)
 		}
 		// escaping: a raw & never reaches Tally
 		if n := rawAmpersands(xml); n != 0 {

@@ -249,6 +249,12 @@ func fbPullEntries() (int, error) {
 				continue
 			}
 			target := "fb-" + str(m["entry_id"])
+			// 1.351: edit apni entry se pehle aa jaye to use abhi "applied"
+			// mat likho - pehle yahi edit chupchaap kho jaata tha. Agli look
+			// par entry mil jayegi aur edit usi par lagegi.
+			if _, ok := phoneEntryByID(target); !ok {
+				continue
+			}
 			out := applyPhoneChange(st, target, m)
 			note := ""
 			if out != nil {

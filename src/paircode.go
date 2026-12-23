@@ -10,14 +10,16 @@ package main
 
 import (
 	"crypto/aes"
-	"sync"
-	"encoding/json"
 	"crypto/cipher"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
+	"io"
+	"net"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -134,9 +136,23 @@ func rememberPairCode(code string) {
 
 // pairCodeHandler: phone par likhne ke liye code. Sirf isi PC par dikhta hai.
 func pairCodeHandler(w http.ResponseWriter, r *http.Request) {
-	// 1.336: phone apne page se (GitHub Pages wali copy) isi PC se apna abhi ka
-	// code poochh sakta hai - isliye CORS khula, jaisa /api/phone/data par hai.
-	corsOpen(w)
+	// 1.351: pehle ye route khule CORS ke saath code de deta tha - yaani koi
+	// bhi website, bina kuch jaane, pairing ka code padh leti thi. Code sirf
+	// is PC ki screen par dikhta hai; yahan sirf is PC se poocha ja sakta hai.
+	host, _, _ := net.SplitHostPort(r.RemoteAddr)
+	loop := false
+	if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
+		loop = true
+	}
+	if !loop {
+		// WiFi par sirf wo phone jo pehle se paired hai (signed request).
+		// Koi website yahan code padhne nahi aa sakti.
+		raw, _ := io.ReadAll(io.LimitReader(r.Body, 8<<10))
+		if !phoneSigned(r, raw) {
+			http.Error(w, "This code is shown on the PC only.", http.StatusForbidden)
+			return
+		}
+	}
 	if r.Method == "OPTIONS" {
 		return
 	}
@@ -198,6 +214,7 @@ var rxRecvMu sync.Mutex
 var rxRecvLast time.Time
 var rxRecvErr string
 var rxRecvTook int
+
 // 1.316: ek entry cloud me hai par ye PC use khol nahi paaya (doosra code) -
 // pehle ye sirf sync log me jaata tha aur screen "kuch naya nahi" dikhati thi.
 // Ab ginti, wajah aur waqt screen tak aate hain.

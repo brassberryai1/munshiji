@@ -300,18 +300,44 @@ func savePhoneInbox(in phoneInbox) error {
 }
 
 // addPhoneEntry: ek hi entry do baar na aaye. Naya hai to true.
+// entrySameID: ek hi entry ke do naam. WiFi par "a1b2c3", cloud par
+// "fb-a1b2c3" - pehle ye do alag rows ban jaate the, aur cloud ki edit WiFi
+// wali row par kabhi nahi pahunchti thi.
+func entrySameID(a, b string) bool {
+	return strings.TrimPrefix(strings.TrimSpace(a), "fb-") == strings.TrimPrefix(strings.TrimSpace(b), "fb-")
+}
+
+// entryFinished: Tally ja chuki, ya band ho chuki. Sirf aisi entry hi kabhi
+// 500 ki hadd se bahar hoti hai.
+func entryFinished(e phoneEntry) bool {
+	return e.Done || strings.TrimSpace(e.WrittenVoucher) != "" || strings.TrimSpace(e.WrittenAt) != "" ||
+		e.RemovedOnPC || e.RemovedOnPhone
+}
+
 func addPhoneEntry(e phoneEntry) (bool, error) {
 	phoneInboxMu.Lock()
 	defer phoneInboxMu.Unlock()
 	in := loadPhoneInboxLocked()
 	for _, old := range in.Entries {
-		if old.ID == e.ID {
+		if old.ID == e.ID || entrySameID(old.ID, e.ID) {
 			return false, nil
 		}
 	}
 	in.Entries = append(in.Entries, e)
+	// 1.351: hadd par pehle sabse purani entry girti thi - chahe wo Tally me
+	// gayi hi na ho. Ab sirf wo entry jaati hai jo ho chuki hai; jo likhne
+	// baaki hai wo kabhi nahi girti, chahe list 500 se lambi ho jaye.
 	if len(in.Entries) > 500 {
-		in.Entries = in.Entries[len(in.Entries)-500:]
+		over := len(in.Entries) - 500
+		out := make([]phoneEntry, 0, len(in.Entries))
+		for _, x := range in.Entries {
+			if over > 0 && entryFinished(x) {
+				over--
+				continue
+			}
+			out = append(out, x)
+		}
+		in.Entries = out
 	}
 	return true, savePhoneInbox(in)
 }
@@ -484,8 +510,9 @@ func remoteIP(r *http.Request) string {
 
 // ---------- handlers ----------
 
-func corsPost(w http.ResponseWriter) {
-	w.Header().Set("Access-Control-Allow-Origin", "*")
+func corsPost(w http.ResponseWriter, r *http.Request) {
+	setCORS(w, r)
+	// 1.351: khula CORS hata diya - sirf apna page (guard.go).
 	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Munshi-Auth")
 	w.Header().Set("Access-Control-Max-Age", "600")
@@ -494,7 +521,7 @@ func corsPost(w http.ResponseWriter) {
 // phoneKeyHandler: pairing ke baad phone apni chabi yahan se leta hai.
 // Sirf sahi code par, aur galat koshishon par darwaza band.
 func phoneKeyHandler(w http.ResponseWriter, r *http.Request) {
-	corsPost(w)
+	corsPost(w, r)
 	if r.Method == "OPTIONS" {
 		return
 	}
@@ -521,7 +548,7 @@ func phoneKeyHandler(w http.ResponseWriter, r *http.Request) {
 // phoneEntryHandler: phone ek locked entry bhejta hai. Yahan se Tally me
 // kuch nahi jaata - entry sirf inbox me baithti hai, review ke liye.
 func phoneEntryHandler(w http.ResponseWriter, r *http.Request) {
-	corsPost(w)
+	corsPost(w, r)
 	if r.Method == "OPTIONS" {
 		return
 	}
@@ -583,6 +610,10 @@ func phoneEntryHandler(w http.ResponseWriter, r *http.Request) {
 		Instrument     string `json:"instrument"`
 		InstrumentRef  string `json:"instrument_ref"`
 		InstrumentDate string `json:"instrument_date"`
+		// 1.351: phone hamesha to_ledger bhejta raha, par ye decode struct use
+		// gira deta tha - Contra/Journal ki doosri side PC tak pahunchti hi
+		// nahi thi.
+		ToLedger string `json:"to_ledger"`
 	}
 	if err := json.Unmarshal(plain, &p); err != nil || p.Kind != "entry" {
 		w.WriteHeader(http.StatusBadRequest)
@@ -598,6 +629,7 @@ func phoneEntryHandler(w http.ResponseWriter, r *http.Request) {
 		Bills: p.Bills, BillTotal: p.BillTotal, OnAccount: p.OnAccount,
 		Through: p.Through, BankLedger: p.BankLedger, Instrument: p.Instrument,
 		InstrumentRef: p.InstrumentRef, InstrumentDate: p.InstrumentDate,
+		ToLedger: p.ToLedger,
 	}
 	if e.TypedAt == "" {
 		e.TypedAt = env.CreatedAt
@@ -952,7 +984,7 @@ func phoneInboxEditHandler(w http.ResponseWriter, r *http.Request) {
 // phoneMineHandler: phone apni bheji entries ka haal poochhta hai - rad hui to
 // kaaran bhi. Pair code wahi hai jo data ke liye.
 func phoneMineHandler(w http.ResponseWriter, r *http.Request) {
-	corsOpen(w)
+	corsOpen(w, r)
 	if r.Method == "OPTIONS" {
 		return
 	}
@@ -1003,22 +1035,33 @@ func phoneAuthOK(r *http.Request, path string, body []byte) error {
 	}
 	h := strings.TrimSpace(r.Header.Get("X-Munshi-Auth"))
 	ts, sig := int64(0), ""
+	rawTs := ""
 	if strings.Contains(h, ":") && !strings.Contains(h, "=") {
 		parts := strings.SplitN(h, ":", 2)
-		ts, _ = strconv.ParseInt(parts[0], 10, 64)
+		rawTs = strings.TrimSpace(parts[0])
+		ts, _ = strconv.ParseInt(rawTs, 10, 64)
 		sig = parts[1]
 	} else {
 		ts, sig, _ = parseAuthHeader(h)
+		rawTs = strconv.FormatInt(ts, 10)
 	}
 	if ts <= 0 || sig == "" {
 		return fmt.Errorf("this phone is not paired with this PC")
 	}
+	// 1.351: phone Date.now() se milliseconds bhejta hai, PC seconds samajh
+	// kar "too old" keh deta tha - isliye WiFi par edit/remove kabhi nahi
+	// chalta tha. Umar seconds me naapo, par MAC wahi timestamp rahe jo bheja
+	// gaya tha.
+	secs := ts
+	if ts > 1e12 {
+		secs = ts / 1000
+	}
 	now := time.Now().Unix()
-	if ts < now-600 || ts > now+600 {
+	if secs < now-600 || secs > now+600 {
 		return fmt.Errorf("this request is too old")
 	}
 	mac := hmac.New(sha256.New, syncSubkey(key, "http"))
-	mac.Write([]byte("POST\n" + path + "\n" + strconv.FormatInt(ts, 10) + "\n"))
+	mac.Write([]byte("POST\n" + path + "\n" + rawTs + "\n"))
 	mac.Write(body)
 	want, err := hex.DecodeString(sig)
 	if err != nil || !hmac.Equal(mac.Sum(nil), want) {
@@ -1031,7 +1074,7 @@ func phoneAuthOK(r *http.Request, path string, body []byte) error {
 // faisla - isliye Tally ko kuch nahi jaata, aur wahi ek value badalti hai jo
 // PC ki Settings aur print screen likhte hain. Phone par koi alag copy nahi.
 func phoneFormatHandler(w http.ResponseWriter, r *http.Request) {
-	corsPost(w)
+	corsPost(w, r)
 	if r.Method == "OPTIONS" {
 		return
 	}
