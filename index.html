@@ -4890,7 +4890,11 @@ function openNewEntryForm(kind){
       rows.forEach(function(row){
         var bb = got.bills[Number(row.getAttribute("data-bill"))];
         if(picked[String(bb.bill || ("bill" + row.getAttribute("data-bill")))]) row.classList.add("on");
-        row.onclick = function(){
+        /* 1.306: a tap on the box has to work even on a phone that swallows
+           the click (the sheet sits in a scroller). touchend does the work when
+           the finger did not move; the click that follows is then ignored so
+           the bill is never toggled twice. A drag from the box selects nothing. */
+        var __toggle = function(){
           var b = got.bills[Number(row.getAttribute("data-bill"))];
           var key = String(b.bill || ("bill" + row.getAttribute("data-bill")));
           autoMatched = "";
@@ -4909,6 +4913,23 @@ function openNewEntryForm(kind){
           }
           paintAlloc();
         };
+        row.onclick = function(){
+          if(row.__tappedAt && (Date.now() - row.__tappedAt) < 700) return;
+          __toggle();
+        };
+        row.__tapX = null;
+        row.addEventListener("touchstart", function(ev){
+          var t = ev.touches && ev.touches[0];
+          row.__tapX = t ? {x:t.clientX, y:t.clientY} : null;
+        }, {passive:true});
+        row.addEventListener("touchend", function(ev){
+          var d = row.__tapX; row.__tapX = null;
+          if(!d) return;
+          var t = (ev.changedTouches && ev.changedTouches[0]) || null;
+          if(t && (Math.abs(t.clientX-d.x) > 10 || Math.abs(t.clientY-d.y) > 10)) return;
+          row.__tappedAt = Date.now();
+          __toggle();
+        }, {passive:true});
       });
       paintAlloc();
     }
@@ -12737,7 +12758,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.305</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.306</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
@@ -13936,6 +13957,26 @@ function scanTap(ev, box){
     rr0.alloc = p;
     if(p !== "against"){ rr0.bill_no = ""; rr0.bill_amt = 0; rr0.bill_meta = null; }
     phScanRowField(i); return;
+  }
+  /* 1.306: the row's own bill list is rendered with data-scanbill, and this
+     handler only knew data-billpick (the typeahead list), so a tap on a bill
+     box in "Bills this party owes you" fell through and did nothing. Both
+     shapes are handled here now. */
+  var scanBillEl = pick('data-scanbill');
+  if(scanBillEl){
+    ev.preventDefault(); ev.stopPropagation();
+    var k2 = +scanBillEl.getAttribute('data-billk');
+    var rr2 = SCAN_PH.rows[i];
+    var got3 = phScanBillsOf(rr2.party, rr2.credit ? "receipt" : "payment");
+    var b3 = (got3.bills || [])[k2] || {};
+    if(b3.bill){
+      rr2.bill_no = String(b3.bill);
+      rr2.bill_amt = Number(b3.amount) || 0;
+      rr2.bill_meta = {date:b3.date||"", amount:Number(b3.amount)||0, due:b3.due||0, due_date:b3.due_date||""};
+      rr2.alloc = "against"; rr2.bill_open = false;
+      phScanRowField(i);
+    }
+    return;
   }
   var billEl = pick('data-billpick');
   if(billEl){
