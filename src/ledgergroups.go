@@ -17,11 +17,16 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
 var (
-	LEDGER_PARENT      = map[string]string{} // chhota naam -> group
+	LEDGER_PARENT = map[string]string{} // chhota naam -> group
+	// 1.350: LEDGER_PARENT sync ke waqt poora badal jaata hai (naya map), aur
+	// scan wala raasta use padhta hai. Bina lock ke ye data race hai - aur Go
+	// map par ek saath padhna/likhna panic kar sakta hai.
+	ledgerParentMu     sync.RWMutex
 	LEDGER_PARENT_NOTE = ""
 	LEDGER_FIELD_COUNT = map[string]int{} // ledger reply me kaun sa field kitni rows me
 	LEDGER_ROWS_SEEN   = 0
@@ -695,4 +700,23 @@ func groupOfLedger(name string) string {
 		}
 	}
 	return ""
+}
+
+// ledgerParentCopy: LEDGER_PARENT ki ek copy, lock ke andar. Jo raasta ise
+// padhta hai (scan ka ledger list) uske liye - warna sync ke beech panic.
+func ledgerParentCopy() map[string]string {
+	ledgerParentMu.RLock()
+	defer ledgerParentMu.RUnlock()
+	out := make(map[string]string, len(LEDGER_PARENT))
+	for k, v := range LEDGER_PARENT {
+		out[k] = v
+	}
+	return out
+}
+
+// setLedgerParent: naya map ek saath, lock ke andar.
+func setLedgerParent(m map[string]string) {
+	ledgerParentMu.Lock()
+	LEDGER_PARENT = m
+	ledgerParentMu.Unlock()
 }

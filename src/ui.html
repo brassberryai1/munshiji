@@ -10766,6 +10766,8 @@ async function rxWriteTicked(){
   await loadRx();
   try{ if(typeof loadQueue === "function") await loadQueue(); }catch(e){}
 }
+// Tally me jaane se pehle ka kaam-chalau number; PC aur phone par ek hi.
+function tempNo(id){ const s = String(id||"").replace(/^fb-/,"").replace(/[^A-Za-z0-9]/g,""); return s ? "TEMP-" + s.slice(-6).toUpperCase() : ""; }
 function rxRepDateInputs(){
   const f = document.querySelector("#rxRepFrom"), t = document.querySelector("#rxRepTo");
   if(!f || !t) return;
@@ -10773,7 +10775,8 @@ function rxRepDateInputs(){
   // pehle se bhara: is mahine ka pehla din se aaj tak
   const now = new Date();
   const pad = (n) => String(n).padStart(2, "0");
-  if(!f.value) f.value = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-01";
+  // Financial year ke 1 April se - warna pichhle mahine ki entry "0" dikhti thi.
+  if(!f.value) f.value = (now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1) + "-04-01";
   if(!t.value) t.value = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
 }
 async function loadRxReport(all){
@@ -10811,7 +10814,7 @@ async function loadRxReport(all){
       + '<td class="c-party">' + esc(x.party || "") + '</td>'
       + '<td class="c-amt">' + esc(inr(x.amount || 0)) + '</td>'
       + '<td class="c-state"><span class="rxbadge ' + cls + '" title="' + esc(full) + '">' + esc(badge) + '</span></td>'
-      + '<td class="c-vou">' + esc(x.voucher || "") + '</td></tr>';
+      + '<td class="c-vou">' + esc(x.voucher ? "Tally No. " + x.voucher : (x.badge === "Waiting" || x.badge === "Failed" ? "no number yet" : "")) + '</td></tr>';
   }).join("");
   box.innerHTML = '<table class="rxrep"><thead>' + head + '</thead><tbody>' + body + '</tbody></table>';
 }
@@ -11337,7 +11340,7 @@ function scanLoadLedgers(force){
   SCAN_LED.msg = "Reading ledgers from Tally...";
   SCAN_LED_BUSY = api("/api/scan/ledgers").then(function(r){
     if(r && r.ok){
-      SCAN_LED = {list:r.ledgers||[], groups:r.groups||[], msg:""};
+      SCAN_LED = {list:r.ledgers||[], groups:r.groups||[], msg:r.note||""};
       SCAN_LED_AT = Date.now();
     } else {
       SCAN_LED.msg = "Munimji could not read Tally's ledger list just now. That is our fault, not a Tally setting - press Try again. Your Tally is fine: the Rs 1 card is reading the same list.";
@@ -11453,8 +11456,7 @@ function scanListView(i, q){
   inp.value = q; inp.oninput = fill; fill(); inp.focus();
   d.querySelector("[data-x]").onclick = function(){ d.close(); };
   d.querySelector("[data-new]").onclick = function(){ scanNewView(i, inp.value.trim()); };
-  /* 1.349: "Try again" ab asli button hai. Pehle line us button ko bula rahi thi
-     jo screen par hi nahi tha. */
+  /* 1.350: Try again asli button hai - line us button ko bulati hai. */
   const rt = d.querySelector("[data-retry]");
   if(rt) rt.onclick = function(){ rt.disabled = true; rt.textContent = "Reading..."; scanLoadLedgers(true).then(function(){ scanListView(i, inp.value); }); };
   const c = d.querySelector("[data-clear]");

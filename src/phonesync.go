@@ -966,6 +966,7 @@ func phoneMineHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	box := loadPhoneInbox()
+	phoneWriteStatus(box.Entries)
 	type row struct {
 		ID         string  `json:"id"`
 		Status     string  `json:"status"`
@@ -983,8 +984,8 @@ func phoneMineHandler(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		status := e.Status
-		if status == "" && e.WrittenVoucher != "" {
-			status = "written"
+		if s, _ := phoneStateOf(e); s != "" {
+			status = s
 		}
 		out = append(out, row{ID: e.ID, Status: status, Note: e.ReviewNote, ReviewedAt: e.ReviewedAt,
 			Written: e.WrittenVoucher, Party: e.Party, Amount: e.Amount, Type: e.Type})

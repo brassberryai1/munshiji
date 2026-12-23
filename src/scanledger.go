@@ -62,14 +62,26 @@ func scanLedgersHandler(w http.ResponseWriter, r *http.Request) {
 
 func scanLedgersHandlerUncached(w http.ResponseWriter, r *http.Request) {
 	names, err := tallyNamesForScan()
+	var of, parents map[string]string
+	note := ""
 	if err != nil {
-		writeJSON(w, map[string]interface{}{"ok": false, "message": err.Error()})
-		return
-	}
-	of, _, note := readLedgerParentsOnce()
-	parents, _, gnote := readGroupChainOnce()
-	if note == "" {
-		note = gnote
+		// Tally chup hai: pichhle sync ke ledger dikhao, screen khali nahi.
+		names = savedNamesForScan()
+		for n := range ledgerParentCopy() {
+			names[strings.ToLower(n)] = n
+		}
+		if len(names) == 0 {
+			writeJSON(w, map[string]interface{}{"ok": false, "message": err.Error()})
+			return
+		}
+		note = "Tally did not answer, so this list is from the last Sync."
+	} else {
+		of, _, note = readLedgerParentsOnce()
+		var gnote string
+		parents, _, gnote = readGroupChainOnce()
+		if note == "" {
+			note = gnote
+		}
 	}
 	bills := savedPartyBills()
 	// List of Ledgers har company me group nahi deta. Tab wahi group lo jo

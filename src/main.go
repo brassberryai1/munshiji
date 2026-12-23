@@ -1123,7 +1123,7 @@ func exportData(encrypted bool, password string) error {
 	LEDGER_ROWS_SEEN = len(ledgers)
 	if len(ledgers) > 0 {
 		if g, n, note := readLedgerParentsOnce(); n > 0 {
-			LEDGER_PARENT = g
+			setLedgerParent(g)
 			LEDGER_PARENT_NOTE = ""
 			LEDGER_GROUP_FROM = "the ledger list"
 			logSync(fmt.Sprintf("Ledger groups: Tally sent %d ledgers with their group", n))
@@ -1143,7 +1143,7 @@ func exportData(encrypted bool, password string) error {
 				gn, nn, gnote = readLedgerParentsNative()
 			}
 			if nn > 0 {
-				LEDGER_PARENT = gn
+				setLedgerParent(gn)
 				LEDGER_PARENT_NOTE = ""
 				LEDGER_GROUP_FROM = "the ledger list (Parent/_PrimaryGroup)"
 				logSync(fmt.Sprintf("Ledger groups: native request sent %d ledgers with their group", nn))
@@ -1157,12 +1157,12 @@ func exportData(encrypted bool, password string) error {
 					logSync("Ledger groups: group collection sent " + itoa(ng) + " groups")
 				}
 			} else if g2, n2, note2 := readLedgerParentsODBC(); n2 > 0 {
-				LEDGER_PARENT = g2
+				setLedgerParent(g2)
 				LEDGER_PARENT_NOTE = ""
 				LEDGER_GROUP_FROM = "Tally's ODBC server"
 				logSync(fmt.Sprintf("Ledger groups: ODBC sent %d ledgers with their group", n2))
 			} else {
-				LEDGER_PARENT = map[string]string{}
+				setLedgerParent(map[string]string{})
 				LEDGER_PARENT_NOTE = note + " | " + gnote + " | " + note2
 				LEDGER_GROUP_FROM = ""
 				logSync("Ledger groups: " + LEDGER_PARENT_NOTE)

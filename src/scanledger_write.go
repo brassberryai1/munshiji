@@ -19,10 +19,9 @@ func dropLedgerCache() {
 	ledgerCacheMu.Unlock()
 }
 
-func tallyNamesForScan() (map[string]string, error) {
-	dropLedgerCache()
-	return tallyLedgerNames()
-}
+func tallyNamesForScan() (map[string]string, error) { return tallyLedgerNames() }
+
+func savedNamesForScan() map[string]string { return savedLedgerNames() }
 
 func ledgerMasterXML(company, name, group string, billwise bool) string {
 	bw := "No"
@@ -79,6 +78,7 @@ func scanLedgerCreateHandler(w http.ResponseWriter, r *http.Request) {
 		no(err.Error() + ".")
 		return
 	}
+	dropLedgerCache()
 	names, err := tallyNamesForScan()
 	if err != nil {
 		no(err.Error() + ". Nothing was written.")
@@ -101,6 +101,10 @@ func scanLedgerCreateHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	side := scanSideOf(realGroup, groups)
 	resp, perr := sendWriteOnce(ledgerMasterXML(company, name, realGroup, side != ""))
+	dropLedgerCache()
+	scanLedCache.mu.Lock()
+	scanLedCache.body = nil
+	scanLedCache.mu.Unlock()
 	after, aerr := tallyNamesForScan()
 	if aerr == nil {
 		if real, ok := exactLedgerName(after, name); ok {

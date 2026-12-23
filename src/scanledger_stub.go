@@ -12,3 +12,5 @@ func tallyNamesForScan() (map[string]string, error) { return nil, errors.New("Th
 func scanLedgerCreateHandler(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]interface{}{"ok": false, "message": "This build does not write into Tally."})
 }
+
+func savedNamesForScan() map[string]string { return map[string]string{} }
