@@ -965,7 +965,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.336 -->
+<!-- BUILD:1.337 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1341,7 +1341,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.336";                       // is page ka apna build
+var BUILD = "1.337";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -1991,11 +1991,36 @@ function refreshPairCodeFromPC(){
     return true;
   }).catch(function(){ return false; });
 }
+/* 1.337: code ab cloud ke raaste aata hai. PC apna abhi ka code apne hi
+   Firestore document (books/latest) me likhta hai - wahi document ye page
+   pehle se padhta hai, usi Google account se. WiFi ki zaroorat nahi, kuch
+   type karna nahi, aur lock jaisa hai waisa hi rehta hai. */
+function refreshPairCodeFromCloud(){
+  if(!fbOn() || !FBC.user) return Promise.resolve(false);
+  return fbToken().then(function(t){
+    return fetch(fbDocBase() + "books/latest", {cache:"no-store", headers:{Authorization:"Bearer " + t}});
+  }).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
+    var c = "";
+    try{ c = String(((j && j.fields && j.fields.pair_code) || {}).stringValue || "").trim().toUpperCase(); }catch(e){}
+    if(!c) return false;
+    if(c === pairCodeGet()) return false;
+    pairCodeSet(c);
+    return true;
+  }).catch(function(){ return false; });
+}
+var RELOCK_NOTE = "";
 function relockQueueForPC(){
   if(!fbOn() || !FBC.user) return Promise.resolve(0);
-  return refreshPairCodeFromPC().then(function(changed){
-    if(!changed) return 0;
-    var todo = QUEUE.filter(function(e){ return !entryReachedPC(e); });
+  return refreshPairCodeFromCloud().then(function(changed){
+    if(changed) return true;
+    return refreshPairCodeFromPC();
+  }).then(function(){
+    /* 1.337: jo entry is phone ki line me abhi bhi baithi hai aur PC ne uthai
+       nahi hai, wahi dobara band hoti hai - chahe phone ne use pehle bhej
+       diya ho. Pehle "bhej diya" ka matlab "pahunch gaya" maan liya jaata
+       tha, isliye purane code se band entries kabhi dobara nahi jaati thin. */
+    var todo = QUEUE.filter(function(e){ return !takenByPC(e); });
+    if(!todo.length) return 0;
     var done = 0;
     return todo.reduce(function(chain, e){
       return chain.then(function(){
@@ -2006,9 +2031,25 @@ function relockQueueForPC(){
       });
     }, Promise.resolve()).then(function(){
       try{ saveQueue(); }catch(err){}
+      if(done > 0){
+        RELOCK_NOTE = done + (done === 1 ? " entry was sealed again with your PC's current code and sent once more."
+                                          : " entries were sealed again with your PC's current code and sent once more.");
+      }
       return done;
     });
   }).catch(function(){ return 0; });
+}
+
+var RELOCK_TRIED = false, RELOCK_TRY = 0;
+function relockOnce(){
+  if(RELOCK_TRIED) return;
+  if(!fbOn() || !FBC.user){ return; }
+  RELOCK_TRY++;
+  relockQueueForPC().then(function(n){
+    if(n > 0){ RELOCK_TRIED = true; try{ draw(); }catch(e){} return; }
+    if(RELOCK_TRY < 4){ setTimeout(relockOnce, 15000); return; }
+    RELOCK_TRIED = true;
+  }).catch(function(){ if(RELOCK_TRY < 4) setTimeout(relockOnce, 15000); });
 }
 
 function b64bytes(u8){
@@ -2048,6 +2089,11 @@ function fbSendNote(extra){
   return parts.filter(function(x){ return x; }).join("; ");
 }
 function fbAddEntry(e, id){
+  /* 1.337: "dobara bhejna" (resend) yahan pakda jaata hai. Pehle ye andar wale
+     callback ke arguments se poochha ja raha tha, jahan sirf ek hi argument
+     hota hai - isliye resend kabhi PATCH nahi banta tha aur wahi document
+     dobara POST hota tha (cloud 409 deta hai, entry atki reh jaati thi). */
+  var resend = arguments.length > 2 && !!arguments[2];
   return fbToken().then(function(t){
     var u = fbDocBase() + "entries?documentId=" + encodeURIComponent(id);
     // Band lifafa: sirf blob + status + device. Party, rakam, kuch bhi saaf
@@ -2070,7 +2116,7 @@ function fbAddEntry(e, id){
         /* 1.336: pehle se padi entry ko naye code se dobara band karna hai to POST nahi,
            PATCH - wahi document, naya lifafa. Isse cloud me duplicate nahi banta. */
         var patch = "";
-        if(arguments.length > 2 && arguments[2]){
+        if(resend){
           var paths = Object.keys(body.fields).map(function(k){ return "updateMask.fieldPaths=" + encodeURIComponent(k); }).join("&");
           u = fbDocBase() + "entries/" + encodeURIComponent(id) + "?" + paths;
           patch = "PATCH";
@@ -2730,7 +2776,7 @@ function push(title, renderFn, csv, bind){
   draw();
 }
 /* 1.267: the phone scan screen lives in its own script; it needs these. */
-try{ window.PH_INTERNAL={push:push,pop:pop,esc:esc,QUEUE:QUEUE,saveQueue:saveQueue,newSyncId:newSyncId,syncAfterPull:syncAfterPull,draw:draw,partyLedgerList:partyLedgerList,allLedgerList:allLedgerList,ledgerFromNarration:ledgerFromNarration,pushEntry:function(e){ try{ QUEUE.push(e); saveQueue(); }catch(err){} },queueCount:function(){ try{ return QUEUE.length; }catch(err){ return -1; } },relock:function(){ try{ return relockQueueForPC(); }catch(err){ return 0; } },pairRefresh:function(){ try{ return refreshPairCodeFromPC(); }catch(err){ return false; } },entries:function(){ try{ return QUEUE.slice(); }catch(err){ return []; } },partyBillsOf:partyBillsOf,status:function(id){ return ENTRY_STATUS[id]; } }; }catch(e){}
+try{ window.PH_INTERNAL={push:push,pop:pop,esc:esc,QUEUE:QUEUE,saveQueue:saveQueue,newSyncId:newSyncId,syncAfterPull:syncAfterPull,draw:draw,partyLedgerList:partyLedgerList,allLedgerList:allLedgerList,ledgerFromNarration:ledgerFromNarration,pushEntry:function(e){ try{ QUEUE.push(e); saveQueue(); }catch(err){} },queueCount:function(){ try{ return QUEUE.length; }catch(err){ return -1; } },relock:function(){ try{ return relockQueueForPC(); }catch(err){ return 0; } },relockCloud:function(){ try{ return refreshPairCodeFromCloud(); }catch(err){ return false; } },relockNote:function(){ return RELOCK_NOTE; },pairRefresh:function(){ try{ return refreshPairCodeFromPC(); }catch(err){ return false; } },entries:function(){ try{ return QUEUE.slice(); }catch(err){ return []; } },partyBillsOf:partyBillsOf,status:function(id){ return ENTRY_STATUS[id]; } }; }catch(e){}
 function pop(){
   if(stack.length > 1){
     /* browser ki history se hi wapas, taaki history aur stack saath chalein */
@@ -4382,6 +4428,10 @@ function openEntries(){
             + '<div class="row" style="margin-top:8px"><input id="pairInput" placeholder="PC code" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:.12em;max-width:190px"><button class="btn small" id="pairSave">Pair</button></div>'
             + '<div class="note" id="pairMsg"></div>')
       + '</div>';
+    if(RELOCK_NOTE){
+      h += '<div class="glass" style="padding:10px 14px;margin-bottom:10px"><div class="route-tag">Sent again</div>'
+        + '<div class="note">' + esc(RELOCK_NOTE) + ' They are waiting on your PC now - open Phone entries there.</div></div>';
+    }
     setTimeout(function(){
       var sw = document.getElementById("switchAcct");
       if(sw) sw.onclick = function(ev){
@@ -11558,17 +11608,10 @@ function openVouchers(){
   setTimeout(checkBuild, 4000);
   setInterval(checkBuild, 5 * 60 * 1000);
   document.addEventListener("visibilitychange", function(){ if(document.visibilityState === "visible") checkBuild(); });
-  /* 1.336: boot par ek baar - agar PC same WiFi par hai to uska code le kar
-     pending entries dobara band karke bhej do. */
-  setTimeout(function(){
-    try{
-      if(PC && PC_STATE === "ok"){
-        relockQueueForPC().then(function(n){
-          if(n > 0 && typeof draw === "function") draw();
-        });
-      }
-    }catch(e){}
-  }, 9000);
+  /* 1.337: boot par apne aap - PC ka code cloud se le kar jo entries is phone
+     ki line me padi hain unhe usi code se dobara band karke ek baar bhej do.
+     WiFi ki shart nahi; PC ka code uske apne Firestore document me hota hai. */
+  setTimeout(relockOnce, 6000);
   setInterval(function(){
     if(document.visibilityState !== "visible") return;
     // 6:31pm: entry khuli hai to PC se data kheench kar uske neeche se zameen
@@ -11584,6 +11627,7 @@ function openVouchers(){
   }, 60000);
   document.addEventListener("visibilitychange", function(){
     if(document.visibilityState !== "visible") return;
+    if(!RELOCK_TRIED && fbOn() && FBC.user){ relockOnce(); }
     if(PC && PC_STATE === "ok"){ pullFromPC(true); return; }
     var pw2 = "";
     try{ pw2 = localStorage.getItem("hisab_cloud_pw") || ""; }catch(e){}
@@ -12947,7 +12991,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.336</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.337</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
