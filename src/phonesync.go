@@ -163,6 +163,14 @@ type phoneLine struct {
 	Value string `json:"value"`
 }
 
+// phoneEdit: ek field ka badlaav - pehle kya tha, ab kya hai, kab.
+type phoneEdit struct {
+	Field string `json:"field"`
+	From  string `json:"from"`
+	To    string `json:"to"`
+	At    string `json:"at"`
+}
+
 type phoneEntry struct {
 	ID         string      `json:"id"`
 	From       string      `json:"from"`
@@ -201,15 +209,34 @@ type phoneEntry struct {
 	WriteTestCandidate bool   `json:"write_test_candidate,omitempty"`
 	// 1.184: phone par party ke khule bill chune gaye - Tally ke apne bill-wise
 	// data se, aur jo hissa kisi bill par nahi laga woh on-account.
-	Bills     []phoneBill `json:"bills,omitempty"`
-	BillTotal float64     `json:"bill_total,omitempty"`
-	OnAccount float64     `json:"on_account,omitempty"`
+	Bills []phoneBill `json:"bills,omitempty"`
+	// 1.256: PC par badla gaya - phone ne kya bheja tha, ab kya hai, aur kab
+	// badla. Purani value bhi rehti hai, sirf nayi nahi.
+	EditedOnPC    bool `json:"edited_on_pc,omitempty"`
+	EditedOnPhone bool `json:"edited_on_phone,omitempty"`
+	// 1.256: PC par list se hataya gaya, Tally ko chhue bina. Ye nishaan entry
+	// ke saath hi rehta hai (id se juda), isliye agla sync use wapas "waiting"
+	// nahi bana sakta - phone dobara wahi id bhejta hai, aur wo pehle se hai.
+	RemovedOnPC bool   `json:"removed_on_pc,omitempty"`
+	RemovedAtPC string `json:"removed_at_pc,omitempty"`
+	// 1.258: phone se hataya gaya. Dono taraf ek hi sach: jo baad me hua wahi
+	// chalta hai, aur row batati hai kis taraf se aaya.
+	RemovedOnPhone bool              `json:"removed_on_phone,omitempty"`
+	RemovedAtPhone string            `json:"removed_at_phone,omitempty"`
+	EditOrigin     map[string]string `json:"edit_origin,omitempty"`
+	Edits          []phoneEdit       `json:"edits,omitempty"`
+	BillTotal      float64           `json:"bill_total,omitempty"`
+	OnAccount      float64           `json:"on_account,omitempty"`
 	// 1.186: cash ya bank (ledger Tally ka), instrument aur uska number.
 	Through        string `json:"through,omitempty"`
 	BankLedger     string `json:"bank_ledger,omitempty"`
 	Instrument     string `json:"instrument,omitempty"`
 	InstrumentRef  string `json:"instrument_ref,omitempty"`
 	InstrumentDate string `json:"instrument_date,omitempty"`
+	// 1.300: the second account on a Contra or a Journal. The phone has always
+	// sent this as to_ledger; this struct was dropping it on receipt, so the
+	// second side of a Contra or Journal never reached the PC at all.
+	ToLedger string `json:"to_ledger,omitempty"`
 }
 
 // phoneBill: ek bill jo phone ne chuna. Naam Tally ka hi hota hai.
@@ -217,6 +244,10 @@ type phoneBill struct {
 	Bill   string  `json:"bill"`
 	Amount float64 `json:"amount"`
 	Date   string  `json:"date,omitempty"`
+	// 1.303: which kind of bill this is, as the owner chose it on the phone:
+	// Agst Ref (against this bill), New Ref, Advance, On Account. Empty means
+	// the phone did not say, and the XML then sends it as Agst Ref.
+	Type string `json:"type,omitempty"`
 }
 
 type phoneInbox struct {
@@ -279,6 +310,111 @@ func addPhoneEntry(e phoneEntry) (bool, error) {
 		in.Entries = in.Entries[len(in.Entries)-500:]
 	}
 	return true, savePhoneInbox(in)
+}
+
+// removalSide: entry kis taraf se hati, aur kab. Dono taraf hatayi gayi ho to
+// baad wali jeetati hai - jo baad me jaan-boojh kar kiya gaya, wahi aakhri
+// faisla hai.
+func removalSide(e phoneEntry) (side, when string) {
+	if e.RemovedOnPC && e.RemovedOnPhone {
+		if e.RemovedAtPhone > e.RemovedAtPC {
+			return "phone", e.RemovedAtPhone
+		}
+		return "pc", e.RemovedAtPC
+	}
+	if e.RemovedOnPhone {
+		return "phone", e.RemovedAtPhone
+	}
+	if e.RemovedOnPC {
+		return "pc", e.RemovedAtPC
+	}
+	return "", ""
+}
+
+// ---------- 1.315: report ka haal, chhote badge me ----------
+
+// rxRowState: ek entry ka haal teen hisson me - poora vakya (state), chhota
+// badge (badge), aur kya wo ho chuki hai (finished). Screen badge dikhati hai,
+// poora vakya row ke title me rehta hai.
+type rxStateWords struct {
+	state    string
+	badge    string
+	finished bool
+	note     string
+}
+
+func rxRowState(e phoneEntry) rxStateWords {
+	if side, when := removalSide(e); side != "" {
+		if side == "phone" {
+			return rxStateWords{"deleted on the phone", "Deleted on phone", true,
+				"Deleted on the phone on " + when + ". It was never sent to Tally."}
+		}
+		return rxStateWords{"deleted on this PC", "Deleted on PC", true,
+			"Deleted on this PC on " + when + ". It was never sent to Tally."}
+	}
+	if e.WriteStatus == "written" || e.Status == "written" {
+		return rxStateWords{"written", "Written to Tally", true, ""}
+	}
+	if e.Done {
+		return rxStateWords{"typed in Tally", "Typed in Tally", true, ""}
+	}
+	if e.Status == "rejected" {
+		return rxStateWords{"sent back", "Failed", false, e.ReviewNote}
+	}
+	return rxStateWords{"waiting", "Waiting", false, ""}
+}
+
+// phoneReportClearHandler: "Clear finished" - jo ho chuka hai use is PC ki
+// list se sach me hata deta hai (file se), sirf dikhana band nahi karta.
+// Jo baaki hai ya fail hui hai wo kabhi nahi hatti. Har hataayi entry audit
+// log me likhi jaati hai, taaki baad me pata rahe kya gaya.
+func phoneReportClearHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != "POST" {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		writeJSON(w, map[string]interface{}{"error": "POST only"})
+		return
+	}
+	in := loadPhoneInbox()
+	phoneWriteStatus(in.Entries)
+	keep := []phoneEntry{}
+	kinds := map[string]int{}
+	ids := []string{}
+	for _, e := range in.Entries {
+		st := rxRowState(e)
+		if !st.finished {
+			keep = append(keep, e)
+			continue
+		}
+		kinds[st.badge]++
+		ids = append(ids, e.ID)
+	}
+	deleted := len(ids)
+	if deleted > 0 {
+		in.Entries = keep
+		if err := savePhoneInbox(in); err != nil {
+			w.WriteHeader(http.StatusInternalServerError)
+			writeJSON(w, map[string]interface{}{"ok": false, "error": "the PC could not save the list"})
+			return
+		}
+		say("Phone entries cleared:", deleted, "finished entries removed from the list")
+	}
+	leftWaiting, leftFailed := 0, 0
+	for _, e := range keep {
+		st := rxRowState(e)
+		if st.finished {
+			continue
+		}
+		if st.badge == "Failed" {
+			leftFailed++
+		} else {
+			leftWaiting++
+		}
+	}
+	writeJSON(w, map[string]interface{}{
+		"ok": true, "deleted": deleted, "ids": ids, "kinds": kinds,
+		"left": len(keep), "left_waiting": leftWaiting, "left_failed": leftFailed,
+		"at": nowStamp(),
+	})
 }
 
 // ---------- wrong code ki ginti ----------
@@ -495,11 +631,115 @@ func phoneInboxHandler(w http.ResponseWriter, r *http.Request) {
 			open = append(open, e)
 		}
 	}
-	sort.SliceStable(open, func(i, j int) bool { return open[i].ReceivedAt > open[j].ReceivedAt })
+	// 1.236: "Received from phone" tab har entry dikhata hai, hatayi hui bhi -
+	// usme likha hota hai ki wo Tally me type ho chuki hai. Settings wala card
+	// wahi karta rahe jo karta aaya: sirf khuli entries.
+	list := open
+	if r.URL.Query().Get("all") == "1" {
+		list = append([]phoneEntry{}, in.Entries...)
+		if len(list) > 60 {
+			list = list[:60]
+		}
+	}
+	sort.SliceStable(list, func(i, j int) bool { return list[i].ReceivedAt > list[j].ReceivedAt })
+	// 1.238: screen ko batata hai ki PC khud cloud dekh raha hai ya nahi -
+	// taaki khaali list par galat wajah na likhi jaye.
+	st.mu.Lock()
+	cloudOn := st.settings.FBOn
+	st.mu.Unlock()
+	recvLast, recvErr, recvTook := rxRecvSnap()
+	unCount, unReason, unAt := rxUnopenedSnap()
+	seenDocs := rxSeenSnap()
 	writeJSON(w, map[string]interface{}{
-		"entries": open, "pending": len(open), "total": len(in.Entries),
+		"entries": list, "pending": len(open), "total": len(in.Entries),
 		"wrong_tries": in.WrongTries, "wrong_from": in.WrongFrom, "wrong_at": in.WrongAt,
 		"paired": phoneSyncKey() != "",
+		"recv": map[string]interface{}{
+			"cloud_on": cloudOn, "last": recvLast, "error": recvErr,
+			"took": recvTook, "every_secs": rxRecvEverySecs,
+			"unopened": unCount, "unopened_reason": unReason, "unopened_at": unAt,
+			"seen": seenDocs,
+		},
+	})
+}
+
+// phoneReportHandler: 1.244 - phone se aayi entries ka report. Jo file me
+// pada hai wahi padha jaata hai (koi yaad rakha summary nahi), tareekh ke
+// hisaab se chhaanta jaata hai, aur har row par uska haal.
+func phoneReportHandler(w http.ResponseWriter, r *http.Request) {
+	from := strings.ReplaceAll(strings.TrimSpace(r.URL.Query().Get("from")), "-", "")
+	to := strings.ReplaceAll(strings.TrimSpace(r.URL.Query().Get("to")), "-", "")
+	in := loadPhoneInbox()
+	// 1.245: likha hua haal wahi jagah se aata hai jahan se list ko aata hai -
+	// write journal. Pehle report seedha file padhta tha, isliye jo row list me
+	// "Written into Tally" thi wo report me "waiting" dikhti thi.
+	phoneWriteStatus(in.Entries)
+	type row struct {
+		ID         string  `json:"id"`
+		Date       string  `json:"date"`
+		Type       string  `json:"type"`
+		Party      string  `json:"party"`
+		Amount     float64 `json:"amount"`
+		State      string  `json:"state"`
+		Badge      string  `json:"badge"`
+		Finished   bool    `json:"finished"`
+		Voucher    string  `json:"voucher"`
+		WrittenAt  string  `json:"written_at"`
+		ReceivedAt string  `json:"received_at"`
+		How        string  `json:"how"`
+		Note       string  `json:"note"`
+	}
+	rows := []row{}
+	written, waiting, doneManually, failed := 0, 0, 0, 0
+	total, writtenTotal := 0.0, 0.0
+	for _, e := range in.Entries {
+		d := strings.ReplaceAll(strings.TrimSpace(e.Date), "-", "")
+		if len(d) != 8 {
+			continue
+		}
+		if from != "" && d < from {
+			continue
+		}
+		if to != "" && d > to {
+			continue
+		}
+		// 1.315: har row ka haal do hisson me - ek chhota badge jo column me
+		// baithta hai, aur poora vakya jo row ke title me rehta hai. Pehle
+		// poora vakya hi STATE column me jaata tha aur TALLY VOUCHER par
+		// chadh jaata tha.
+		st := rxRowState(e)
+		note := e.ReviewNote
+		if st.note != "" {
+			note = st.note
+		}
+		// 1.315: ginti unhi rows ki jo is view me dikh rahi hain, taaki
+		// summary aur table kabhi alag na bolein.
+		switch {
+		case st.badge == "Written to Tally":
+			written++
+			writtenTotal += e.Amount
+		case st.badge == "Typed in Tally":
+			doneManually++
+		case st.badge == "Failed":
+			failed++
+		case !st.finished:
+			waiting++
+		}
+		rows = append(rows, row{ID: e.ID, Date: e.Date, Type: e.Type, Party: e.Party, Amount: e.Amount,
+			State: st.state, Badge: st.badge, Finished: st.finished, Voucher: e.WrittenVoucher,
+			WrittenAt: e.WrittenAt, ReceivedAt: e.ReceivedAt, How: e.How, Note: note})
+		total += e.Amount
+	}
+	sort.SliceStable(rows, func(i, j int) bool {
+		if rows[i].Date != rows[j].Date {
+			return rows[i].Date > rows[j].Date
+		}
+		return rows[i].ReceivedAt > rows[j].ReceivedAt
+	})
+	writeJSON(w, map[string]interface{}{
+		"rows": rows, "count": len(rows), "written": written, "waiting": waiting,
+		"typed_in_tally": doneManually, "failed": failed, "amount": total, "written_amount": writtenTotal,
+		"from": from, "to": to,
 	})
 }
 
@@ -746,4 +986,83 @@ func phoneMineHandler(w http.ResponseWriter, r *http.Request) {
 			Written: e.WrittenVoucher, Party: e.Party, Amount: e.Amount, Type: e.Type})
 	}
 	writeJSON(w, map[string]interface{}{"entries": out})
+}
+
+// phoneAuthOK: phone ka signature, us raaste ke naam par. Phone header
+// "ts:sig" bhejta hai (purana "ts=..;sig=.." bhi chalta hai), aur HMAC
+// "POST\n<path>\n<ts>\n" + body par banta hai.
+func phoneAuthOK(r *http.Request, path string, body []byte) error {
+	key := syncKeyBytes()
+	if len(key) != 32 {
+		return fmt.Errorf("no key")
+	}
+	h := strings.TrimSpace(r.Header.Get("X-Munshi-Auth"))
+	ts, sig := int64(0), ""
+	if strings.Contains(h, ":") && !strings.Contains(h, "=") {
+		parts := strings.SplitN(h, ":", 2)
+		ts, _ = strconv.ParseInt(parts[0], 10, 64)
+		sig = parts[1]
+	} else {
+		ts, sig, _ = parseAuthHeader(h)
+	}
+	if ts <= 0 || sig == "" {
+		return fmt.Errorf("this phone is not paired with this PC")
+	}
+	now := time.Now().Unix()
+	if ts < now-600 || ts > now+600 {
+		return fmt.Errorf("this request is too old")
+	}
+	mac := hmac.New(sha256.New, syncSubkey(key, "http"))
+	mac.Write([]byte("POST\n" + path + "\n" + strconv.FormatInt(ts, 10) + "\n"))
+	mac.Write(body)
+	want, err := hex.DecodeString(sig)
+	if err != nil || !hmac.Equal(mac.Sum(nil), want) {
+		return fmt.Errorf("signature does not match")
+	}
+	return nil
+}
+
+// 1.308: phone se invoice ka format. Ye books ka data nahi - sirf chhapne ka
+// faisla - isliye Tally ko kuch nahi jaata, aur wahi ek value badalti hai jo
+// PC ki Settings aur print screen likhte hain. Phone par koi alag copy nahi.
+func phoneFormatHandler(w http.ResponseWriter, r *http.Request) {
+	corsPost(w)
+	if r.Method == "OPTIONS" {
+		return
+	}
+	if r.Method != "POST" {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		writeJSON(w, map[string]interface{}{"error": "POST only"})
+		return
+	}
+	body, err := io.ReadAll(io.LimitReader(r.Body, 4<<10))
+	if err != nil || len(body) == 0 {
+		w.WriteHeader(http.StatusBadRequest)
+		writeJSON(w, map[string]interface{}{"error": "empty"})
+		return
+	}
+	if err := phoneAuthOK(r, "/api/phone/format", body); err != nil {
+		w.WriteHeader(http.StatusUnauthorized)
+		writeJSON(w, map[string]interface{}{"error": err.Error()})
+		return
+	}
+	var in struct {
+		Format string `json:"format"`
+	}
+	if err := json.Unmarshal(body, &in); err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		writeJSON(w, map[string]interface{}{"error": "not a format"})
+		return
+	}
+	f := strings.ToLower(strings.TrimSpace(in.Format))
+	if f != "full" && f != "blue" && f != "pre" {
+		w.WriteHeader(http.StatusBadRequest)
+		writeJSON(w, map[string]interface{}{"error": "unknown format", "format": ""})
+		return
+	}
+	co := lastKnownCompany()
+	saveInvoiceFormat(co, f)
+	// Jo sach me save hua wahi wapas - phone apne aap se kuch nahi maanta.
+	got := loadSpiceProfileFor(co).InvFormat
+	writeJSON(w, map[string]interface{}{"saved": got == f, "format": got, "company": co})
 }

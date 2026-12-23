@@ -5,6 +5,8 @@ package main
 // "See the problem" me asli jawab dikh sake.
 
 import (
+	"context"
+	"sync/atomic"
 	"errors"
 	"fmt"
 	"io"
@@ -141,7 +143,93 @@ func tallyPostCT(body, ct string) (string, error) {
 
 // tallyPostTimeout: wahi raasta, par waqt call karne wale ke haath me.
 // Day Book din-dar-din 15 second leta hai, badi report 120.
+// 7:16pm: sync apne aap ko rok sake - "A sync is already running" me atakna
+// band. Har request in do niyamon se guzarti hai: cancel, aur sync ka waqt.
+var (
+	SYNC_CANCEL    atomic.Bool
+	SYNC_DEADLINE  atomic.Int64 // unix nano; 0 = koi seema nahi
+	SYNC_LAST_MOVE atomic.Int64 // aakhri baar kuch hila
+)
+
+const (
+	// Poora sync: 10 minute. Badi company bhi isme aa jaati hai.
+	syncHardLimit = 10 * time.Minute
+	// Ek request par: 90 second se zyada Tally ka intezaar nahi.
+	syncStallLimit = 90 * time.Second
+)
+
+// syncBegin: har sync ke shuru me - naya waqt, cancel saaf, heartbeat abhi.
+func syncBegin() {
+	SYNC_CANCEL.Store(false)
+	syncSetStopWhy("")
+	SYNC_DEADLINE.Store(time.Now().Add(syncHardLimit).UnixNano())
+	SYNC_LAST_MOVE.Store(time.Now().UnixNano())
+}
+
+// syncDone: sync khatam - koi seema nahi bachi.
+func syncDone() {
+	SYNC_DEADLINE.Store(0)
+	SYNC_CANCEL.Store(false)
+}
+
+// SYNC_STOP_WHY: sync kyun ruka - "aapne Cancel dabaya" ya "Tally 90 second
+// chup raha". Error ki kachchi line (context canceled) screen par nahi jaati.
+var (
+	SYNC_STOP_MU  sync.Mutex
+	SYNC_STOP_WHY string
+)
+
+func syncSetStopWhy(w string) {
+	SYNC_STOP_MU.Lock()
+	SYNC_STOP_WHY = w
+	SYNC_STOP_MU.Unlock()
+}
+
+func syncStopWhy() string {
+	SYNC_STOP_MU.Lock()
+	defer SYNC_STOP_MU.Unlock()
+	return SYNC_STOP_WHY
+}
+
+// syncErrText: jo error screen par jaata hai - saaf shabd, kachcha Go nahi.
+func syncErrText(err error) string {
+	if err == nil {
+		return ""
+	}
+	s := err.Error()
+	stopped := strings.Contains(s, "context canceled") || strings.Contains(s, "The sync was stopped") || strings.Contains(s, "time limit")
+	if stopped {
+		why := syncStopWhy()
+		if why == "" {
+			why = "it was stopped"
+		}
+		return "The sync was stopped because " + why + ". Nothing on the PC was changed by it. Press Sync to try again."
+	}
+	return s
+}
+
+func syncGuard() error {
+	if SYNC_CANCEL.Load() {
+		return errors.New("The sync was stopped. Nothing on the PC was changed by it; press Sync to start again.")
+	}
+	if d := SYNC_DEADLINE.Load(); d > 0 && time.Now().UnixNano() > d {
+		return errors.New("The sync passed its time limit of 10 minutes and stopped itself. Press Sync to try again.")
+	}
+	return nil
+}
+
 func tallyPostTimeout(body, ct string, wait time.Duration) (string, error) {
+	// Cancel ya waqt khatam - request jaati hi nahi.
+	if err := syncGuard(); err != nil {
+		return "", err
+	}
+	SYNC_LAST_MOVE.Store(time.Now().UnixNano())
+	// Screen par sach: Tally ka jawab aane tak "waiting".
+	st.mu.Lock()
+	if st.running {
+		st.step = "Waiting for Tally to answer..."
+	}
+	st.mu.Unlock()
 	tallyMu.Lock()
 	defer tallyMu.Unlock()
 	if err := validateTallyRequest(body); err != nil {
@@ -150,8 +238,29 @@ func tallyPostTimeout(body, ct string, wait time.Duration) (string, error) {
 	// Har request apna connection: ek atki hui request doosri ko na roke.
 	cli := &http.Client{Timeout: wait, Transport: &http.Transport{DisableKeepAlives: true, MaxIdleConns: 0, IdleConnTimeout: time.Second}}
 	url := fmt.Sprintf("http://%s:%d", HOST, PORT)
+	// 7:19pm: cancel turant lage - atki hui request bhi chhoot jaye.
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(200 * time.Millisecond):
+				if SYNC_CANCEL.Load() {
+					cancel()
+					return
+				}
+			}
+		}
+	}()
 	post := func() (string, error) {
-		resp, err := cli.Post(url, ct, strings.NewReader(body))
+		req, rerr := http.NewRequestWithContext(ctx, "POST", url, strings.NewReader(body))
+		if rerr != nil {
+			return "", rerr
+		}
+		req.Header.Set("Content-Type", ct)
+		resp, err := cli.Do(req)
 		if err != nil {
 			return "", err
 		}

@@ -163,6 +163,23 @@ func textRunsOf(s []byte, fonts map[string]*pdfFont) []pdfRun {
 				code := uint16(b[i])<<8 | uint16(b[i+1])
 				if r, ok := cur.cmap[code]; ok {
 					out.WriteRune(r)
+					continue
+				}
+				// CMap me nahi mila: embedded font ke cmap se (glyph id -> akshar)
+				if cur.gid != nil {
+					if r, ok := cur.gid[code]; ok && r >= 32 && r != 0xFFFD {
+						out.WriteRune(r)
+					}
+				}
+			}
+			// Aadha byte bacha: kuch writers ek akshar alag ek-byte string me
+			// bhejte hain (jaise "NISAR" + "G"). Use ek-byte code ki tarah padho.
+			if len(b)%2 == 1 {
+				c := b[len(b)-1]
+				if r, ok := cur.cmap[uint16(c)]; ok {
+					out.WriteRune(r)
+				} else if c >= 32 {
+					out.WriteByte(c)
 				}
 			}
 			return out.String()
@@ -196,6 +213,16 @@ func textRunsOf(s []byte, fonts map[string]*pdfFont) []pdfRun {
 						sb.WriteByte('\r')
 					case 't':
 						sb.WriteByte('\t')
+					case 'f':
+						// \f = form feed (0x0c). Yahi Kotak file me "K" (code 0x000c)
+						// hai - ise 'f' likh dene se K aur G gayab ho rahe the.
+						sb.WriteByte(0x0c)
+					case 'b':
+						// \b = backspace (0x08) = "G" (code 0x0008) is file me.
+						sb.WriteByte(0x08)
+					case '\n', '\r':
+						// line continuation: kuch bhi nahi likhna
+						continue
 					case '(', ')', '\\':
 						sb.WriteByte(s[i])
 					default:
@@ -248,6 +275,8 @@ func textRunsOf(s []byte, fonts map[string]*pdfFont) []pdfRun {
 				if f, ok := fonts[string(m[1])]; ok {
 					cur = f
 				}
+				// font map me na mile to purana font chalta rahe - warna
+				// us font ka text bilkul kachra ban jaata hai
 			}
 			i++
 			continue
@@ -503,13 +532,16 @@ func absF(v float64) float64 {
 // padti hai. Wahi neeche hota hai - koi andaza nahi.
 
 type pdfFont struct {
+	gid  map[uint16]rune // embedded font se ulta naksha (missing codes ke liye)
 	cmap map[uint16]rune
 	two  bool // Type0/Identity-H: 2-byte codes
+	name string
 }
 
 // pdfObjects: "N 0 obj ... endobj" blocks, object number ke saath.
 func pdfObjects(b []byte) map[int][]byte {
 	out := map[int][]byte{}
+	defer expandObjStreams(out)
 	i := 0
 	for {
 		j := bytes.Index(b[i:], []byte(" obj"))
@@ -648,6 +680,103 @@ var (
 )
 
 // pdfFonts: resource name (/R8) -> font ki cmap.
+// expandObjStreams: PDF 1.5 ke compressed object streams (/Type/ObjStm) khol
+// kar unke andar ke objects map me daal deta hai. Iske bina page aur font
+// objects hi nahi milte - aur PDF ka text layer "gayab" lagta hai.
+func expandObjStreams(objs map[int][]byte) {
+	type stm struct {
+		num  int
+		data []byte
+	}
+	var found []stm
+	for num, blk := range objs {
+		if !bytes.Contains(blk, []byte("/ObjStm")) {
+			continue
+		}
+		data := objStreamData(blk)
+		if data == nil {
+			continue
+		}
+		first := -1
+		n := 0
+		if m := reObjStmFirst.FindSubmatch(blk); m != nil {
+			first, _ = strconv.Atoi(string(m[1]))
+		}
+		if m := reObjStmN.FindSubmatch(blk); m != nil {
+			n, _ = strconv.Atoi(string(m[1]))
+		}
+		if first < 0 || first > len(data) || n <= 0 {
+			continue
+		}
+		found = append(found, stm{num: num, data: data})
+		_ = first
+	}
+	for _, f := range found {
+		data := f.data
+		first := 0
+		if m := reObjStmFirst.FindSubmatch(objs[f.num]); m != nil {
+			first, _ = strconv.Atoi(string(m[1]))
+		}
+		n := 0
+		if m := reObjStmN.FindSubmatch(objs[f.num]); m != nil {
+			n, _ = strconv.Atoi(string(m[1]))
+		}
+		if first < 0 || first > len(data) || n <= 0 {
+			continue
+		}
+		// header: n jodi "num offset"
+		nums := make([]int, 0, n)
+		offs := make([]int, 0, n)
+		i := 0
+		isSp := func(c byte) bool { return c == 32 || c == 10 || c == 13 || c == 9 }
+		for k := 0; k < n && i < len(data); k++ {
+			for i < len(data) && isSp(data[i]) {
+				i++
+			}
+			st := i
+			for i < len(data) && data[i] >= '0' && data[i] <= '9' {
+				i++
+			}
+			if st == i {
+				break
+			}
+			onum, _ := strconv.Atoi(string(data[st:i]))
+			for i < len(data) && isSp(data[i]) {
+				i++
+			}
+			st = i
+			for i < len(data) && data[i] >= '0' && data[i] <= '9' {
+				i++
+			}
+			if st == i {
+				break
+			}
+			off, _ := strconv.Atoi(string(data[st:i]))
+			nums = append(nums, onum)
+			offs = append(offs, off)
+		}
+		for k := 0; k < len(nums); k++ {
+			from := first + offs[k]
+			to := len(data)
+			if k+1 < len(offs) {
+				to = first + offs[k+1]
+			}
+			if from < 0 || from > len(data) || to > len(data) || to < from {
+				continue
+			}
+			if _, exists := objs[nums[k]]; exists {
+				continue
+			}
+			objs[nums[k]] = bytes.TrimSpace(data[from:to])
+		}
+	}
+}
+
+var (
+	reObjStmFirst = regexp.MustCompile(`/First\s+(\d+)`)
+	reObjStmN     = regexp.MustCompile(`/N\s+(\d+)`)
+)
+
 func pdfFonts(b []byte) map[string]*pdfFont {
 	objs := pdfObjects(b)
 	// font object -> cmap object
@@ -662,6 +791,10 @@ func pdfFonts(b []byte) map[string]*pdfFont {
 					data = cb
 				}
 				fontCMap[num] = parseCMap(data)
+				// codespace 4 hex digit = 2-byte codes (Identity-H / CID)
+				if bytes.Contains(data, []byte("<0000>")) && bytes.Contains(data, []byte("<FFFF>")) {
+					twoByte[num] = true
+				}
 			}
 		}
 		if bytes.Contains(blk, []byte("/Type0")) || bytes.Contains(blk, []byte("Identity-H")) {
@@ -690,7 +823,18 @@ func pdfFonts(b []byte) map[string]*pdfFont {
 			name := string(m[1])
 			num, _ := strconv.Atoi(string(m[2]))
 			if cm, ok := fontCMap[num]; ok {
-				out[name] = &pdfFont{cmap: cm, two: twoByte[num]}
+				f := &pdfFont{cmap: cm, two: twoByte[num]}
+				// 1.264: jo codes CMap me nahi hain, unke liye embedded font
+				// ka apna naksha - warna G/K jaise akshar gayab ho jaate hain.
+				if twoByte[num] {
+					if blk, ok := objs[num]; ok {
+						if ttf := fontProgramFor(objs, blk); ttf != nil {
+							f.gid = gidToRune(ttf)
+						}
+					}
+				}
+				f.name = name
+				out[name] = f
 			}
 		}
 	}

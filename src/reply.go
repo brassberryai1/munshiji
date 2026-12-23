@@ -446,41 +446,97 @@ func amountFromLines(block string) (float64, string) {
 // attachEntryLines: strict parse ke rows par bhi voucher ke apne item aur
 // ledger lines lagao. 1.172: pehle sirf fallback reader ye lines deta tha,
 // isliye strict path se aaya har voucher khaali items ke saath aage jata tha.
+//
+// 1.228: do galtiyan yahin thi - (a) ye function kabhi call hi nahi hota tha,
+// isliye strict parse se aaya har voucher bina ledger lines ke aage jaata tha
+// (Bank book khaali, running balance gayab, "no voucher moves this ledger"),
+// aur (b) rows number se jodi jaati thin, isliye ek hi number wale do vouchers
+// me lines aakhri row par chadh jaati thin. Ab block aur row dono document ki
+// tarteeb me hain, to usi tarteeb me jode jaate hain.
 func attachEntryLines(rows []map[string]string, clean string) {
 	if len(rows) == 0 {
 		return
 	}
 	countTopAmounts(clean)
+	blocks := reVoucherBlock.FindAllStringSubmatch(clean, -1)
+	if len(blocks) == 0 {
+		return
+	}
+	same := len(blocks) == len(rows)
 	byNo := map[string]map[string]string{}
-	for _, r := range rows {
-		if no := strings.ToLower(strings.TrimSpace(pick(r, "vouchernumber", "no"))); no != "" {
+	byNoDate := map[string]map[string]string{}
+	if !same {
+		for _, r := range rows {
+			no := strings.ToLower(strings.TrimSpace(pick(r, "vouchernumber", "no")))
+			if no == "" {
+				continue
+			}
 			byNo[no] = r
+			byNoDate[no+"|"+strings.TrimSpace(pick(r, "date", "voucherdate"))] = r
 		}
 	}
-	for _, m := range reVoucherBlock.FindAllStringSubmatch(clean, -1) {
+	for i, m := range blocks {
 		blk := m[1]
-		no := strings.ToLower(strings.TrimSpace(unescapeXML(tagVal(blk, "VOUCHERNUMBER"))))
-		row := byNo[no]
+		var row map[string]string
+		if same {
+			row = rows[i]
+		} else {
+			no := strings.ToLower(strings.TrimSpace(unescapeXML(tagVal(blk, "VOUCHERNUMBER"))))
+			dt := strings.TrimSpace(unescapeXML(tagVal(blk, "DATE")))
+			if r, ok := byNoDate[no+"|"+dt]; ok {
+				row = r
+			} else {
+				row = byNo[no]
+			}
+		}
 		if row == nil {
 			continue
 		}
-		if strings.TrimSpace(row["amount"]) == "" {
-			if amt, src := voucherAmountOf(blk); src != "none" {
-				row["amount"] = fmt.Sprintf("%.2f", amt)
-				row["_amount_src"] = src
-			}
-		}
-		if row["_items"] == "" {
-			if it := itemLinesOf(blk); it != "" {
-				row["_items"] = it
-			}
-		}
-		if row["_ledgers"] == "" {
-			if l := ledgerLinesOf(blk); l != "" {
-				row["_ledgers"] = l
-			}
+		fillFromVoucherBlock(row, blk)
+	}
+}
+
+// fillFromVoucherBlock: ek voucher block se row ko wahi cheezein do jo dheela
+// reader deta hai, par strict parse ki apni fields chhore bina.
+func fillFromVoucherBlock(row map[string]string, blk string) {
+	// 1.228: amount hamesha usi tarteeb se - voucher ka apna AMOUNT, phir party
+	// line, phir Dr/Cr jod. Pehle strict path par block ka AAKHRI <AMOUNT> leaf
+	// amount ban jaata tha, jo Round Off line ka ho sakta hai.
+	if amt, src := voucherAmountOf(blk); src != "none" {
+		row["amount"] = fmt.Sprintf("%.2f", amt)
+		row["_amount_src"] = src
+	} else if strings.TrimSpace(row["amount"]) != "" {
+		delete(row, "amount")
+		row["_amount_src"] = "none"
+	}
+	if own := voucherOwnAmount(blk); own != 0 {
+		row["_top_amt"] = fmt.Sprintf("%.2f", math.Abs(own))
+	}
+	if la, ls := amountFromLines(blk); ls != "none" {
+		row["_line_amt"] = fmt.Sprintf("%.2f", la)
+		row["_line_src"] = ls
+	}
+	if row["_ledgers"] == "" {
+		if l := ledgerLinesOf(blk); l != "" {
+			row["_ledgers"] = l
 		}
 	}
+	if row["_items"] == "" {
+		if it := itemLinesOf(blk); it != "" {
+			row["_items"] = it
+		}
+	}
+	if row["_udf"] == "" {
+		if ud := udfLinesOf(blk); ud != "" {
+			row["_udf"] = ud
+		}
+	}
+	if row["_fields"] == "" {
+		if fl := voucherFieldsOf(blk); fl != "" {
+			row["_fields"] = fl
+		}
+	}
+	censusBlock(row["vouchertypename"], blk)
 }
 
 // looseVouchers: strict parse fail ho jaye to bhi voucher records nikaalo.
@@ -1054,6 +1110,9 @@ func voucherFieldsOf(block string) string {
 		{"EWAYBILLNO", "E-way bill"},
 		{"LRNO", "L.R no"},
 		{"DUE_DATE", "Due date"},
+		// 6:36pm: Tally apna tag DUEDATE bhejta hai (collection me DueDate
+		// maanga jaata hai). Bina is line ke due date kabhi nahi aati thi.
+		{"DUEDATE", "Due date"},
 	}
 	// 1.61: Delivery Note number Tally me Dispatch Details ke tracking numbers
 	// me hota hai - na Challan No., na Reference, na UDF.

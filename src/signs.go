@@ -26,7 +26,134 @@ import (
 const (
 	signDrPositive = "dr_positive" // Tally ka aam: debit plus, credit minus
 	signCrPositive = "cr_positive" // ulta: credit plus, debit minus
+	signUnknown    = "unknown"     // saboot hi kaafi nahi - side nahi batayi jaati
 )
+
+// 1.228: ek hi faisla, poore book ka. Pehle do jagah do faisle the - report ki
+// group lines par ek (3 group / 3 row) aur ledger list par doosra (5 ledger /
+// 3 family). Ek palat sakta tha aur doosra nahi, aur tab Trial Balance / BS /
+// P&L ek taraf aur ledger screens doosri taraf dikhati thin. Ab ek hi ginti,
+// ek hi threshold, aur jo saboot pehle aata hai wahi poore book ka faisla karta
+// hai - baad ka saboot use badalta nahi.
+const (
+	signNeedRows     = 4
+	signNeedFamilies = 3
+)
+
+// BOOK_SIGN: is sync ka ek hi sign faisla. Khaali = abhi tay nahi hua.
+var BOOK_SIGN string
+var BOOK_SIGN_AGREE, BOOK_SIGN_TOTAL int
+var BOOK_SIGN_WHY string
+
+type signVote struct {
+	family string
+	wantDr bool
+	isDr   bool
+}
+
+// signDecide: votes se ek hi jawab - dr_positive, cr_positive, ya unknown.
+func signDecide(votes []signVote) (string, int, int, string) {
+	perFamily := map[string][2]int{} // name -> [agree, total]
+	for _, v := range votes {
+		c := perFamily[v.family]
+		c[1]++
+		if v.isDr == v.wantDr {
+			c[0]++
+		}
+		perFamily[v.family] = c
+	}
+	fams, agreeAll, totalAll := 0, 0, 0
+	for _, c := range perFamily {
+		if c[1] == 0 {
+			continue
+		}
+		fams++
+		agreeAll += c[0]
+		totalAll += c[1]
+	}
+	if totalAll < signNeedRows || fams < signNeedFamilies {
+		return signUnknown, agreeAll, totalAll,
+			fmt.Sprintf("only %d balances in %d of Tally's own group families could be placed, which is too few to tell which side the sign means", totalAll, fams)
+	}
+	// har family ulti, aur poore book me 80% se zyada ulti
+	allOpposite := true
+	for _, c := range perFamily {
+		if c[1] > 0 && c[0]*5 > c[1] {
+			allOpposite = false
+			break
+		}
+	}
+	if allOpposite && agreeAll*5 <= totalAll {
+		return signCrPositive, agreeAll, totalAll,
+			"every one of Tally's own group families (sales, purchase, debtors, creditors) sits on the side opposite to the one its account closes on"
+	}
+	return signDrPositive, agreeAll, totalAll,
+		"the group families agree with Tally's usual convention (debit plus)"
+}
+
+// resetBookSign: har sync ke shuru me - ek sync, ek faisla.
+func resetBookSign() {
+	BOOK_SIGN, BOOK_SIGN_AGREE, BOOK_SIGN_TOTAL, BOOK_SIGN_WHY = "", 0, 0, ""
+}
+
+// bookSign: pehla saboot hi faisla. Ek baar tay hone par doosra saboot use
+// nahi badalta, warna do screen do baat keh sakti hain.
+func bookSign(votes []signVote) (string, int, int, string) {
+	if BOOK_SIGN != "" {
+		return BOOK_SIGN, BOOK_SIGN_AGREE, BOOK_SIGN_TOTAL, BOOK_SIGN_WHY
+	}
+	conv, agree, total, why := signDecide(votes)
+	BOOK_SIGN, BOOK_SIGN_AGREE, BOOK_SIGN_TOTAL, BOOK_SIGN_WHY = conv, agree, total, why
+	return conv, agree, total, why
+}
+
+// ledgerSignVotes: ledger rows se vote. Family pehle group ke apne naam se,
+// phir uske primary se.
+func ledgerSignVotes(ledgers []map[string]string) []signVote {
+	var votes []signVote
+	for _, r := range ledgers {
+		name := pick(r, "name", "ledgername")
+		if name == "" {
+			continue
+		}
+		v := pickNum(r, "closing", "closingbalance", "closingbalanceamount")
+		if v == 0 {
+			continue
+		}
+		parent := pick(r, "parent", "parentgroup", "primarygroup")
+		fam, wantDr, ok := signFamilyOf(parent)
+		if !ok {
+			fam, wantDr, ok = signFamilyOf(primaryOf(parent))
+		}
+		if !ok {
+			continue
+		}
+		votes = append(votes, signVote{family: fam, wantDr: wantDr, isDr: v > 0})
+	}
+	return votes
+}
+
+// reportSignVotes: Tally ke apne report layout ki group lines se wahi vote.
+func reportSignVotes(groups []TallyLine) []signVote {
+	var votes []signVote
+	for _, g := range groups {
+		fam, wantDr, ok := signFamilyOf(g.Name)
+		if !ok {
+			continue
+		}
+		if g.Dr == 0 && g.Cr == 0 {
+			continue
+		}
+		votes = append(votes, signVote{family: fam, wantDr: wantDr, isDr: g.Dr > g.Cr})
+	}
+	return votes
+}
+
+// detectSignConvention: rows me se closing balance padh kar batata hai ki sign
+// ka matlab kya hai. Kabhi guess nahi.
+func detectSignConvention(ledgers []map[string]string) (conv string, agree, total int, why string) {
+	return signDecide(ledgerSignVotes(ledgers))
+}
 
 // signFamilies: Tally ke primary group, aur unke khaate kis taraf band hote hain.
 var signFamilies = []struct {
@@ -53,93 +180,23 @@ func signFamilyOf(primary string) (string, bool, bool) {
 	return "", false, false
 }
 
-// detectSignConvention: rows me se closing balance padh kar batata hai ki sign
-// ka matlab kya hai. Kabhi guess nahi: jab tak teen se zyada family apni ulti
-// taraf na dikhein, jawab "pata nahi" hai.
-func detectSignConvention(ledgers []map[string]string) (conv string, agree, total int, why string) {
-	perFamily := map[string][2]int{} // name -> [agree, total]
-	for _, r := range ledgers {
-		name := pick(r, "name", "ledgername")
-		if name == "" {
-			continue
-		}
-		v := pickNum(r, "closing", "closingbalance", "closingbalanceamount")
-		if v == 0 {
-			continue
-		}
-		// Family pehle group ke apne naam se, phir uske primary se. Group
-		// chain wale book me "Sundry Debtors" ka primary "Current Assets" ho
-		// jaata hai - aur tab family ka naam kho jaata hai.
-		parent := pick(r, "parent", "parentgroup", "primarygroup")
-		fam, wantDr, ok := signFamilyOf(parent)
-		if !ok {
-			fam, wantDr, ok = signFamilyOf(primaryOf(parent))
-		}
-		if !ok {
-			continue
-		}
-		c := perFamily[fam]
-		c[1]++
-		isDr := v > 0
-		if isDr == wantDr {
-			c[0]++
-		}
-		perFamily[fam] = c
-	}
-	fams, agreeAll, totalAll := 0, 0, 0
-	for _, c := range perFamily {
-		if c[1] == 0 {
-			continue
-		}
-		fams++
-		agreeAll += c[0]
-		totalAll += c[1]
-	}
-	if totalAll < 5 || fams < 3 {
-		return signDrPositive, agreeAll, totalAll,
-			"too few ledgers in Tally's own groups to tell which side the sign means, so the balances are read as Tally's usual (debit plus)"
-	}
-	// har family ulti, aur poore book me 80% se zyada ulti
-	allOpposite := true
-	for _, c := range perFamily {
-		if c[1] > 0 && c[0]*5 > c[1] {
-			allOpposite = false
-			break
-		}
-	}
-	if allOpposite && agreeAll*5 <= totalAll {
-		return signCrPositive, agreeAll, totalAll,
-			"every one of Tally's own group families (sales, purchase, debtors, creditors) sits on the side opposite to the one its account closes on"
-	}
-	return signDrPositive, agreeAll, totalAll,
-		"the group families agree with Tally's usual convention (debit plus)"
-}
-
 // applySignConvention: agar sign ka matlab ulta hai to poore book ka closing
 // ek hi jagah palat do - data par, screen par nahi.
 func applySignConvention(ledgers []map[string]string) (flipped bool, note string) {
-	// 3:17pm, Rajiv ka faisla: jo side Tally ne bheja hai wahi dikhao, label ke
-	// saath. Guess karke palatna band. Ek number chupchap ulti taraf ho, usse
-	// behtar hai dash. Purana detection neeche bacha hai, par flip nahi hota.
-	conv, agree, total, why := detectSignConvention(ledgers)
-	if conv != "" {
-		return false, fmt.Sprintf("Sign: shown as Tally sent it (%d of %d ledgers on their closing side - %s). Nothing is flipped.", agree, total, why)
-	}
-	return false, "Sign: shown as Tally sent it. Nothing is flipped."
-	// 1.198: Tally ki har ledger line par ISDEEMEDPOSITIVE likha hota hai, aur
-	// document ke hisaab se debit line ka amount negative hota hai. Ye saboot
-	// poore book ke vote se pehle dekha jata hai - ek ajeeb ledger flip ko
-	// rok nahi sakta. Vote cross-check rehta hai.
-	if SIGN_LINE_DOC+SIGN_LINE_INV >= 5 {
-		if SIGN_LINE_INV > SIGN_LINE_DOC {
-			return flipAll(ledgers, fmt.Sprintf("Sign: %d of %d debit lines carried a positive amount, which is the inverted shape Tally's own documentation describes the other way round - decided on the lines themselves, not on a whole-book vote.", SIGN_LINE_INV, SIGN_LINE_DOC+SIGN_LINE_INV))
-		}
-		return false, fmt.Sprintf("Sign: %d of %d debit lines carried a negative amount, as Tally's own documentation describes - the balances are already on the right side.", SIGN_LINE_DOC, SIGN_LINE_DOC+SIGN_LINE_INV)
-	}
+	// 4:50pm: side Tally ke apne group rules se - sales Cr, purchase Dr,
+	// debtors Dr, creditors Cr, bank Dr (OD ke alawa). Saboot saaf ho tabhi
+	// palat ta hai. Magnitude kabhi nahi badalta.
+	//
+	// 1.228: faisla wahi jo report ne liya ho sakta hai - ek hi book, ek hi
+	// jawab, chahe saboot ledger list se aaya ho ya report ki lines se.
+	conv, agree, total, why := bookSign(ledgerSignVotes(ledgers))
 	if conv != signCrPositive {
-		return false, fmt.Sprintf("Sign: %d of %d ledgers in Tally's own groups already sit on the side their account closes on - %s.", agree, total, why)
+		if conv == signUnknown {
+			return false, fmt.Sprintf("Sign: %s. Every balance is shown exactly as Tally sent it - no side guessed.", why)
+		}
+		return false, fmt.Sprintf("Sign: %d of %d ledgers sat on the side their group closes on - shown as Tally sent it. %s", agree, total, why)
 	}
-	return flipAll(ledgers, fmt.Sprintf("Sign: only %d of %d ledgers in Tally's own groups sat on the side their account closes on - %s. So this book's balances came credit-plus.", agree, total, why))
+	return flipAll(ledgers, fmt.Sprintf("Sign: only %d of %d ledgers in Tally's own groups sat on the side their account closes on (sales must be Cr, purchases Dr, debtors Dr, creditors Cr), so Tally sent this book credit-positive. Every balance is shown on its correct side; the amounts are unchanged. %s", agree, total, why))
 }
 
 // SIGN_RAW_CLOSING: flip se pehle ka closing, ledger ke naam se. Sirf Bank
@@ -177,41 +234,16 @@ func flipAll(ledgers []map[string]string, why string) (bool, string) {
 // har group ulti taraf chala jaata hai, jaisa 19 Dec ko Rajiv ke desktop
 // Trial Balance par dikha.
 func flipTallyLines(groups []TallyLine) (bool, string) {
-	fams, agree, total := 0, 0, 0
-	perFam := map[string][2]int{}
-	for _, g := range groups {
-		fam, wantDr, ok := signFamilyOf(g.Name)
-		if !ok {
-			continue
+	// 1.228: yahan apna faisla nahi hota - wahi ek faisla jo poore book ka hai
+	// (bookSign). Pehle iske apne threshold the (3 group / 3 row) aur ledger
+	// screens ke apne (5 ledger / 3 family), isliye ek palat sakta tha aur
+	// doosra nahi - aur tab Trial Balance / BS / P&L ek taraf dikhati thin aur
+	// ledger screens doosri taraf.
+	conv, agree, total, why := bookSign(reportSignVotes(groups))
+	if conv != signCrPositive {
+		if conv == signUnknown {
+			return false, fmt.Sprintf("Sign: %s. Tally's report lines are shown exactly as Tally sent them - no side guessed.", why)
 		}
-		if g.Dr == 0 && g.Cr == 0 {
-			continue
-		}
-		c := perFam[fam]
-		c[1]++
-		isDr := g.Dr > g.Cr
-		if isDr == wantDr {
-			c[0]++
-		}
-		perFam[fam] = c
-	}
-	for _, c := range perFam {
-		if c[1] == 0 {
-			continue
-		}
-		fams++
-		agree += c[0]
-		total += c[1]
-	}
-	if fams < 3 || total < 3 {
-		return false, ""
-	}
-	for _, c := range perFam {
-		if c[1] > 0 && c[0]*5 > c[1] {
-			return false, ""
-		}
-	}
-	if agree*5 > total {
 		return false, ""
 	}
 	for i := range groups {
@@ -220,5 +252,5 @@ func flipTallyLines(groups []TallyLine) (bool, string) {
 			groups[i].Children[j].Dr, groups[i].Children[j].Cr = groups[i].Children[j].Cr, groups[i].Children[j].Dr
 		}
 	}
-	return true, fmt.Sprintf("Sign: Tally's own report lines came credit-plus too (only %d of %d groups sat on the side their account closes on), so every Dr and Cr in the report layout was turned around once.", agree, total)
+	return true, fmt.Sprintf("Sign: Tally sent this book credit-positive (only %d of %d balances sat on the side their account closes on), so every Dr and Cr in the report layout was turned around once - the same single correction the ledger screens use. %s", agree, total, why)
 }

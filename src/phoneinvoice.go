@@ -15,6 +15,9 @@ package main
 import (
 	"bytes"
 	"encoding/base64"
+	"encoding/json"
+	"math"
+	"time"
 	"fmt"
 	"image"
 	"image/color"
@@ -22,6 +25,7 @@ import (
 	_ "image/png"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -112,10 +116,11 @@ func imageJPEGURI(path string, maxW int, quality int) (string, int, int) {
 // bhejne ka koi matlab nahi - tab nil.
 func phoneInvoiceProfile() map[string]interface{} {
 	pr := loadSpiceProfile()
+	applyCompanyBank(&pr)
 	if strings.TrimSpace(pr.Name) == "" && strings.TrimSpace(pr.Logo) == "" && strings.TrimSpace(pr.GSTIN) == "" {
 		return nil
 	}
-	d := spiceDir()
+	d := spiceDirFor(pr.Company)
 	out := map[string]interface{}{
 		"name": pr.Name, "address": pr.Address, "phone1": pr.Phone1, "phone2": pr.Phone2,
 		"fssai": pr.FSSAI, "gstin": pr.GSTIN, "email": pr.Email,
@@ -168,11 +173,22 @@ func declLines(pr spiceProfile) []string {
 	return out
 }
 
-func invoiceModel(v spVoucher) map[string]interface{} {
+func invoiceModel(v spVoucher, closingRupees int, hasClosing bool) map[string]interface{} {
 	items := make([]map[string]interface{}, 0, len(v.Items))
 	for _, it := range v.Items {
+		// 10:38pm: bags pehle ginti (string) tha, isliye PC ka bill - jo isi
+		// field se bori ki list padhta hai - kabhi wazan nahi chhaap paaya.
+		// Ab dono: bags = [{no, weight}] aur bags_count = ginti.
+		bags := make([]map[string]interface{}, 0, len(it.Weights))
+		for i, w := range it.Weights {
+			bags = append(bags, map[string]interface{}{"no": strconv.Itoa(i + 1), "weight": w})
+		}
+		count := strings.TrimSpace(it.Bags)
+		if count == "" && len(it.Weights) > 0 {
+			count = strconv.Itoa(len(it.Weights))
+		}
 		items = append(items, map[string]interface{}{
-			"bags": it.Bags, "name": it.Name, "hsn": it.HSN,
+			"bags": bags, "bags_count": count, "name": it.Name, "hsn": it.HSN,
 			"gst": gstText(it.GST), "nett": nettCell(v, it), "rate": rateCell(it),
 			"gross": inr(it.Gross),
 		})
@@ -289,12 +305,82 @@ func invoiceModel(v spVoucher) map[string]interface{} {
 		"subtotal": inr(v.SubTotal), "total": inr(v.Total),
 		"taxable": inr(v.Taxable), "tax": inr(v.Tax),
 		"cgst": inr(v.CGST), "sgst": inr(v.SGST), "igst": inr(v.IGST),
+		// 6:33pm: chhote bill par due date. Wahi field jo poora bill chhaapta hai
+		// (v.Due = Tally ki "due date"), aur khaali ho to phone use chhod deta hai.
+		"due":   dueDisplay(v.Due),
 		"words": amountInWords(v.Total),
+		// Bill-wise: Tally ne is bill ka closing bheja ho to teen line -
+		// bill amount, received, balance. Received hamara apna hisaab hai
+		// (bill amount - Tally ka closing) aur screen par wahi likha hai.
+		"bill_closing_found": hasClosing,
+		"bill_closing":       inr(float64(closingRupees)),
+		"bill_received":      inr(float64(int(math.Round(v.Total)) - closingRupees)),
 		"terms": spiceTermsLines,
 		"declaration": declLines(loadSpiceProfile()),
 		"gross_wt": v.GrossWt, "less_wt": v.LessWt, "nett_wt": v.NettWt,
 		"igst_mode": v.IGST > 0,
 	}
+}
+
+// dueDisplay: Tally due date aath ank me bhejta hai (20260520). Compact bill
+// par wahi tareekh padhne layak shakal me. Kuch aur shakal ho to jaisi hai
+// waisi hi - apne aap se tareekh nahi banate.
+func dueDisplay(d string) string {
+	d = strings.TrimSpace(d)
+	if len(d) != 8 {
+		return d
+	}
+	for _, c := range d {
+		if c < '0' || c > '9' {
+			return d
+		}
+	}
+	if t, err := time.Parse("20060102", d); err == nil {
+		return t.Format("02-Jan-2006")
+	}
+	return d
+}
+
+// billClosingFor: Tally ki bill-wise (Outstanding) list me is bill ka closing.
+// Wahi ank jo Outstanding screen dikhati hai - yahan kuch joda ya ghataya nahi
+// jaata. Bill list me na ho to found=false: phir compact bill sirf bill amount
+// chhaapta hai, khaali "0 received" nahi.
+func billClosingFor(data map[string]interface{}, no string) (int, bool) {
+	want := strings.ToUpper(strings.TrimSpace(no))
+	if want == "" {
+		return 0, false
+	}
+	scan := func(v interface{}) (int, bool) {
+		var o Outstanding
+		switch x := v.(type) {
+		case Outstanding:
+			o = x
+		case *Outstanding:
+			if x == nil {
+				return 0, false
+			}
+			o = *x
+		case map[string]interface{}:
+			b, err := json.Marshal(x)
+			if err != nil || json.Unmarshal(b, &o) != nil {
+				return 0, false
+			}
+		default:
+			return 0, false
+		}
+		for _, p := range o.Parties {
+			for _, bl := range p.Bills {
+				if strings.ToUpper(strings.TrimSpace(bl.Bill)) == want {
+					return bl.Amount, true
+				}
+			}
+		}
+		return 0, false
+	}
+	if c, ok := scan(data["debtors"]); ok {
+		return c, true
+	}
+	return scan(data["creditors"])
 }
 
 // phoneInvoices: har us voucher ka invoice jise chhaapne layak data mila hai.
@@ -306,7 +392,11 @@ func phoneInvoices(data map[string]interface{}) map[string]interface{} {
 		if no == "" || len(v.Items) == 0 {
 			continue // bina item line wale bill par invoice nahi banta
 		}
-		out[no] = invoiceModel(v)
+		// 6:38pm: Tally ki bill-wise list me is bill ka closing - wahi ank jo
+		// Outstanding screen padhti hai. Nahi mila to phone sirf bill amount
+		// chhaapta hai (khaali "0 received" nahi).
+		closing, has := billClosingFor(data, no)
+		out[no] = invoiceModel(v, closing, has)
 	}
 	return out
 }

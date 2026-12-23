@@ -20,8 +20,10 @@ var spiceAssetNames = map[string]string{"logo": "logo.png", "qr": "qr.png", "sig
 func spiceProfileHandler(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case "GET":
-		pr := loadSpiceProfile()
+		co := lastKnownCompany()
+		pr := loadSpiceProfileFor(co)
 		writeJSON(w, map[string]interface{}{
+			"company": co, "format_set": pr.InvFormat != "",
 			"name": pr.Name, "address": pr.Address, "phone1": pr.Phone1, "phone2": pr.Phone2,
 			"fssai": pr.FSSAI, "gstin": pr.GSTIN, "email": pr.Email,
 			"bank": pr.Bank, "ac_no": pr.ACNo, "branch": pr.Branch, "ifsc": pr.IFSC,
@@ -29,7 +31,7 @@ func spiceProfileHandler(w http.ResponseWriter, r *http.Request) {
 			"jurisdiction":   pr.Juris,
 			"invoice_format": pr.InvFormat,
 			"has_logo":       pr.Logo != "", "has_qr": pr.QR != "", "has_sign": pr.Sign != "", "has_for": pr.ForLine != "", "has_ribbon": pr.Ribbon != "",
-			"folder": spiceDir(),
+			"folder": spiceDirFor(co),
 		})
 	case "POST":
 		var in map[string]interface{}
@@ -41,9 +43,19 @@ func spiceProfileHandler(w http.ResponseWriter, r *http.Request) {
 			"fssai": true, "gstin": true, "email": true, "bank": true, "ac_no": true,
 			"branch": true, "ifsc": true, "terms": true, "declaration": true, "jurisdiction": true,
 			"invoice_format": true}
+		co := lastKnownCompany()
+		// Jo company Tally me khuli hai usi ka profile. Pehle ek hi profile thi;
+		// wo pehli company ke naam par copy ho jaati hai (dekho adoptLegacyProfile).
+		path := spiceProfilePathFor(co)
+		if _, err := os.Stat(path); err != nil {
+			adoptLegacyProfile(co)
+		}
 		out := map[string]interface{}{}
-		if b, err := os.ReadFile(spiceProfilePath()); err == nil {
+		if b, err := os.ReadFile(path); err == nil {
 			json.Unmarshal(b, &out)
+		}
+		if co != "" {
+			out["company"] = co
 		}
 		for k, v := range in {
 			if !allowed[k] {
@@ -51,12 +63,12 @@ func spiceProfileHandler(w http.ResponseWriter, r *http.Request) {
 			}
 			out[k] = strings.TrimSpace(asStr(v))
 		}
-		if err := os.MkdirAll(spiceDir(), 0755); err != nil {
+		if err := os.MkdirAll(spiceDirFor(co), 0755); err != nil {
 			writeJSON(w, map[string]interface{}{"saved": false, "error": "Could not make the folder."})
 			return
 		}
 		b, _ := json.MarshalIndent(out, "", "  ")
-		if err := os.WriteFile(spiceProfilePath(), b, 0644); err != nil {
+		if err := os.WriteFile(path, b, 0644); err != nil {
 			writeJSON(w, map[string]interface{}{"saved": false, "error": "Could not save: " + err.Error()})
 			return
 		}
@@ -73,7 +85,8 @@ func spiceAssetHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unknown asset", 400)
 		return
 	}
-	path := filepath.Join(spiceDir(), file)
+	co := lastKnownCompany()
+	path := filepath.Join(spiceDirFor(co), file)
 	switch r.Method {
 	case "GET":
 		b, err := os.ReadFile(path)
@@ -94,7 +107,7 @@ func spiceAssetHandler(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, map[string]interface{}{"saved": false, "error": "That file is not a PNG. Save it as PNG and try again."})
 			return
 		}
-		if err := os.MkdirAll(spiceDir(), 0755); err != nil {
+		if err := os.MkdirAll(spiceDirFor(co), 0755); err != nil {
 			writeJSON(w, map[string]interface{}{"saved": false, "error": "Could not make the folder."})
 			return
 		}

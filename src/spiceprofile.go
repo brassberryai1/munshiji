@@ -41,11 +41,27 @@ type spiceProfile struct {
 	Sign      string
 	ForLine   string
 	Ribbon    string
+	// Kis company ka profile hai. Company badalne par profile badalta hai -
+	// doosri company ke bank details kabhi is bill par nahi.
+	Company string
 }
 
 func spiceDir() string { return filepath.Join(privateDir(), "spice-invoice") }
 
 func spiceProfilePath() string { return filepath.Join(spiceDir(), "profile.json") }
+
+// spiceDirFor: har company ka apna folder. Company khaali ho to purana wala
+// hi raasta (jahan pehle se uski settings hain).
+func spiceDirFor(company string) string {
+	if strings.TrimSpace(company) == "" {
+		return spiceDir()
+	}
+	return filepath.Join(spiceDir(), "companies", slugOf(company))
+}
+
+func spiceProfilePathFor(company string) string {
+	return filepath.Join(spiceDirFor(company), "profile.json")
+}
 
 func readImageURI(path string) string {
 	b, err := os.ReadFile(path)
@@ -66,9 +82,96 @@ func lines(s string) []string {
 	return out
 }
 
-func loadSpiceProfile() spiceProfile {
+// loadSpiceProfile: jo company abhi khuli hai usi ka profile.
+func loadSpiceProfile() spiceProfile { return loadSpiceProfileFor(lastKnownCompany()) }
+
+// adoptLegacyProfile: pehle ek hi profile thi, bina company ke. Pehli baar
+// kisi company ke saath padhi jaaye to usi company ke naam par ek copy ban
+// jaati hai - purani file waisi hi rehti hai. Uske baad wo profile sirf usi
+// company ke liye khulti hai, kisi doosri ke liye nahi.
+func adoptLegacyProfile(company string) {
+	if strings.TrimSpace(company) == "" {
+		return
+	}
+	raw, err := os.ReadFile(spiceProfilePath())
+	if err != nil {
+		return
+	}
+	var all map[string]interface{}
+	if json.Unmarshal(raw, &all) != nil || all == nil {
+		return
+	}
+	if c := strings.TrimSpace(asStr(all["company"])); c != "" && !sameName(c, company) {
+		return
+	}
+	all["company"] = company
+	b, err := json.MarshalIndent(all, "", "  ")
+	// Purani file par bhi company likh do. Warna doosri company bhi usi purani
+	// file ko apna maan legi - aur uske bill par pehli company ka bank chhap
+	// jayega. Ek hi profile, ek hi company.
+	_ = os.WriteFile(spiceProfilePath(), b, 0o644)
+	if err != nil {
+		return
+	}
+	dst := spiceDirFor(company)
+	if err := os.MkdirAll(dst, 0o755); err != nil {
+		return
+	}
+	_ = os.WriteFile(filepath.Join(dst, "profile.json"), b, 0o644)
+	for _, n := range []string{"logo.png", "qr.png", "sign.png", "for.png", "ribbon.png"} {
+		if src, err := os.ReadFile(filepath.Join(spiceDir(), n)); err == nil {
+			_ = os.WriteFile(filepath.Join(dst, n), src, 0o644)
+		}
+	}
+}
+
+// saveInvoiceFormat: invoice ka format us company ke profile me, wahi ek
+// value. Print screen aur Settings dono isi ko likhte hain - do jagah, ek jawab.
+func saveInvoiceFormat(company, format string) {
+	format = strings.ToLower(strings.TrimSpace(format))
+	if format != "" && format != "full" && format != "pre" && format != "blue" {
+		return
+	}
+	path := spiceProfilePathFor(company)
+	if company != "" {
+		if _, err := os.Stat(path); err != nil {
+			adoptLegacyProfile(company)
+		}
+	}
+	out := map[string]interface{}{}
+	if b, err := os.ReadFile(path); err == nil {
+		_ = json.Unmarshal(b, &out)
+	}
+	if out == nil {
+		out = map[string]interface{}{}
+	}
+	if format == "" {
+		delete(out, "invoice_format")
+	} else {
+		out["invoice_format"] = format
+	}
+	if company != "" {
+		out["company"] = company
+	}
+	if err := os.MkdirAll(spiceDirFor(company), 0o755); err != nil {
+		return
+	}
+	if b, err := json.MarshalIndent(out, "", "  "); err == nil {
+		_ = os.WriteFile(path, b, 0o644)
+	}
+}
+
+func loadSpiceProfileFor(company string) spiceProfile {
 	var p spiceProfile
-	if raw, err := os.ReadFile(spiceProfilePath()); err == nil {
+	p.Company = company
+	dir := spiceDirFor(company)
+	path := spiceProfilePathFor(company)
+	if company != "" {
+		if _, err := os.Stat(path); err != nil {
+			adoptLegacyProfile(company)
+		}
+	}
+	if raw, err := os.ReadFile(path); err == nil {
 		var all map[string]interface{}
 		if json.Unmarshal(raw, &all) == nil {
 			{
@@ -93,7 +196,7 @@ func loadSpiceProfile() spiceProfile {
 			}
 		}
 	}
-	d := spiceDir()
+	d := dir
 	p.Logo = readImageURI(filepath.Join(d, "logo.png"))
 	p.QR = readImageURI(filepath.Join(d, "qr.png"))
 	p.Sign = readImageURI(filepath.Join(d, "sign.png"))

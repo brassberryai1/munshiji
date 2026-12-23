@@ -53,13 +53,16 @@ var splashFillPNG []byte
 var splashCoverJPG []byte
 
 type appState struct {
-	mu       sync.Mutex
-	running  bool
-	step     string
-	pct      int
-	errMsg   string
-	summary  string
-	settings settings
+	mu      sync.Mutex
+	running bool
+	// 1.208: screen ne bataya ki koi entry khuli padi hai (adhoora kaam).
+	// Sync us waqt nahi chalta - agle tick par khud dekhega.
+	entryOpen bool
+	step      string
+	pct       int
+	errMsg    string
+	summary   string
+	settings  settings
 }
 
 type settings struct {
@@ -126,7 +129,11 @@ type settings struct {
 	CloudPending   bool   `json:"cloud_pending"` // publish reh gaya, agli baar phir koshish
 	// 1.95: phone ke liye Firestore relay. PC sach ka ghar rehta hai; ye sirf
 	// ek snapshot upar bhejta hai. Key file private folder me rehti hai.
-	FBOn         bool   `json:"fb_on"`
+	FBOn bool `json:"fb_on"`
+	// 1.231: sync ke baad bhejna pehle jaisa hi chalta rahega (default). Ye
+	// switch sirf use rokne ke liye hai, agar woh khud roke. Naya
+	// whole-company snapshot isse alag hai - wo apne button se jaata hai.
+	FBHold       bool   `json:"fb_hold"`
 	FBProject    string `json:"fb_project"`
 	FBApiKey     string `json:"fb_api_key"`
 	FBAuthDomain string `json:"fb_auth_domain"`
@@ -755,6 +762,7 @@ func syncHandler(w http.ResponseWriter, r *http.Request) {
 	SYNC_STARTED = time.Now()
 	st.pct = 1
 	st.step = "Starting..."
+	syncBegin()
 	resetLinesCensus()
 	st.errMsg = ""
 	st.summary = ""
@@ -808,9 +816,10 @@ func syncHandler(w http.ResponseWriter, r *http.Request) {
 		st.mu.Lock()
 		st.running = false
 		if err != nil {
-			st.errMsg = err.Error()
+			st.errMsg = syncErrText(err)
 		}
 		company := CUR_COMPANY
+		syncDone()
 		vouchers := 0
 		if RESULT_DATA != nil {
 			// Kul vouchers dash ke party-ledger list se, warna recent list se.
@@ -866,6 +875,10 @@ func syncHandler(w http.ResponseWriter, r *http.Request) {
 			e.Note = err.Error()
 		}
 		appendHistory(e)
+		// 1.208: haath se kiya sync bhi ghadi ka hissa hai - iske turant baad
+		// auto sync dobara nahi chalega. Fail ho to bhi poora interval, warna
+		// fail par fail ka silsila banta hai.
+		autoSt.note(time.Now(), false, autoMinutesNow())
 		// Sync ke baad apne aap dekho: Drive folder me koi locked phone entry
 		// padi hai kya. User ko tab kholne ka intezaar nahi.
 		if n := scanDriveInbox(); n > 0 {
@@ -972,9 +985,17 @@ func syncStateHandler(w http.ResponseWriter, r *http.Request) {
 	if lbl != "" {
 		last = fmt.Sprintf("%s (%ds)", lbl, secs)
 	}
+	_, _, nextAt, waiting := autoSt.snap()
+	next := ""
+	if waiting {
+		next = "when Tally opens"
+	} else if !nextAt.IsZero() {
+		next = nextAt.Format("15:04")
+	}
 	writeJSON(w, map[string]interface{}{
 		"running": st.running, "step": st.step, "pct": st.pct,
 		"error": st.errMsg, "summary": st.summary, "last": last,
+		"auto_on": st.settings.AutoOn, "auto_minutes": st.settings.AutoMinutes, "next_sync": next,
 	})
 }
 
@@ -1224,7 +1245,8 @@ func settingsHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "POST" {
 		var s settings
 		json.NewDecoder(r.Body).Decode(&s)
-		if s.AutoMinutes <= 0 {
+		// 1.208: teen hi choice - 15, 30, 60. Aur kuch aaya to 30.
+		if !autoMinutesOK(s.AutoMinutes) {
 			s.AutoMinutes = 30
 		}
 		if s.Days <= 0 {
@@ -1252,6 +1274,7 @@ func settingsHandler(w http.ResponseWriter, r *http.Request) {
 			s.FBProject, s.FBApiKey, s.FBAuthDomain = st.settings.FBProject, st.settings.FBApiKey, st.settings.FBAuthDomain
 			s.FBAppID, s.FBSenderID, s.FBKeyPath = st.settings.FBAppID, st.settings.FBSenderID, st.settings.FBKeyPath
 			s.FBOn = st.settings.FBOn
+			s.FBHold = st.settings.FBHold
 		}
 		s.FBLastAt, s.FBLastOK, s.FBLastMsg = st.settings.FBLastAt, st.settings.FBLastOK, st.settings.FBLastMsg
 		// 1.95: scan ke fields bhi sirf scan card se aate hain.
@@ -1260,6 +1283,13 @@ func settingsHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		s.ScanLastAt, s.ScanLastOK, s.ScanLastMsg = st.settings.ScanLastAt, st.settings.ScanLastOK, st.settings.ScanLastMsg
 		s.DemoOn = st.settings.DemoOn
+		// 1.208: Save button sync ka record nahi bhejta - wo mitna nahi chahiye.
+		// Warna "Last sync" khaali ho jaata aur auto sync ko pata na chalta.
+		if s.LastSyncAt == "" {
+			s.LastSyncAt, s.LastMode, s.LastFullAt = st.settings.LastSyncAt, st.settings.LastMode, st.settings.LastFullAt
+			s.LastSyncDate, s.LastSyncVouchers = st.settings.LastSyncDate, st.settings.LastSyncVouchers
+			s.LastSyncWithLines, s.LastSyncSeconds = st.settings.LastSyncWithLines, st.settings.LastSyncSeconds
+		}
 		if s.HostSite == "" {
 			s.HostSite = st.settings.HostSite
 		}
@@ -1315,11 +1345,52 @@ func tryShapeHandler(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, res)
 }
 
+// stagedSyncStartHandler: snapshot shuru karo. Background me chalta hai,
+// screen /api/staged-progress se stage dekhti rehti hai.
+func stagedSyncStartHandler(w http.ResponseWriter, r *http.Request) {
+	stagedMu.Lock()
+	running := STAGED.Running
+	stagedMu.Unlock()
+	if running {
+		writeJSON(w, map[string]interface{}{"ok": false, "error": "A snapshot is already running."})
+		return
+	}
+	go stagedRunAll()
+	writeJSON(w, map[string]interface{}{"ok": true})
+}
+
+func stagedProgressHandler(w http.ResponseWriter, r *http.Request) {
+	stagedMu.Lock()
+	out := STAGED
+	stagedMu.Unlock()
+	writeJSON(w, map[string]interface{}{"ok": true, "run": out})
+}
+
+// saveTallyReplyHandler: "Save Tally reply" - paanch sawaal, ek folder,
+// aur wahi folder ka poora path screen par.
+func saveTallyReplyHandler(w http.ResponseWriter, r *http.Request) {
+	if isOffline() {
+		writeJSON(w, map[string]interface{}{"ok": false, "dir": "", "error": "Tally is not reachable right now, so there is no reply to save. Open Tally and try again."})
+		return
+	}
+	dir, err := saveTallyReplies()
+	if err != nil {
+		writeJSON(w, map[string]interface{}{"ok": false, "dir": dir, "error": err.Error()})
+		return
+	}
+	writeJSON(w, map[string]interface{}{"ok": true, "dir": dir})
+}
+
 func openFolderHandler(w http.ResponseWriter, r *http.Request) {
 	// ?which=program -> jahan program file hai (update ke liye).
 	// warna data folder.
 	dir := privateDir()
-	if r.URL.Query().Get("which") == "program" {
+	if want := strings.TrimSpace(r.URL.Query().Get("path")); want != "" {
+		// sirf data folder ke andar ka rasta - bahar kuch nahi khulta.
+		if strings.HasPrefix(want, dir) {
+			dir = want
+		}
+	} else if r.URL.Query().Get("which") == "program" {
 		if exe, err := os.Executable(); err == nil {
 			dir = filepath.Dir(exe)
 		}
@@ -1343,39 +1414,232 @@ func openFolderHandler(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]interface{}{"opened": err == nil, "dir": dir})
 }
 
-// ---------- auto sync ----------
-func autoSyncLoop() {
+// ---------- auto sync (1.208) ----------
+// Rajiv: "Auto sync kyo nahi hota 15 30 1 hour me". Teen choice aur Off.
+// Yahan sirf wahi teen chalti hain; jo aur aaya wo 30 ho jaata hai.
+
+var autoChoices = []int{15, 30, 60}
+
+func autoMinutesOK(m int) bool {
+	for _, c := range autoChoices {
+		if c == m {
+			return true
+		}
+	}
+	return false
+}
+
+// autoRetry: sync fail ho to agla tick, poora interval nahi. Do minute ka
+// fark - Tally par lagatar nahi girte.
+const autoRetry = 2 * time.Minute
+
+type autoRun struct {
+	mu       sync.Mutex
+	lastTry  time.Time
+	lastFail bool
+	nextAt   time.Time
+	// waiting: Tally band hai. Agla sync Tally khulne par - isliye koi
+	// ghadi ka waqt nahi, sirf yahi baat.
+	waiting bool
+}
+
+var autoSt = &autoRun{}
+
+func (a *autoRun) note(t time.Time, fail bool, mins int) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.lastTry = t
+	a.lastFail = fail
+	a.waiting = false
+	a.nextAt = time.Time{}
+	if fail {
+		a.nextAt = t.Add(autoRetry)
+	} else if mins > 0 {
+		a.nextAt = t.Add(time.Duration(mins) * time.Minute)
+	}
+}
+
+func (a *autoRun) idle() {
+	a.mu.Lock()
+	a.lastFail, a.waiting = false, false
+	a.nextAt = time.Time{}
+	a.mu.Unlock()
+}
+
+func (a *autoRun) quiet() {
+	a.mu.Lock()
+	a.waiting = true
+	a.nextAt = time.Time{}
+	a.mu.Unlock()
+}
+
+func (a *autoRun) setNext(t time.Time) {
+	a.mu.Lock()
+	a.nextAt = t
+	a.waiting = false
+	a.mu.Unlock()
+}
+
+func (a *autoRun) snap() (time.Time, bool, time.Time, bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.lastTry, a.lastFail, a.nextAt, a.waiting
+}
+
+func autoMinutesNow() int {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	return st.settings.AutoMinutes
+}
+
+// autoInfoHandler: screen ke liye - kab aakhri, kab agla, aur kyun ruka hai.
+func autoInfoHandler(w http.ResponseWriter, r *http.Request) {
+	st.mu.Lock()
+	on, mins := st.settings.AutoOn, st.settings.AutoMinutes
+	running, entry := st.running, st.entryOpen
+	lastAt := st.settings.LastSyncAt
+	st.mu.Unlock()
+	_, lastFail, nextAt, waiting := autoSt.snap()
+	out := map[string]interface{}{
+		"on": on, "minutes": mins, "running": running, "entry_open": entry,
+		"last_sync": lastAt, "last_fail": lastFail,
+		"choices": autoChoices,
+	}
+	if on {
+		switch {
+		case waiting:
+			out["next_text"] = "when Tally opens"
+			out["why"] = "tally"
+		case !nextAt.IsZero():
+			out["next_at"] = nextAt.Format("02 Jan, 15:04")
+			out["next_text"] = nextAt.Format("15:04")
+			if lastFail {
+				out["why"] = "retry"
+			}
+		}
+	}
+	writeJSON(w, out)
+}
+
+// syncCancelHandler: chalti hui sync ko rok do. Flag wahi jo sync khud
+// dekhta hai - agli request jaati hi nahi, aur sync apne aap band ho jaata hai.
+func syncCancelHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != "POST" {
+		writeJSON(w, map[string]interface{}{"ok": false, "error": "POST only"})
+		return
+	}
+	st.mu.Lock()
+	running := st.running
+	st.mu.Unlock()
+	syncSetStopWhy("you pressed Cancel")
+	SYNC_CANCEL.Store(true)
+	if running {
+		st.mu.Lock()
+		st.step = "Stopping..."
+		st.mu.Unlock()
+	}
+	writeJSON(w, map[string]interface{}{"ok": true, "was_running": running})
+}
+
+// syncWatchdog: 90 second se kuch nahi hila to sync ko rok do. Isse "a sync is
+// already running" wali stale haalat kabhi nahi banti.
+func syncWatchdog() {
 	for {
-		time.Sleep(20 * time.Second)
+		time.Sleep(5 * time.Second)
+		st.mu.Lock()
+		running := st.running
+		st.mu.Unlock()
+		if !running {
+			continue
+		}
+		last := SYNC_LAST_MOVE.Load()
+		if last == 0 {
+			SYNC_LAST_MOVE.Store(time.Now().UnixNano())
+			continue
+		}
+		if time.Since(time.Unix(0, last)) > syncStallLimit {
+			syncSetStopWhy("Tally did not answer for 90 seconds")
+			SYNC_CANCEL.Store(true)
+			st.mu.Lock()
+			if st.running {
+				st.step = "Tally has not answered for 90 seconds - stopping the sync"
+				st.errMsg = "Tally did not answer for 90 seconds, so this sync stopped itself. Nothing on the PC was changed by it. Check Tally is open and answering, then press Sync again."
+			}
+			st.mu.Unlock()
+			logSync("sync: no movement for 90s, stopping it")
+			SYNC_LAST_MOVE.Store(time.Now().UnixNano())
+		}
+	}
+}
+
+// entryOpenHandler: screen batati hai ki entry khuli hai ya band.
+func entryOpenHandler(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Open bool `json:"open"`
+	}
+	json.NewDecoder(r.Body).Decode(&body)
+	st.mu.Lock()
+	st.entryOpen = body.Open
+	st.mu.Unlock()
+	writeJSON(w, map[string]interface{}{"open": body.Open})
+}
+
+func autoSyncLoop() {
+	// App khulte waqt pichhle sync ka waqt yaad rakho - warna har restart
+	// par turant sync ho jaata.
+	st.mu.Lock()
+	if t, err := time.Parse("02 Jan, 15:04", st.settings.LastSyncAt); err == nil {
+		now := time.Now()
+		autoSt.lastTry = time.Date(now.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), 0, 0, now.Location())
+	}
+	st.mu.Unlock()
+	if t, _, _, _ := autoSt.snap(); t.IsZero() {
+		// Kabhi sync hua hi nahi - pehla sync agle hi check par.
+		autoSt.setNext(time.Now())
+	}
+	for {
+		time.Sleep(10 * time.Second)
 		st.mu.Lock()
 		on := st.settings.AutoOn
 		mins := st.settings.AutoMinutes
 		running := st.running
+		entry := st.entryOpen
 		st.mu.Unlock()
-		if !on || running || mins <= 0 {
+		if !on || mins <= 0 {
+			autoSt.idle()
 			continue
 		}
-		// har interval pe ek baar (aakhri sync ka time history se)
-		h := loadHistory()
-		if len(h) > 0 {
-			if t, err := time.Parse("02 Jan, 15:04", h[len(h)-1].Started); err == nil {
-				now := time.Now()
-				last := time.Date(now.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), 0, 0, now.Location())
-				if now.Sub(last) < time.Duration(mins)*time.Minute {
-					continue
-				}
-			}
+		// Chal raha sync, ya khuli entry, ya Tally vyast - chhedo mat.
+		if running || entry || BUSY || demoOn() {
+			continue
+		}
+		lastTry, lastFail, _, _ := autoSt.snap()
+		wait := time.Duration(mins) * time.Minute
+		if lastFail {
+			wait = autoRetry
+		}
+		if !lastTry.IsZero() && time.Since(lastTry) < wait {
+			// Screen ko agla waqt dikhta rahe, chup-chaap intezaar nahi.
+			autoSt.setNext(lastTry.Add(wait))
+			continue
 		}
 		if !tallyRunning() {
+			// Tally band: chup. Koi entry nahi, koi error nahi.
+			autoSt.quiet()
 			continue
 		}
 		st.mu.Lock()
+		if st.running {
+			st.mu.Unlock()
+			continue
+		}
 		st.running = true
 		SYNC_STARTED = time.Now()
 		st.pct = 1
 		st.step = "Auto sync..."
+		syncBegin()
 		st.mu.Unlock()
-		go func() {
+		go func(mins int) {
 			started := time.Now()
 			PROGRESS = func(step string, pct int) {
 				st.mu.Lock()
@@ -1404,20 +1668,21 @@ func autoSyncLoop() {
 			st.mu.Lock()
 			st.running = false
 			st.mu.Unlock()
+			syncDone()
+			// Fail par agla tick (2 minute), pass par poora interval.
+			autoSt.note(time.Now(), err != nil, mins)
 			e := historyEntry{Started: started.Format("02 Jan, 15:04"), Company: CUR_COMPANY,
 				Duration: time.Since(started).Round(time.Second).String(), Status: "OK", Note: "auto, " + SYNC_MODE,
 				Mode: SYNC_MODE, New: LAST_ADDED, Changed: LAST_CHANGED}
 			if err != nil {
 				e.Status = "FAIL"
-				e.Note = err.Error()
+				e.Note = syncErrText(err)
 			}
 			appendHistory(e)
-			// Sync ke baad apne aap dekho: Drive folder me koi locked phone entry
-			// padi hai kya. User ko tab kholne ka intezaar nahi.
 			if n := scanDriveInbox(); n > 0 {
 				say("Phone entries from Drive:", n)
 			}
-		}()
+		}(mins)
 	}
 }
 
@@ -1460,6 +1725,11 @@ func startServer() (string, error) {
 	mux.HandleFunc("/api/sync", syncHandler)
 	mux.HandleFunc("/api/import-tally-file", importFileHandler)
 	mux.HandleFunc("/api/sync/state", syncStateHandler)
+	mux.HandleFunc("/api/auto/info", autoInfoHandler)
+	mux.HandleFunc("/api/entry/open", entryOpenHandler)
+	mux.HandleFunc("/api/sync/cancel", syncCancelHandler)
+	mux.HandleFunc("/api/bank/months", bankMonthsHandler)
+	go syncWatchdog()
 	mux.HandleFunc("/api/sync/info", syncInfoHandler)
 	// 1.62: ek din ke voucher collection ka check - sirf padhta hai.
 	mux.HandleFunc("/api/probe/collection", func(w http.ResponseWriter, r *http.Request) {
@@ -1549,6 +1819,7 @@ func startServer() (string, error) {
 	mux.HandleFunc("/api/build", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]interface{}{"build": BuildTag, "version": AppVersion})
 	})
+	mux.HandleFunc("/api/queue", queueHandler)
 	mux.HandleFunc("/api/history", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]interface{}{"entries": loadHistory()})
 	})
@@ -1559,6 +1830,16 @@ func startServer() (string, error) {
 	mux.HandleFunc("/api/pending/load", pendingLoadHandler)
 	mux.HandleFunc("/api/pending/import", pendingImportHandler)
 	mux.HandleFunc("/api/write/entry", writeEntryHandler)
+	mux.HandleFunc("/api/write/batch", writeBatchHandler)
+	mux.HandleFunc("/api/write/real", writeRealOneHandler)
+	mux.HandleFunc("/api/write/probe", writeProbeHandler)
+	mux.HandleFunc("/api/write/delete", deleteWrittenHandler)
+	mux.HandleFunc("/api/write/written", writtenListHandler)
+	mux.HandleFunc("/api/write/again", writeAgainHandler)
+	mux.HandleFunc("/api/write/edit", editEntryHandler)
+	mux.HandleFunc("/api/write/remove", removeEntryHandler)
+	mux.HandleFunc("/api/scan/statement", scanStatementHandler)
+	mux.HandleFunc("/api/scan/write", scanWriteHandler)
 	mux.HandleFunc("/api/write/settings", writeSettingsHandler)
 	mux.HandleFunc("/api/write/state", writeStateHandler)
 	mux.HandleFunc("/api/write/resolve", writeResolutionHandler)
@@ -1574,6 +1855,11 @@ func startServer() (string, error) {
 	mux.HandleFunc("/api/bankmarks", bankMarksHandler)
 	mux.HandleFunc("/api/try-shape", tryShapeHandler)
 	mux.HandleFunc("/api/open-folder", openFolderHandler)
+	// 1.221: ek press me Tally ke jawab ek folder me.
+	mux.HandleFunc("/api/save-tally-reply", saveTallyReplyHandler)
+	// 1.225: poori company ka snapshot - stage ke baad stage.
+	mux.HandleFunc("/api/staged-sync", stagedSyncStartHandler)
+	mux.HandleFunc("/api/staged-progress", stagedProgressHandler)
 	mux.HandleFunc("/api/snapshot", snapHandler)
 	mux.HandleFunc("/api/snapshot/pick", snapPickHandler)
 	mux.HandleFunc("/api/update", updHandler)
@@ -1613,6 +1899,11 @@ func startServer() (string, error) {
 	mux.HandleFunc("/api/lines-census", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, linesCensusReport())
 	})
+	// 1.303: the UDF names Tally itself has sent. Read-only; nothing here
+	// invents a name or writes one anywhere.
+	mux.HandleFunc("/api/udf-registry", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, loadUDFRegistry())
+	})
 	mux.HandleFunc("/api/field-census", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, fieldCensus(PROBE_VOUCHER_NO))
 	})
@@ -1641,7 +1932,14 @@ func startServer() (string, error) {
 	// Phone -> PC entries (wahi WiFi). Inbox sirf is PC se padhi jaati hai.
 	mux.HandleFunc("/api/phone/key", phoneKeyHandler)
 	mux.HandleFunc("/api/phone/entry", phoneEntryHandler)
+	// 1.308: phone se invoice ka format - wahi ek stored value jo PC likhta hai.
+	mux.HandleFunc("/api/phone/format", phoneFormatHandler)
+	mux.HandleFunc("/api/phone/edit", phoneEditHandler)
+	mux.HandleFunc("/api/phone/remove", phoneRemoveHandler)
 	mux.HandleFunc("/api/phone/inbox", phoneInboxHandler)
+	mux.HandleFunc("/api/phone/report", phoneReportHandler)
+	// 1.315: "Clear finished" - sirf ho chuki entries list se hatti hain.
+	mux.HandleFunc("/api/phone/report/clear", phoneReportClearHandler)
 	// 1.95: queue par faisla - rad karna (kaaran ke saath) aur field theek karna.
 	mux.HandleFunc("/api/phone/inbox/reject", phoneInboxRejectHandler)
 	mux.HandleFunc("/api/phone/inbox/edit", phoneInboxEditHandler)

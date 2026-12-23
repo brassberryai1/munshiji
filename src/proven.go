@@ -724,6 +724,11 @@ func reportTrialForm(name, form string) (rows []map[string]string, bytes int, ra
 	}
 
 	vrows := extractTaggedRows(root, "VOUCHER")
+	// 1.228: strict parse se aaye vouchers par bhi unki apni ledger lines aur
+	// items lagaao. Ye function 1.172 se likha tha par kabhi call nahi hua -
+	// isliye normal (XML) raaste se aaya har voucher khaali lines ke saath
+	// aage jaata tha.
+	attachEntryLines(vrows, clean)
 	lrows := extractTaggedRows(root, "LEDGER")
 	orows := extractTaggedRows(root, "GROUP", "STOCKITEM", "COMPANY", "BILL")
 	r := append(append(vrows, lrows...), orows...)
