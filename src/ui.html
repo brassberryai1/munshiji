@@ -3064,8 +3064,9 @@ html[data-mode="light"][data-theme="K"],html[data-mode="light"][data-theme="K"] 
       <div class="muted">This puts one real Rs 1 receipt into your own company, dated today, on the party ledger you name. It is one voucher, once. If it looks wrong you can delete it in Tally like any other voucher.</div>
       <div class="row" style="margin-top:12px;gap:12px;align-items:center;flex-wrap:wrap">
         <label class="muted" style="font-size:13px">Party ledger, exactly as in Tally
-          <input class="input" id="rxRealParty" style="width:260px;margin-left:8px" placeholder="party ledger name">
+          <input class="input" id="rxRealParty" style="width:260px;margin-left:8px" placeholder="type two letters, or tap the right one below" autocomplete="off" spellcheck="false">
         </label>
+
         <label class="muted" style="font-size:13px;display:flex;gap:8px;align-items:center">
           <input type="checkbox" id="rxRealConfirm"> I know this writes a real voucher into my books
         </label>
@@ -3073,7 +3074,9 @@ html[data-mode="light"][data-theme="K"],html[data-mode="light"][data-theme="K"] 
         <button class="btn ghost small" id="rxProbeGo">Check Tally's write door</button>
         <span class="muted" id="rxRealMsg" style="font-size:12.5px"></span>
       </div>
+      <div class="picklist" id="rxRealPick" style="max-width:520px;margin-top:8px"></div>
       <div id="rxWritten" style="margin-top:14px"></div>
+      <div class="muted" style="margin-top:8px;font-size:12.5px">This list is only a record of what was sent. A voucher you removed in Tally stays here as Removed in Tally. To write one again, type the ledger above, tick the box and press Write one Rs 1 receipt - that one button does the writing.</div>
       <div class="muted" style="margin-top:10px;font-size:12.5px">Whatever happens, this saves exactly what was sent and exactly what Tally answered into your data folder as tally-write-last.xml. If nothing is created, the card says so in red and nothing is left behind in Tally.
       </div>
     </div>
@@ -11094,7 +11097,7 @@ async function loadRxWritten(){
           + '<span class="ra">' + (v.amount ? esc(inr(v.amount)) : "") + '</span>'
           + '<span class="rs' + (gone ? "" : " done") + '">' + (gone ? "Removed in Tally" : "In Tally") + '</span>'
           + (gone
-              ? '<button class="btn ghost small" data-rxagain="' + esc(v.entry_id) + '">Write it again</button>'
+              ? ''
               : '<button class="btn ghost small" data-rxdel="' + esc(v.entry_id) + '">Delete this voucher</button>')
           + '</div>';
       }).join("");
@@ -14257,6 +14260,57 @@ try{ buildSetPages(); }catch(e){}
       if(j && j.test_company) tn.value = j.test_company;
     }).catch(function(){});
   }
+  /* 1.332: Rs 1 card ka ledger picker - wahi live Tally list jo scan rows use karte hain.
+     Do akshar likho, Tally ke nazdeeki ledger neeche, tap karo to Tally ki apni spelling bhar jaati hai.
+     Type karke exact naam bhi chalega; ye sirf galat spelling ka raasta band karta hai. */
+  (function(){
+    var inp = document.getElementById("rxRealParty");
+    var box = document.getElementById("rxRealPick");
+    if(!inp || !box) return;
+    var ALL = null, loading = false;
+    function paint(rows, q){
+      if(!box) return;
+      if(!rows.length){
+        box.innerHTML = q ? '<div class="pickmsg bad">No Tally ledger matches "'+esc(q)+'". Clear it and tap one from the list - a name Tally does not have would land on nothing.</div>' : '';
+        return;
+      }
+      box.innerHTML = rows.slice(0,5).map(function(l,k){
+        return '<div class="pickrow" data-rl="'+k+'" style="display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:9px 11px;border-radius:10px;background:rgba(128,128,140,.12);margin-bottom:5px;cursor:pointer"><b style="font-size:13.5px">'+esc(l.name)+'</b><span style="font-size:11.5px;color:var(--muted);white-space:nowrap">'+esc(l.group||"")+'</span></div>';
+      }).join("") + '<div class="pickmsg">'+rows.length+(rows.length===1?" match":" matches")+' in your ledgers - tap the right one.</div>';
+      box.querySelectorAll(".pickrow[data-rl]").forEach(function(r){
+        r.onmousedown = function(ev){ ev.preventDefault(); };
+        r.onclick = function(){
+          var pick = rows[Number(r.getAttribute("data-rl"))];
+          if(!pick) return;
+          inp.value = pick.name;
+          box.innerHTML = '<div class="pickmsg ok">Tally\'s own spelling filled: '+esc(pick.name)+(pick.group?' - '+esc(pick.group):'')+'.</div>';
+          try{ inp.focus(); }catch(e){}
+        };
+      });
+    }
+    function load(cb){
+      if(ALL){ cb(ALL); return; }
+      if(loading) return;
+      loading = true;
+      fetch("/api/scan/ledgers").then(function(r){return r.json()}).then(function(j){
+        ALL = ((j && j.ledgers) || []).map(function(l){ return {name:l.name, group:l.group}; });
+        loading = false;
+        if(!ALL.length){
+          box.innerHTML = '<div class="pickmsg bad">'+(j && (j.error||j.message) ? esc(j.error||j.message) : "Tally sent no ledgers yet. Check the connection and try again.")+'</div>';
+          return;
+        }
+        cb(ALL);
+      }).catch(function(){ loading = false; box.innerHTML = '<div class="pickmsg bad">Could not read the ledger list from Tally just now.</div>'; });
+    }
+    inp.oninput = function(){
+      var q = String(inp.value||"").trim().toLowerCase();
+      if(q.length < 2){ box.innerHTML = ""; return; }
+      load(function(all){
+        var hits = all.filter(function(l){ return String(l.name||"").toLowerCase().indexOf(q) >= 0; });
+        paint(hits, q);
+      });
+    };
+  })();
   if(tc) tc.onclick = function(){
     var name = (tn && tn.value || "").trim();
     if(tm) tm.textContent = "Saving...";

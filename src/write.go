@@ -273,6 +273,33 @@ func (w writeLedgerFileT) realProven(company string) bool {
 			return true
 		}
 	}
+	// 1.330: purani history se bhi proof banao. Jo entry ek baar Tally ke apne
+	// Day Book me confirm ho chuki hai (confirmed daybook, Rs 1, real ya test),
+	// wo proof hai - chahe wo voucher baad me Tally se hat gaya ho. Isse un PCs
+	// par darwaza apne aap khul jaata hai jahan Rs 1 voucher pehle hi confirm ho
+	// chuka tha aur baad me delete kar diya gaya.
+	for _, v := range w.Entries {
+		if v.Amount != 1 || v.Confirmed != "daybook" {
+			continue
+		}
+		if v.How != "real" {
+			continue
+		}
+		switch v.state() {
+		case "written", "removed", "deleted":
+			if sameName(v.Company, company) {
+				return true
+			}
+		case "absent":
+			// 1.331: "Put back in line" ne entry ko absent kar diya tha, par uska
+			// voucher number maujood hai - yaani Tally ne wo voucher banaya tha aur
+			// baad me Day Book me nahi mila (usne Tally se hata diya). Number ke
+			// bina absent ka matlab hai "banaya hi nahi" - wo proof nahi hai.
+			if strings.TrimSpace(v.VoucherNo) != "" && sameName(v.Company, company) {
+				return true
+			}
+		}
+	}
 	for _, v := range w.Entries {
 		if v.How != "real" || v.state() != "written" || v.Confirmed != "daybook" || v.Amount != 1 {
 			continue
@@ -1518,9 +1545,13 @@ func writeRealOneHandler(w http.ResponseWriter, r *http.Request) {
 				"message": "The Rs 1 voucher for this date is already in Tally" + atVoucher(v.VoucherNo) + ". Nothing was sent again."})
 			return
 		case "deleted", "removed":
-			writeJSON(w, map[string]interface{}{"ok": false, "refused": true,
-				"message": "The Rs 1 voucher for this date was written and then taken out of Tally (voucher " + v.VoucherNo + "). This card will not send another one for a date."})
-			return
+			// 1.329: wo voucher Tally me hai hi nahi - usi date ke liye dobara
+			// likhna safe hai. Row ka "Write it again" button hata diya hai,
+			// isliye yahi ek button wahi kaam karta hai: nishaan hatao aur likho.
+			v.Again = false
+			v.State = "absent"
+			led.Entries[i] = v
+			saveWriteLedger(led)
 		case "absent":
 			writeJSON(w, map[string]interface{}{"ok": false, "refused": true,
 				"message": "An Rs 1 voucher was already sent for this date, and Tally's Day Book did not show it back. Open today's Day Book in Tally and look before anything else: this card will not send a second Rs 1 voucher for a date."})
