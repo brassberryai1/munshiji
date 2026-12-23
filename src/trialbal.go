@@ -9,6 +9,7 @@ package main
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"time"
 )
@@ -89,6 +90,7 @@ func parseTrialBalance(xml string) []TBRowOne {
 // readBalancesByReport: Trial Balance export, 5 minute, koi retry nahi.
 func readBalancesByReport() ([]TBRowOne, string) {
 	TB_RAW = ""
+	TB_EXPORT_COLS = map[string]tbCols{}
 	body := trialBalanceRequest()
 	resp, err := tallyPostTimeout(body, "text/xml", 5*time.Minute)
 	if err != nil {
@@ -102,6 +104,7 @@ func readBalancesByReport() ([]TBRowOne, string) {
 		return nil, "Tally refused the Trial Balance export: " + firstChars(strings.Join(strings.Fields(stripTags(resp)), " "), 160)
 	}
 	TB_RAW = resp
+	TB_EXPORT_COLS = parseTBFourCols(resp)
 	rows := parseTrialBalance(resp)
 	if len(rows) == 0 {
 		return nil, "the Trial Balance export carried no ledger with a balance"
@@ -187,4 +190,85 @@ func namesWithoutBalances(rows []map[string]string) []map[string]string {
 		}
 	}
 	return rows
+}
+
+// ---- 1.233: Trial Balance export ke extra column ----
+// Rajiv ke Tally me Trial Balance "Opening / transacted / Closing Balances"
+// wale method par chhapta hai (uska printout wahi hai). Usi method par export
+// maanga jaye to jawab me opening aur transacted ke apne tag aate hain, aur
+// tab chaaron figure ek hi read se, Tally ke apne hote hain - koi naya request
+// nahi, koi TDL nahi. Jo tag aaye wahi padha jaata hai; jo nahi aaya uske liye
+// kuch bhi anumaan nahi.
+type tbCols struct {
+	open, dr, cr, close *float64
+}
+
+func (c tbCols) complete() bool { return c.open != nil && c.dr != nil && c.cr != nil && c.close != nil }
+
+// TB_EXPORT_COLS: naam (chhote akshar me) se us ledger/group ke chaar figure.
+// Har sync par dobara bhara jaata hai.
+var TB_EXPORT_COLS = map[string]tbCols{}
+
+func tbColPair(blk, a, b string) (float64, float64, bool) {
+	va, oka := tallyAmtOK(tagVal(blk, a))
+	vb, okb := tallyAmtOK(tagVal(blk, b))
+	if !oka && !okb {
+		return 0, 0, false
+	}
+	return math.Abs(va), math.Abs(vb), true
+}
+
+func parseTBFourCols(xml string) map[string]tbCols {
+	out := map[string]tbCols{}
+	add := func(name string, blk string) {
+		name = strings.TrimSpace(unescapeXML(name))
+		if name == "" {
+			return
+		}
+		var c tbCols
+		got := false
+		if a, b, ok := tbColPair(blk, "DSPOPDRAMTA", "DSPOPCRAMTA"); ok {
+			c.open = f64(round2(a - b))
+			got = true
+		} else if a, b, ok := tbColPair(blk, "DSPOPDRAMT", "DSPOPCRAMT"); ok {
+			c.open = f64(round2(a - b))
+			got = true
+		}
+		if a, b, ok := tbColPair(blk, "DSPTRDRAMTA", "DSPTRCRAMTA"); ok {
+			c.dr, c.cr = f64(round2(a)), f64(round2(b))
+			got = true
+		} else if a, b, ok := tbColPair(blk, "DSPTRDRAMT", "DSPTRCRAMT"); ok {
+			c.dr, c.cr = f64(round2(a)), f64(round2(b))
+			got = true
+		}
+		if a, b, ok := tbColPair(blk, "DSPCLDRAMTA", "DSPCLCRAMTA"); ok {
+			c.close = f64(round2(a - b))
+			got = true
+		} else if a, b, ok := tbColPair(blk, "DSPCLDRAMT", "DSPCLCRAMT"); ok {
+			c.close = f64(round2(a - b))
+			got = true
+		}
+		if got {
+			out[strings.ToLower(name)] = c
+		}
+	}
+	for _, blk := range tagBlocks(xml, "LEDGER") {
+		name := attrStr(blk, "NAME")
+		if name == "" {
+			name = tagVal(blk, "DSPDISPNAME")
+		}
+		add(name, blk)
+	}
+	for _, blk := range tagBlocksAfter(xml, "DSPACCNAME") {
+		add(tagVal(blk, "DSPDISPNAME"), blk)
+	}
+	return out
+}
+
+func tallyAmtOK(raw string) (float64, bool) {
+	t := strings.TrimSpace(raw)
+	if t == "" {
+		return 0, false
+	}
+	return tallyAmt(t), true
 }

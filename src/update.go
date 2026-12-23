@@ -31,7 +31,7 @@ import (
 
 // UPDATE_MANIFEST_URL: Drive par rakhi manifest file. Jab tak file nahi
 // banti, ye khaali rehta hai aur app kuch nahi poochta.
-var UPDATE_MANIFEST_URL = "https://drive.google.com/uc?export=download&id=1ql0jRvczHj_DwJuI8HW5t7-jrHGORAgi"
+var UPDATE_MANIFEST_URL = updateFeedSite + updateFeedName
 
 func init() {
 	// Test ke liye: manifest kahin aur se bhi padha ja sakta hai.
@@ -264,6 +264,26 @@ func updOldPath() string {
 	return filepath.Join(appFolder(), "Munshi.old.exe")
 }
 
+// runningExe: jo file abhi chal rahi hai - wahi badli jaati hai. 6:40pm:
+// Rajiv ki machine par uski exe Munshi-latest.exe hai, aur updater
+// "Munshi.exe" maan kar rename kar raha tha - "system cannot find the file
+// specified", update wahin ruk gaya. Ab koi naam ya folder maan kar nahi
+// chala jaata; os.Executable() hi sach hai.
+func runningExe() (string, error) {
+	exe, err := os.Executable()
+	if err != nil || strings.TrimSpace(exe) == "" {
+		return "", fmt.Errorf("this program could not find its own file on disk, so nothing was changed")
+	}
+	if p, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = p
+	}
+	st, err := os.Stat(exe)
+	if err != nil || st.IsDir() {
+		return "", fmt.Errorf("the running program could not be found at %s, so nothing was changed", exe)
+	}
+	return exe, nil
+}
+
 func updOldExists() bool {
 	st, err := os.Stat(updOldPath())
 	return err == nil && st.Size() > 0
@@ -316,19 +336,45 @@ func updApply() (string, error) {
 		updMu.Lock()
 		updNow.Message = "Installing version " + m.Version + "..."
 		updMu.Unlock()
-		cur := filepath.Join(appFolder(), exeName())
+		cur, cerr := runningExe()
+		if cerr != nil {
+			return "", cerr
+		}
 		old := updOldPath()
 		if _, err := os.Stat(old); err == nil {
 			os.Remove(old)
 		}
 		if err := os.Rename(cur, old); err != nil {
-			return "", fmt.Errorf("the old program could not be set aside: %v", err)
+			// 6:40pm: saaf shabd, aur purani exe jaisi hai waisi hi - kuch
+			// aadha-adhoora nahi badla jaata.
+			return "", fmt.Errorf("Windows would not let this program set its own file aside at %s (%v). Nothing was changed - %s keeps working as it is.", cur, err, filepath.Base(cur))
 		}
 		if err := copyFile(tmpExe, cur); err != nil {
 			os.Rename(old, cur)
 			return "", fmt.Errorf("the new program could not be put in place, so the old one was put back: %v", err)
 		}
-		return "Version " + m.Version + " is installed. Close this window and open Munimji again.", nil
+		if runtime.GOOS != "windows" {
+			os.Chmod(cur, 0755)
+		}
+		// 5:01pm: exe wale raaste par bhi khud restart - warna swap ke baad
+		// purana process chalta rehta hai aur screen purana version dikhati hai.
+		os.WriteFile(filepath.Join(appFolder(), updateRestoreFile),
+			[]byte("Updated from "+AppVersion+" to "+m.Version+" on "+time.Now().Format("2006-01-02 15:04")+"\n"+
+				"If the new version does not start, rename "+filepath.Base(old)+" back to "+filepath.Base(cur)+".\n"), 0644)
+		updMu.Lock()
+		updNow.Available = false
+		updNow.Message = "Version " + m.Version + " is installed. Starting it now."
+		updMu.Unlock()
+		cmd := exec.Command(cur)
+		cmd.Dir = appFolder()
+		if err := cmd.Start(); err != nil {
+			return "", fmt.Errorf("version %s is installed but could not be started: %v", m.Version, err)
+		}
+		go func() {
+			time.Sleep(400 * time.Millisecond)
+			os.Exit(0)
+		}()
+		return m.Version, nil
 	}
 
 	if m.ZipURL == "" || m.SHA256 == "" {
@@ -366,7 +412,10 @@ func updApply() (string, error) {
 	updNow.Message = "Installing version " + m.Version + "..."
 	updMu.Unlock()
 
-	cur := filepath.Join(appFolder(), exeName())
+	cur, cerr := runningExe()
+	if cerr != nil {
+		return "", cerr
+	}
 	old := updOldPath()
 	// Purani exe ko hata kar naya naam rakho. Windows par chal rahi exe ka
 	// naam badal sakte hain, uske upar likh nahi sakte.
@@ -374,7 +423,7 @@ func updApply() (string, error) {
 		os.Remove(old)
 	}
 	if err := os.Rename(cur, old); err != nil {
-		return "", fmt.Errorf("the old program could not be set aside: %v", err)
+		return "", fmt.Errorf("Windows would not let this program set its own file aside at %s (%v). Nothing was changed - %s keeps working as it is.", cur, err, filepath.Base(cur))
 	}
 	if err := copyFile(newExe, cur); err != nil {
 		// Wapas purani jagah rakho, taaki app band na ho.
@@ -391,7 +440,7 @@ func updApply() (string, error) {
 	if strip != "" {
 		srcRoot = filepath.Join(dir, strip)
 	}
-	copyTreeOther(srcRoot, appFolder(), exeName())
+	copyTreeOther(srcRoot, filepath.Dir(cur), filepath.Base(cur))
 
 	os.WriteFile(filepath.Join(appFolder(), updateRestoreFile),
 		[]byte("Updated from "+AppVersion+" to "+m.Version+" on "+time.Now().Format("2006-01-02 15:04")+"\n"+
@@ -556,7 +605,10 @@ func updRestore() (string, error) {
 	if _, err := os.Stat(old); err != nil {
 		return "", fmt.Errorf("there is no previous version saved on this PC")
 	}
-	cur := filepath.Join(appFolder(), exeName())
+	cur, cerr := runningExe()
+	if cerr != nil {
+		return "", cerr
+	}
 	aside := cur + ".aside"
 	os.Remove(aside)
 	if err := os.Rename(cur, aside); err != nil {

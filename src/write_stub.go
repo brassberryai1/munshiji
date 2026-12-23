@@ -56,3 +56,69 @@ func writeTestCompanyHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func lastWriteMapping() []mapRow { return nil }
+
+// writeBatchHandler: read-only build me bhi raasta maujood hai, par saaf mana
+// karta hai - screen par "kuch nahi likha gaya" hi dikhega.
+func writeBatchHandler(w http.ResponseWriter, r *http.Request) {
+	if msg := demoRefusal(); msg != "" {
+		writeJSON(w, map[string]interface{}{"ok": false, "refused": true, "message": msg})
+		return
+	}
+	writeJSON(w, map[string]interface{}{"ok": false, "refused": true,
+		"message": "This copy of Munimji only reads from Tally. Nothing was written."})
+}
+
+// writeRealOneHandler: read-only build me bhi raasta hai, par likhta kuch nahi.
+func writeRealOneHandler(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, map[string]interface{}{"ok": false, "refused": true,
+		"message": "This copy of Munimji only reads from Tally. Nothing was written."})
+}
+
+// writeProbeHandler: read-only build me probe bhi nahi - kuch bhejta hi nahi.
+func writeProbeHandler(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, map[string]interface{}{"ok": false, "verdict": "read-only",
+		"detail": "This copy of Munimji only reads from Tally, so it does not probe the write door."})
+}
+
+// 1.255: read-only build me undo/edit/remove ke raaste maujood hain, par kuch
+// badalte nahi - jo likha hi nahi gaya, use hatane ki baat hi nahi.
+func deleteWrittenHandler(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, map[string]interface{}{"ok": false, "refused": true,
+		"message": "This copy of Munimji only reads from Tally, so it has no voucher to delete."})
+}
+
+func writtenListHandler(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, map[string]interface{}{"vouchers": []interface{}{}})
+}
+
+func writeAgainHandler(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, map[string]interface{}{"ok": false, "refused": true,
+		"message": "This copy of Munimji only reads from Tally, so there is nothing to put back."})
+}
+
+func editEntryHandler(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, map[string]interface{}{"ok": false, "refused": true,
+		"message": "This copy of Munimji only reads from Tally, so entries are not edited here."})
+}
+
+func removeEntryHandler(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, map[string]interface{}{"ok": false, "refused": true,
+		"message": "This copy of Munimji only reads from Tally, so entries are not removed here."})
+}
+
+// 1.259: read-only build me phone ke edit/remove bhi kuch nahi badalte.
+func phoneEditHandler(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, map[string]interface{}{"ok": false, "refused": true,
+		"message": "This copy of Munimji only reads from Tally, so entries are not edited here."})
+}
+
+func phoneRemoveHandler(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, map[string]interface{}{"ok": false, "refused": true,
+		"message": "This copy of Munimji only reads from Tally, so entries are not removed here."})
+}
+
+// 1.260: read-only build me cloud se aaya edit/delete bhi kuch nahi badalta.
+func applyPhoneChange(st, target string, m map[string]interface{}) map[string]interface{} {
+	return map[string]interface{}{"ok": false, "refused": true,
+		"message": "This copy of Munimji only reads from Tally, so a change from the phone is not applied."}
+}

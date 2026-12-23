@@ -30,6 +30,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -48,9 +49,22 @@ type writtenVoucher struct {
 	Company   string  `json:"company"`
 	How       string  `json:"how"`       // button | auto
 	Confirmed string  `json:"confirmed"` // tally | daybook
-	State     string  `json:"state"`     // unknown (includes in flight), written, absent
-	Debit     string  `json:"debit"`
-	Credit    string  `json:"credit"`
+	State     string  `json:"state"`     // unknown (includes in flight), written, absent, deleted
+	// 1.255: Munimji ne apna hi likha voucher Tally se hataya - kab, aur kis
+	// number ka, taaki journal sach bole aur wahi entry dobara na likhi jaye.
+	DeletedAt string `json:"deleted_at,omitempty"`
+	// 1.256: Tally se bahar hataya gaya (haath se, ya kisi aur ne). Na likha
+	// hua, na "waiting" - apna alag sach.
+	RemovedAt string `json:"removed_at,omitempty"`
+	// 1.256: "Write it again" - jaan-boojh kar liya gaya faisla. Sirf isi
+	// haalat me ek hataya gaya voucher dobara ja sakta hai, aur ek hi baar.
+	Again bool `json:"again,omitempty"`
+	// 1.256: PC par kya badla - pehle kya tha, ab kya hai.
+	EditedOnPC bool              `json:"edited_on_pc,omitempty"`
+	EditNote   string            `json:"edit_note,omitempty"`
+	EditOrigin map[string]string `json:"edit_origin,omitempty"`
+	Debit      string            `json:"debit"`
+	Credit     string            `json:"credit"`
 	// 1.100: mapping audit - har write ke saath, kaunsa field kahan gaya.
 	Mapping []mapRow `json:"mapping,omitempty"`
 }
@@ -192,8 +206,26 @@ func testCompanyName() string {
 // me na dikh chuka ho.
 func writeGate(how, company string, led writeLedgerFileT) error {
 	tc := testCompanyName()
+	// 1.246: Rajiv ne khud kaha - "test company nahi, isi company me likho,
+	// aaj ki tareekh se". Ek hi Rs 1 receipt, apne naam wale party ledger par.
+	// Ye darwaza sirf tab khulta hai jab PC se saaf-saaf kaha jaye (how="real"),
+	// aur wo bhi ek hi baar - journal usi din ka nishaan rakhta hai. Baaki har
+	// rail (party ledger Tally me ho, period, journal) waisi hi chalti hai.
+	if how == "real" {
+		if tc != "" && sameName(company, tc) {
+			return fmt.Errorf("Real entries cannot be written while the Test company box in Settings names %s, the company you are working in. Clear that box in Settings and save, then write again", tc)
+		}
+		return nil
+	}
+	// 1.256: agar isi live company me ek Rs 1 voucher ja chuka hai aur Tally ke
+	// Day Book me dikh chuka hai, to darwaza khula hai - usi company ke liye.
+	// Yahi Rajiv ka apna faisla hai ("test company nahi, isi company me likho"),
+	// aur ab uska sabooot journal me hai, zubaani nahi.
+	if led.realProven(company) {
+		return nil
+	}
 	if tc == "" {
-		return errors.New("No test company is set. In Settings, name the copy of your company you keep in Tally for the one-voucher check. Nothing is written into your live company before that check has passed")
+		return errors.New("Nothing has been written into Tally yet. Send the Rs 1 voucher from the Received from phone page first; that one voucher is the whole check, and it goes into the company Tally has open")
 	}
 	if how == "test" {
 		if !sameName(company, tc) {
@@ -202,13 +234,27 @@ func writeGate(how, company string, led writeLedgerFileT) error {
 		return nil
 	}
 	if !led.tested() {
-		return fmt.Errorf("Nothing has been written into your test company (%s) yet, so your live books are untouched. Open the test company in Tally, send the Rs 1 test, and check it in Tally's Day Book", tc)
+		return fmt.Errorf("Nothing has been written into Tally yet. Send the Rs 1 voucher from the Received from phone page first; until it shows in Tally's own Day Book, no entry is written")
 	}
 	if sameName(company, tc) {
-		return fmt.Errorf("Tally has your test company open (%s). Real entries go into your live company only, so nothing was written here", tc)
+		return fmt.Errorf("Tally has %s open, which is the company named in the Test company box in Settings. Real entries go into your own company: either open your own company in Tally, or clear the Test company box in Settings and save", tc)
 	}
 	return nil
 }
+
+// realProven: isi company me ek Rs 1 voucher likha aur Day Book me dikh chuka?
+func (w writeLedgerFileT) realProven(company string) bool {
+	for _, v := range w.Entries {
+		if v.How != "real" || v.state() != "written" || v.Confirmed != "daybook" || v.Amount != 1 {
+			continue
+		}
+		if sameName(v.Company, company) {
+			return true
+		}
+	}
+	return false
+}
+
 func alreadyWritten(entryID string) (writtenVoucher, bool) {
 	w, err := loadWriteLedger()
 	if err != nil {
@@ -275,6 +321,22 @@ func writeTestCompanyHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := strings.TrimSpace(b.Name)
+	// 1.256: uski live company ko test company ke roop me save mat karo. Warna
+	// app ka apna niyam uske asli voucher rok deta hai - aur wo galti uski nahi,
+	// hamari hai. Naam Tally ke khule company se ya uske hisaab wale company se
+	// milta ho to saaf mana kar do, aur batao kaunsa dabba khaali karna hai.
+	if name != "" {
+		if open, err := companyForWrite(); err == nil && sameName(open, name) {
+			writeJSON(w, map[string]interface{}{"saved": false,
+				"message": "Not saved: " + name + " is the company Tally has open right now, and the one your books are in. The Test company box is for a separate copy of the company, used once for the Rs 1 check. Clear this box instead, and real entries can be written again."})
+			return
+		}
+		if saved := savedCompanyName(); saved != "" && sameName(saved, name) {
+			writeJSON(w, map[string]interface{}{"saved": false,
+				"message": "Not saved: " + name + " is the company your books are in. The Test company box is for a separate copy, used once for the Rs 1 check. Clear this box instead."})
+			return
+		}
+	}
 	st.mu.Lock()
 	next := st.settings
 	next.TestCompany = name
@@ -421,6 +483,16 @@ func phoneWriteStatus(entries []phoneEntry) {
 		e := &entries[i]
 		if err != nil {
 			e.WriteStatus = "blocked"
+			continue
+		}
+		// 1.256: PC par hataya gaya entry phone ko "deleted on PC" dikhni chahiye,
+		// na "waiting". Ye journal ka state nahi, PC ka apna faisla hai.
+		if side, _ := removalSide(*e); side != "" {
+			if side == "phone" {
+				e.WriteStatus = "removed_phone"
+			} else {
+				e.WriteStatus = "removed_pc"
+			}
 			continue
 		}
 		j, v := led.find(e.ID)
@@ -653,32 +725,101 @@ func writeVoucherXML(company string, e phoneEntry, vchType, contra, party string
 		d1, d2 = party, contra
 	}
 	a1, a2 = -e.Amount, e.Amount
-	msg := fmt.Sprintf(`<TALLYMESSAGE xmlns:UDF="TallyUDF"><VOUCHER VCHTYPE="%s" ACTION="Create">`+
-		`<DATE>%s</DATE><NARRATION>%s</NARRATION><VOUCHERTYPENAME>%s</VOUCHERTYPENAME>`+
+	// 1.252: Tally ka documented import shape, ek-ek karke:
+	//  - header me sirf TALLYREQUEST (VERSION export ka hota hai, import ka nahi)
+	//  - VOUCHER par REMOTEID (bahar se diya hua id: dobara bhejne par ALTER,
+	//    naya voucher nahi - aur galat voucher isi id se hataaya ja sakta hai)
+	//  - VOUCHER par OBJVIEW, aur DATE ke saath EFFECTIVEDATE
+	//  - har naam XML-escaped (raw & se Tally "Unknown Request" deta hai)
+	remote := "MUNSHIJI-" + strings.TrimSpace(e.ID)
+	msg := fmt.Sprintf(`<TALLYMESSAGE xmlns:UDF="TallyUDF"><VOUCHER REMOTEID="%s" VCHTYPE="%s" ACTION="Create" OBJVIEW="Accounting Voucher View">`+
+		`<DATE>%s</DATE><EFFECTIVEDATE>%s</EFFECTIVEDATE><NARRATION>%s</NARRATION><VOUCHERTYPENAME>%s</VOUCHERTYPENAME>`+
 		`<PARTYLEDGERNAME>%s</PARTYLEDGERNAME>`+
 		`<ALLLEDGERENTRIES.LIST><LEDGERNAME>%s</LEDGERNAME><ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE><AMOUNT>%.2f</AMOUNT></ALLLEDGERENTRIES.LIST>`+
 		`<ALLLEDGERENTRIES.LIST><LEDGERNAME>%s</LEDGERNAME><ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE><AMOUNT>%.2f</AMOUNT></ALLLEDGERENTRIES.LIST>`+
 		`</VOUCHER></TALLYMESSAGE>`,
-		xesc(vchType), d, xesc(nar), xesc(vchType), xesc(party), xesc(d1), a1, xesc(d2), a2)
-	sv := "<STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT>"
-	if company != "" {
-		sv += "<SVCURRENTCOMPANY>" + xesc(company) + "</SVCURRENTCOMPANY>"
+		xesc(remote), xesc(vchType), d, d, xesc(nar), xesc(vchType), xesc(party), xesc(d1), a1, xesc(d2), a2)
+	// 1.303: the party line now carries the bill-wise split the owner chose on
+	// the phone. Before this, "Against Bill" never reached Tally at all: the
+	// voucher posted, and the bill it was supposed to close stayed open.
+	sign := 1.0
+	if !strings.EqualFold(vchType, "Receipt") {
+		sign = -1.0
 	}
-	sv += "</STATICVARIABLES>"
-	return `<ENVELOPE><HEADER><VERSION>1</VERSION><TALLYREQUEST>Import Data</TALLYREQUEST></HEADER>` +
-		`<BODY><DESC>` + sv + `</DESC><IMPORTDATA><REQUESTDESC><REPORTNAME>Vouchers</REPORTNAME>` + sv +
+	if at := strings.Index(msg, "<LEDGERNAME>"+xesc(party)+"</LEDGERNAME>"); at >= 0 {
+		if end := strings.Index(msg[at:], "</AMOUNT>"); end >= 0 {
+			cut := at + end + len("</AMOUNT>")
+			msg = msg[:cut] + billAllocXML(e.Bills, e.Amount, sign) + msg[cut:]
+		}
+	}
+	sv := ""
+	if company != "" {
+		sv = "<STATICVARIABLES><SVCURRENTCOMPANY>" + xesc(company) + "</SVCURRENTCOMPANY></STATICVARIABLES>"
+	}
+	return `<ENVELOPE><HEADER><TALLYREQUEST>Import Data</TALLYREQUEST></HEADER>` +
+		`<BODY><IMPORTDATA><REQUESTDESC><REPORTNAME>Vouchers</REPORTNAME>` + sv +
 		`</REQUESTDESC><REQUESTDATA>` + msg + `</REQUESTDATA></IMPORTDATA></BODY></ENVELOPE>`
 }
 
-func shortEntryID(id string) string {
-	id = strings.TrimSpace(id)
-	if len(id) > 8 {
-		return id[len(id)-8:]
+// rawAmpersands: envelope me aise & dhoondho jo kisi entity ka hissa na ho -
+// Tally aise request ko "Unknown Request" kehkar chhod deta hai. Sirf jaanch,
+// badla kuch nahi jaata.
+// billAllocXML: the party line's bill-wise split, as Tally's import format wants
+// it. Never more than the voucher amount: each bill takes what is left, and the
+// remainder goes as On Account. A Receipt is a debit to the party and carries a
+// plus sign; a payment is a credit and carries a minus. No bills means no block
+// at all, so the voucher posts exactly as it did before.
+func billAllocXML(bills []phoneBill, total, sign float64) string {
+	if len(bills) == 0 {
+		return ""
 	}
-	if id == "" {
-		return "?"
+	line := func(kind, name string, amt float64) string {
+		n := ""
+		if name != "" && kind != "On Account" {
+			n = "<NAME>" + xesc(name) + "</NAME>"
+		}
+		return fmt.Sprintf("<BILLALLOCATIONS.LIST>%s<BILLTYPE>%s</BILLTYPE><AMOUNT>%.2f</AMOUNT></BILLALLOCATIONS.LIST>", n, xesc(kind), sign*amt)
 	}
-	return id
+	out, left := "", total
+	for _, b := range bills {
+		amt, kind := b.Amount, b.Type
+		if kind == "" {
+			kind = "Agst Ref"
+		}
+		if amt > left {
+			amt = left
+		}
+		if amt < 0.005 {
+			continue
+		}
+		out += line(kind, b.Bill, amt)
+		left -= amt
+	}
+	if left >= 0.005 {
+		out += line("On Account", "", left)
+	}
+	return out
+}
+
+func rawAmpersands(body string) int {
+	n := 0
+	for i := 0; i < len(body); i++ {
+		if body[i] != '&' {
+			continue
+		}
+		rest := body[i+1:]
+		ok := false
+		for _, ent := range []string{"amp;", "lt;", "gt;", "quot;", "apos;", "#"} {
+			if strings.HasPrefix(rest, ent) {
+				ok = true
+				break
+			}
+		}
+		if !ok {
+			n++
+		}
+	}
+	return n
 }
 
 // parseWriteResult: Tally ka jawab - kitne bane, voucher number, aur galtiyan.
@@ -718,12 +859,24 @@ func parseWriteResult(resp string) (created int, vchNo string, msgs []string) {
 var sendWriteOnce = func(body string) (string, error) {
 	tallyMu.Lock()
 	defer tallyMu.Unlock()
+	// 1.251: HTTP ki poori detail yaad rakho - method, URL, headers, status.
+	// "Unknown Request" HTTP layer ka jawab bhi ho sakta hai, aur bina in
+	// cheezon ke file se pata hi nahi chalta.
+	WRITE_HTTP = fmt.Sprintf("POST http://127.0.0.1:9000/ (root path)\n  Content-Type: text/xml; charset not declared, body is UTF-8, no BOM, line endings kept as written\n  bytes sent: %d\n  raw & not part of an entity: %d\n  first bytes sent: %s",
+		len(body), rawAmpersands(body), firstChars(body, 60))
 	cli := &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{DisableKeepAlives: true}, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := cli.Post("http://127.0.0.1:9000", "text/xml", strings.NewReader(body))
 	if err != nil {
+		WRITE_HTTP += "\n  connection error: " + err.Error()
 		return "", err
 	}
 	defer resp.Body.Close()
+	WRITE_HTTP += "\n  status: " + resp.Status
+	for _, h := range []string{"Content-Type", "Server", "Content-Length"} {
+		if v := resp.Header.Get(h); v != "" {
+			WRITE_HTTP += "\n  " + h + ": " + v
+		}
+	}
 	if resp.StatusCode != 200 {
 		return "", fmt.Errorf("Tally returned HTTP %d", resp.StatusCode)
 	}
@@ -732,6 +885,57 @@ var sendWriteOnce = func(body string) (string, error) {
 		return "", err
 	}
 	return decodeTallyBody(raw), nil
+}
+
+var WRITE_HTTP string
+
+// saveWriteExchange: aakhri write ka request aur response, data folder me.
+// Do file: tally-write-last.xml (har baar badalti hai) aur tally-write-<stamp>.xml.
+func saveWriteExchange(req, resp string, perr error) {
+	dir := privateDir()
+	if dir == "" {
+		return
+	}
+	stamp := time.Now().Format("20060102-150405")
+	head := "<!-- Munimji: HOW IT WAS SENT -->\n"
+	if WRITE_HTTP != "" {
+		head += WRITE_HTTP + "\n"
+	} else {
+		head += "POST http://127.0.0.1:9000/ (details not recorded)\n"
+	}
+	// 1.251: usi waqt port zinda hai ya nahi - ek chhoti read. Isse pata
+	// chalta hai ki likhne se mana hua ya port hi jawab nahi de raha.
+	if probe, perr2 := tallyPostQuiet("<ENVELOPE><HEADER><VERSION>1</VERSION><TALLYREQUEST>Export Data</TALLYREQUEST><TYPE>Collection</TYPE><ID>List of Companies</ID></HEADER><BODY><DESC><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT></STATICVARIABLES></DESC></BODY></ENVELOPE>", "text/xml", 15*time.Second); perr2 != nil {
+		head += "read check right after: Tally did not answer (" + firstChars(perr2.Error(), 120) + ")\n"
+	} else {
+		head += "read check right after: Tally answered " + itoa(len(probe)) + " bytes - the port is alive and reads work\n"
+	}
+	body := head + "\n<!-- Munimji: voucher write request (what we sent) -->\n" + req +
+		"\n\n<!-- Munimji: Tally's reply (what came back) -->\n"
+	if perr != nil {
+		body += "<!-- no reply: " + perr.Error() + " -->\n"
+	} else {
+		body += resp
+	}
+	os.MkdirAll(dir, 0o700)
+	os.WriteFile(filepath.Join(dir, "tally-write-last.xml"), []byte(body), 0o600)
+	os.WriteFile(filepath.Join(dir, "tally-write-"+stamp+".xml"), []byte(body), 0o600)
+	// Sirf aakhri 5 rakho - folder bharta na rahe.
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	var keep []string
+	for _, en := range ents {
+		if strings.HasPrefix(en.Name(), "tally-write-2") && strings.HasSuffix(en.Name(), ".xml") {
+			keep = append(keep, en.Name())
+		}
+	}
+	sort.Strings(keep)
+	for len(keep) > 5 {
+		os.Remove(filepath.Join(dir, keep[0]))
+		keep = keep[1:]
+	}
 }
 
 // writePhoneEntry: ek phone entry Tally me. Caller switch pehle check karta hai.
@@ -754,10 +958,16 @@ func writePhoneEntry(e phoneEntry, how string) writeOutcome {
 		return refuse("The write journal could not be read. No voucher was sent.")
 	}
 	i, prior := led.find(e.ID)
-	if i >= 0 {
+	// 1.256: "pending" sirf ek nishaan hai (PC par edit hua, likha kuch nahi).
+	// Use koshish nahi ginte - warna pehla hi likhna "outcome unknown" ban jaata.
+	if i >= 0 && prior.state() != "pending" {
 		switch prior.state() {
 		case "written":
 			return refuse("This entry is already in Tally" + atVoucher(prior.VoucherNo) + ". Nothing was sent again.")
+		case "removed":
+			return refuse("This entry went into Tally as voucher " + prior.VoucherNo + " and was later removed in Tally. Munimji will not write it again by itself. If you want it back, press \"Write it again\" on its row.")
+		case "deleted":
+			return refuse("This entry's voucher (" + prior.VoucherNo + ") was deleted from Tally on " + prior.DeletedAt + ". Munimji will not write it again by itself.")
 		case "absent":
 			if how == "auto" {
 				return refuse("Only the button can retry an entry after a Day Book check.")
@@ -774,6 +984,13 @@ func writePhoneEntry(e phoneEntry, how string) writeOutcome {
 	// hai, to usko button switch se pehle rokna galat hoga.
 	if how != "test" && ((how == "button" && !button) || (how == "auto" && (!auto || !led.tested()))) {
 		return refuse("This write route is switched off or not ready.")
+	}
+	if side, when := removalSide(e); side != "" {
+		where := "on the PC"
+		if side == "phone" {
+			where = "on the phone"
+		}
+		return refuse("This entry was deleted " + where + " on " + when + ". It was never sent to Tally and will not be sent now.")
 	}
 	if e.ID == "" || e.Done {
 		return refuse("This entry is no longer available for writing.")
@@ -918,27 +1135,80 @@ func writePhoneEntry(e phoneEntry, how string) writeOutcome {
 	}
 	rec := writtenVoucher{EntryID: e.ID, Type: realType, Date: day, Party: partyReal, Amount: e.Amount, At: nowStamp(), Company: company, How: how, Debit: dr, Credit: cr, State: "unknown",
 		Mapping: voucherMapping(e, realType, contraReal, e.Party, partyReal, contraReal, company)}
-	led.Entries = append(led.Entries, rec)
+	// 1.256: edit ka nishaan (pending record) yahin asli record ban jaata hai -
+	// do record ek entry ke nahi rehte.
+	if i >= 0 && led.Entries[i].state() == "pending" {
+		rec.EditedOnPC = led.Entries[i].EditedOnPC
+		rec.EditNote = led.Entries[i].EditNote
+		rec.EditOrigin = led.Entries[i].EditOrigin
+		led.Entries[i] = rec
+	} else {
+		led.Entries = append(led.Entries, rec)
+		i = len(led.Entries) - 1
+	}
 	if err := saveWriteLedger(led); err != nil {
 		return refuse("The write journal could not be saved. No voucher was sent.")
 	}
+	// 1.258: bhejne se thik pehle ek aakhri nazar. Agar entry PC par hat gayi ya
+	// badal gayi jab ye likha jaa raha tha, to voucher bahar nahi jaata - warna
+	// guard sach hota hai jab chalta hai, aur uske ek pal baad jhoot.
+	if cur, ok := phoneEntryByID(e.ID); ok {
+		if why := entryChangedSince(e, cur); why != "" {
+			rec.State = "absent"
+			rec.Confirmed = ""
+			led.Entries[i] = rec
+			saveWriteLedger(led)
+			return refuse(why)
+		}
+	}
 	resp, perr := sendWriteOnce(req)
+	// 1.247: har write ka poora sawaal aur poora jawab ek file me - bina iske
+	// "Tally ne kya kaha" ka jawab sirf andaza hota hai.
+	saveWriteExchange(req, resp, perr)
 	// Raasta A: saaf receipt. Raasta B: box/khali jawab/timeout - tab Day Book
 	// khud dekhte hain. Dono me code ek hi hai.
 	created, no, msgs := 0, "", []string(nil)
 	if perr == nil {
 		created, no, msgs = parseWriteResult(resp)
 	}
+	// 1.263: Tally ka "created" akela kaafi nahi. 22 December ko Tally ne
+	// voucher banaya aur bola bhi, par Day Book me wo nahi tha - aur usi se
+	// doosra voucher bana. Ab jab tak Day Book me na dikhe, ye row "pending
+	// verification" rehti hai aur dobara nahi jaati.
 	if perr == nil && created == 1 && len(msgs) == 0 {
-		rec.State = "written"
-		rec.Confirmed = "tally"
-		rec.VoucherNo = no
-		rec.At = nowStamp()
-		led.Entries[len(led.Entries)-1] = rec
-		if err := saveWriteLedger(led); err != nil {
-			return writeOutcome{Unknown: true, Message: "Outcome unknown. Check this entry in Tally's Day Book before trying again."}
+		st, dno, dmsg := settleFromDayBook(rec)
+		if st == "written" {
+			rec.State = "written"
+			rec.Confirmed = "daybook"
+			rec.VoucherNo = no
+			if dno != "" {
+				rec.VoucherNo = dno
+			}
+			rec.At = nowStamp()
+			led.Entries[i] = rec
+			if err := saveWriteLedger(led); err != nil {
+				return writeOutcome{Unknown: true, Message: "Outcome unknown. Check this entry in Tally's Day Book before trying again."}
+			}
+			return writeOutcome{OK: true, VoucherNo: rec.VoucherNo, Message: "Written into Tally" + atVoucher(rec.VoucherNo) + ", checked in the Day Book."}
 		}
-		return writeOutcome{OK: true, VoucherNo: no, Message: "Written into Tally" + atVoucher(no) + "."}
+		rec.State = "unknown"
+		rec.Confirmed = "receipt"
+		if no != "" {
+			rec.VoucherNo = no
+		}
+		rec.At = nowStamp()
+		led.Entries[i] = rec
+		saveWriteLedger(led)
+		said := "Tally answered that it created a voucher"
+		if no != "" {
+			said = "Tally answered that it created voucher " + no
+		}
+		why := dmsg
+		if st == "absent" {
+			why = "its Day Book for " + niceDate(rec.Date) + " does not show it"
+		}
+		return writeOutcome{Unknown: true, VoucherNo: no, Message: said + ", but " + why +
+			". This row stays pending verification and will not be sent again. Check that voucher in Tally's Day Book."}
 	}
 	// Raasta B: Tally se us din ka Day Book poochho aur khud settle karo.
 	state, dno, dmsg := settleFromDayBook(rec)
@@ -956,7 +1226,7 @@ func writePhoneEntry(e phoneEntry, how string) writeOutcome {
 			rec.VoucherNo = dno
 		}
 		rec.At = nowStamp()
-		led.Entries[len(led.Entries)-1] = rec
+		led.Entries[i] = rec
 		if err := saveWriteLedger(led); err != nil {
 			return writeOutcome{Unknown: true, Message: "Outcome unknown. Check this entry in Tally's Day Book before trying again."}
 		}
@@ -964,7 +1234,7 @@ func writePhoneEntry(e phoneEntry, how string) writeOutcome {
 	case "absent":
 		rec.State = "absent"
 		rec.Confirmed = "daybook"
-		led.Entries[len(led.Entries)-1] = rec
+		led.Entries[i] = rec
 		if err := saveWriteLedger(led); err != nil {
 			return writeOutcome{Unknown: true, Message: "Outcome unknown. Check this entry in Tally's Day Book before trying again."}
 		}
@@ -1028,22 +1298,268 @@ func writeEntryHandler(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, out)
 }
 
-// autoWriteEntry: phone se aayi entry, automatic switch on hai to likho.
-func autoWriteEntry(e phoneEntry) {
-	_, auto := writeSwitches()
-	if !auto {
+// writeBatchHandler: 1.243 - "Received from phone" tab par tick ki hui entries.
+// Sirf wahi likhi jaati hain jo bheji gayi hain; jo tick nahi hui wo is call me
+// chhooti hi nahi. Har entry ka apna nateeja wapas jaata hai, taaki ek fail
+// hone par baaki ka haal bhi screen par ho.
+func writeBatchHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "POST only", 405)
 		return
 	}
-	if strings.ToLower(e.Type) == "sales" {
+	button, _ := writeSwitches()
+	if !button {
+		writeJSON(w, map[string]interface{}{"ok": false, "refused": true,
+			"message": "Writing into Tally is switched off in Settings. Nothing was sent."})
 		return
 	}
-	go func() {
-		defer func() { recover() }()
-		out := writePhoneEntry(e, "auto")
-		if out.OK {
-			logSync("Tally write (automatic): " + e.Party + " " + inrText(e.Amount) + " - " + out.Message)
-		} else {
-			logSync("Tally write (automatic): " + out.Message)
+	var body struct {
+		IDs []string `json:"ids"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
+		writeJSON(w, map[string]interface{}{"ok": false, "refused": true, "message": "The list of ticked entries could not be read."})
+		return
+	}
+	if len(body.IDs) == 0 {
+		writeJSON(w, map[string]interface{}{"ok": false, "refused": true,
+			"message": "No entry is ticked, so nothing was written."})
+		return
+	}
+	if len(body.IDs) > 200 {
+		writeJSON(w, map[string]interface{}{"ok": false, "refused": true,
+			"message": "That is more entries than this button takes at once. Tick up to 200."})
+		return
+	}
+	in := loadPhoneInbox()
+	byID := map[string]phoneEntry{}
+	for _, e := range in.Entries {
+		byID[e.ID] = e
+	}
+	type result struct {
+		ID      string `json:"id"`
+		OK      bool   `json:"ok"`
+		Refused bool   `json:"refused"`
+		Message string `json:"message"`
+		Voucher string `json:"voucher"`
+	}
+	out := []result{}
+	written, failed := 0, 0
+	for _, id := range body.IDs {
+		e, ok := byID[id]
+		if !ok {
+			out = append(out, result{ID: id, Refused: true, Message: "That entry is not in the list any more, so nothing was sent for it."})
+			failed++
+			continue
 		}
-	}()
+		// Duplicate guard: writePhoneEntry itself checks the write journal by
+		// entry id and refuses a second voucher. This is a second, cheaper
+		// look so the screen can say it plainly without sending anything.
+		if prior, done := alreadyWritten(e.ID); done {
+			out = append(out, result{ID: id, OK: true, Voucher: prior.VoucherNo,
+				Message: "Already in Tally" + atVoucher(prior.VoucherNo) + " - nothing was sent again."})
+			written++
+			continue
+		}
+		o := writePhoneEntry(e, "button")
+		res := result{ID: id, OK: o.OK, Refused: o.Refused, Message: o.Message, Voucher: o.VoucherNo}
+		if o.OK {
+			written++
+		} else {
+			failed++
+		}
+		out = append(out, res)
+	}
+	// 1.243: jo nahi likhi gayi, uski wajah entry par hi likh do - screen par
+	// row ke neeche dikhegi, aur page dobara kholne par bhi rahegi.
+	if failed > 0 {
+		in2 := loadPhoneInbox()
+		changed := false
+		for i := range in2.Entries {
+			for _, res := range out {
+				if in2.Entries[i].ID == res.ID && !res.OK && res.Message != "" {
+					in2.Entries[i].ReviewNote = res.Message
+					changed = true
+				}
+			}
+		}
+		if changed {
+			savePhoneInbox(in2)
+		}
+	}
+	msg := fmt.Sprintf("%d %s written into Tally, %d not written.", written, plural2(written, "entry", "entries"), failed)
+	if written == 0 && failed > 0 {
+		if failed == 1 {
+			msg = "Nothing was written. The entry is still waiting."
+		} else {
+			msg = fmt.Sprintf("Nothing was written. All %d entries are still waiting.", failed)
+		}
+	}
+	writeJSON(w, map[string]interface{}{"ok": failed == 0, "written": written, "failed": failed,
+		"message": msg, "results": out})
 }
+
+// writeRealOneHandler: 1.246 - ek asli voucher, uski apni company me, Rs 1,
+// aaj ki tareekh, aur sirf usi party ledger par jo wo khud naam le kar bataye.
+// Ek hi baar: usi din ke liye journal me nishaan lag jaata hai, isliye dobara
+// dabane par doosra voucher nahi banta.
+func writeRealOneHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "POST only", 405)
+		return
+	}
+	var body struct {
+		Party   string `json:"party"`
+		Confirm string `json:"confirm"`
+		Date    string `json:"date"`
+	}
+	json.NewDecoder(io.LimitReader(r.Body, 8<<10)).Decode(&body)
+	party := strings.TrimSpace(body.Party)
+	if party == "" {
+		writeJSON(w, map[string]interface{}{"ok": false, "refused": true,
+			"message": "No party was named, so nothing was written. Type the party ledger exactly as it is in Tally."})
+		return
+	}
+	if strings.TrimSpace(body.Confirm) != "ONE" {
+		writeJSON(w, map[string]interface{}{"ok": false, "refused": true,
+			"message": "This writes a real voucher into your own books. Tick the box that says so, then press again."})
+		return
+	}
+	day := ymd(strings.TrimSpace(body.Date))
+	if len(day) != 8 {
+		day = time.Now().Format("20060102")
+	}
+	// Ek din me ek hi: journal me usi din ka asli nishaan ho to dobara nahi.
+	id := "real-rs1-" + day
+	led, err := loadWriteLedger()
+	if err != nil {
+		writeJSON(w, map[string]interface{}{"ok": false, "refused": true,
+			"message": "The write journal could not be read, so nothing was written."})
+		return
+	}
+	if i, v := led.find(id); i >= 0 && v.Again {
+		// 1.256: usne khud "Write it again" dabaya. Ek hi baar - nishaan abhi
+		// mita dete hain, taaki agla press phir se guard se guzre.
+		v.Again = false
+		led.Entries[i] = v
+		saveWriteLedger(led)
+	} else if i, v := led.find(id); i >= 0 {
+		// 1.254: any earlier attempt for this date stops this card - written,
+		// unknown, or one whose Day Book check found nothing. The two vouchers
+		// in his books came through this hole: the first press's Day Book check
+		// did not see the voucher, the app recorded "absent", and the second
+		// press was allowed to send. Now it is one press per date, full stop.
+		switch v.state() {
+		case "written":
+			writeJSON(w, map[string]interface{}{"ok": false, "refused": true, "voucher": v.VoucherNo,
+				"message": "The Rs 1 voucher for this date is already in Tally" + atVoucher(v.VoucherNo) + ". Nothing was sent again."})
+			return
+		case "deleted", "removed":
+			writeJSON(w, map[string]interface{}{"ok": false, "refused": true,
+				"message": "The Rs 1 voucher for this date was written and then taken out of Tally (voucher " + v.VoucherNo + "). This card will not send another one for a date."})
+			return
+		case "absent":
+			writeJSON(w, map[string]interface{}{"ok": false, "refused": true,
+				"message": "An Rs 1 voucher was already sent for this date, and Tally's Day Book did not show it back. Open today's Day Book in Tally and look before anything else: this card will not send a second Rs 1 voucher for a date."})
+			return
+		default:
+			writeJSON(w, map[string]interface{}{"ok": false, "refused": true, "unknown": true,
+				"message": "An Rs 1 voucher was already sent for this date and Tally's answer was not confirmed. Check today's Day Book in Tally. This card will not send a second Rs 1 voucher for a date."})
+			return
+		}
+	}
+	e := phoneEntry{
+		ID: id, From: "pc", TypedBy: "this PC", TypedAt: nowStamp(), ReceivedAt: nowStamp(),
+		Type: "Receipt", TypeKey: "receipt", Date: day, Party: party, Amount: 1,
+		Narration: "Rs 1 check from Munimji", Through: "cash",
+	}
+	out := writePhoneEntry(e, "real")
+	// 1.246: Tally ne "ban gaya" kaha ho to bhi, uska apna Day Book padh kar
+	// pakka karo - wahi jawab jo Rs 1 check me hai. Bina iske "written" ek
+	// dawa hai, gawahi nahi.
+	if out.OK {
+		writeMu.Lock()
+		rec, msg, saved := applySettle(e.ID)
+		writeMu.Unlock()
+		if !saved {
+			writeJSON(w, map[string]interface{}{"ok": false, "unknown": true, "voucher_no": out.VoucherNo,
+				"message": "Tally took the voucher but its Day Book did not show it back: " + msg + ". Check today's Day Book in Tally before anything else. Nothing will be sent again by itself."})
+			return
+		}
+		// 1.254: jab Tally ne voucher liya par uska Day Book use dikhata nahi,
+		// to ek hi saaf baat - na "written", na "nothing was created". Do
+		// voucher isi ulti-seedhi line ke bharose bane the.
+		if rec.state() != "written" {
+			writeJSON(w, map[string]interface{}{"ok": false, "refused": true, "unknown": true,
+				"voucher_no": out.VoucherNo,
+				"message":    "Tally took the Rs 1 voucher" + atVoucher(out.VoucherNo) + ", but its Day Book for " + niceDate(day) + " did not show it back. Look at today's Day Book in Tally before anything else. This card will not send a second Rs 1 voucher for a date."})
+			return
+		}
+		out.Message = "Written into Tally" + atVoucher(rec.VoucherNo) + ", and found again in Tally's own Day Book."
+		if rec.VoucherNo != "" {
+			out.VoucherNo = rec.VoucherNo
+		}
+	}
+	writeJSON(w, out)
+}
+
+// writeProbeHandler: 1.253 - Tally ka likhne ka darwaza khula hai ya nahi,
+// bina kuch banaye. Ek hi request: canonical import envelope, par ledger ka
+// naam aisa jo Tally me hai hi nahi. Teen jawab, teen matlab:
+//   - field error (ledger ka naam le kar)  -> darwaza khula hai, Tally humein
+//     padh raha hai; asli voucher me koi field galat hai
+//   - "Unknown Request"                     -> Tally Import Data leta hi nahi
+//     (ya koi modal uske import engine ko roke baitha hai)
+//   - koi jawab nahi / timeout              -> wahi modal ya band darwaza
+//
+// Kuch banta nahi: ledger exist nahi karta, isliye voucher ban hi nahi sakta.
+func writeProbeHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "POST only", 405)
+		return
+	}
+	company, cerr := companyForWrite()
+	if cerr != nil {
+		writeJSON(w, map[string]interface{}{"ok": false, "message": cerr.Error()})
+		return
+	}
+	day := time.Now().Format("20060102")
+	e := phoneEntry{ID: "probe-" + day, Date: day, Party: "Munimji Probe Ledger", Amount: 1,
+		Narration: "probe - nothing is created", Through: "cash"}
+	body := writeVoucherXML(company, e, "Receipt", "Munimji Probe Ledger", "Munimji Probe Ledger")
+	started := time.Now()
+	resp, err := sendWriteOnce(body)
+	elapsed := time.Since(started)
+	verdict, detail := "", ""
+	switch {
+	case err != nil && strings.Contains(strings.ToLower(err.Error()), "timeout"):
+		verdict = "no answer"
+		detail = "Tally did not answer within 30 seconds. That is a modal dialog or a blocked import, not a field problem."
+	case err != nil:
+		verdict = "could not send"
+		detail = err.Error()
+	case strings.Contains(strings.ToLower(resp), "unknown request"):
+		verdict = "refused whole request"
+		detail = "Tally answered \"Unknown Request, cannot be processed\" to a request it could read. That is Tally refusing Import Data (or a modal holding its import engine), not a field in the voucher."
+	case strings.Contains(strings.ToLower(resp), "ledger") || strings.Contains(strings.ToLower(resp), "lineerror") || strings.Contains(strings.ToLower(resp), "errors>1"):
+		verdict = "door open"
+		detail = "Tally read the request and answered about the ledger. Import works; the fault is in the voucher's fields."
+	default:
+		verdict = "answered"
+		detail = "Tally answered: " + firstChars(strings.TrimSpace(resp), 300)
+	}
+	saveWriteExchange(body, resp, err)
+	writeJSON(w, map[string]interface{}{
+		"ok": verdict == "door open", "verdict": verdict, "detail": detail,
+		"company": company, "ms": elapsed.Milliseconds(),
+		"reply": firstChars(strings.TrimSpace(resp), 600),
+	})
+}
+
+// autoWriteEntry: nothing goes into Tally on its own.
+//
+// 1.303: the owner's rule, in his words - "Direct tally me kuch nahi jayega".
+// No timed write, no write on sync, no write when the phone approves. The only
+// way into Tally is the button he presses on this PC. The function stays so the
+// four call sites keep compiling, and it does nothing - a path that only exists
+// behind a build tag is still a path, so the path itself is gone.
+func autoWriteEntry(e phoneEntry) {}

@@ -364,55 +364,13 @@ func buildTestEntries() ([]phoneEntry, error) {
 // writeTestHandler: Rs 1 test - ek click. Koi prompt nahi, koi company ya
 // ledger chunne ko nahi.
 func writeTestHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "POST only", 405)
-		return
-	}
-	// Test apne aap chalta hai: button switch isse nahi rokta, kyunki isi test
-	// ke baad button on hota hai.
-	cands, err := buildTestEntries()
-	if err != nil {
-		writeJSON(w, map[string]interface{}{"ok": false, "refused": true, "message": err.Error() + "."})
-		return
-	}
-	var last writeOutcome
-	for _, e := range cands {
-		out := writePhoneEntry(e, "test")
-		last = out
-		if out.Refused && (strings.Contains(out.Message, "already in Tally") || strings.Contains(out.Message, "write journal already contains")) {
-			continue
-		}
-		if out.Refused {
-			writeJSON(w, map[string]interface{}{"ok": false, "refused": true, "message": out.Message})
-			return
-		}
-		// Yahan tak aaye matlab request gayi. Ab Day Book se pakka karo -
-		// yahi auto ka taala kholta hai.
-		writeMu.Lock()
-		rec, msg, saved := applySettle(e.ID)
-		writeMu.Unlock()
-		if !saved {
-			writeJSON(w, map[string]interface{}{"ok": false, "unknown": true, "message": msg + ". No voucher will be sent again by itself"})
-			return
-		}
-		switch rec.state() {
-		case "written":
-			buttonSwitchOn()
-			writeJSON(w, map[string]interface{}{
-				"ok":      true,
-				"voucher": rec.VoucherNo,
-				"message": "Rs 1 receipt into " + rec.Party + " dated " + niceDate(rec.Date) + " is in Tally" + atVoucher(rec.VoucherNo) +
-					", checked in the Day Book. Writing from the button is on. Automatic writing can be switched on now",
-			})
-		case "absent":
-			writeJSON(w, map[string]interface{}{"ok": false, "refused": false, "message": msg +
-				". Tally did not make the voucher, so nothing is left behind"})
-		default:
-			writeJSON(w, map[string]interface{}{"ok": false, "unknown": true, "message": msg + "."})
-		}
-		return
-	}
-	writeJSON(w, map[string]interface{}{"ok": false, "refused": true, "message": last.Message})
+	// 1.255: yahan se Rs 1 test hamesha ke liye band. Is card ka apna koi id
+	// nahi tha (test-<time>-<n>), isliye har press naya voucher banati thi -
+	// 22-12-2026 ko isi raaste se voucher 138 bana. Ab Rs 1 likhne ka ek hi
+	// raasta hai: "Received from phone" tab ka card, jiske paas guard aur
+	// journal dono hain.
+	writeJSON(w, map[string]interface{}{"ok": false, "refused": true,
+		"message": "This test has been removed. The Rs 1 test now lives only on the Received from phone page, where it cannot write twice for one date. Nothing was written."})
 }
 
 // buttonSwitchOn: Rs 1 test pass hone ke baad button raasta khud on ho jaata

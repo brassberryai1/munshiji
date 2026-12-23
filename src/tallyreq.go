@@ -220,6 +220,107 @@ func collExportModify(name, typ, fetch string) string {
 </ENVELOPE>`, xesc(name), svBlock(), xesc(name), typ, xesc(fetch))
 }
 
+// 1.221: Tally ke apne documentation wali shakal - poore attributes,
+// BELONGSTO Yes, aur NATIVEMETHOD me wahi naam jo Tally padhta hai
+// (Name / Parent / OpeningBalance / ClosingBalance). Tally anjaan naam
+// chup-chaap khaali chhod deta hai, isliye har akshar matter karta hai.
+func collExportDoc(name, typ string, methods []string) string {
+	var nm string
+	for _, m := range methods {
+		nm += "<NATIVEMETHOD>" + xesc(m) + "</NATIVEMETHOD>"
+	}
+	return fmt.Sprintf(`<ENVELOPE>
+<HEADER><VERSION>1</VERSION><TALLYREQUEST>Export</TALLYREQUEST><TYPE>Collection</TYPE><ID>%s</ID></HEADER>
+<BODY><DESC>%s
+<TDL><TDLMESSAGE>
+<COLLECTION NAME="%s" ISMODIFY="No" ISFIXED="No" ISINITIALIZE="Yes" ISOPTION="No" ISINTERNAL="No"><TYPE>%s</TYPE><BELONGSTO>Yes</BELONGSTO>%s</COLLECTION>
+</TDLMESSAGE></TDL>
+</DESC></BODY>
+</ENVELOPE>`, xesc(name), svBlock(), xesc(name), typ, nm)
+}
+
+// 1.227: bina date wali read - is se ledger master ka books-beginning opening
+// aata hai. SVFROMDATE/SVTODATE bhejna hi wahi galti thi jisse opening khaali
+// aati thi.
+func svBlockNoDates() string {
+	s := "<STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT>"
+	if CUR_COMPANY != "" {
+		s += "<SVCURRENTCOMPANY>" + xesc(CUR_COMPANY) + "</SVCURRENTCOMPANY>"
+	}
+	s += "</STATICVARIABLES>"
+	return s
+}
+
+// ledgerNoDateRequest: documented collection, koi date nahi.
+func ledgerNoDateRequest() string {
+	return `<ENVELOPE>
+<HEADER><VERSION>1</VERSION><TALLYREQUEST>Export</TALLYREQUEST><TYPE>Collection</TYPE><ID>Ledgers</ID></HEADER>
+<BODY><DESC>` + svBlockNoDates() + `
+<TDL><TDLMESSAGE>
+<COLLECTION NAME="Ledgers" ISMODIFY="No" ISFIXED="No" ISINITIALIZE="Yes" ISOPTION="No" ISINTERNAL="No"><TYPE>Ledger</TYPE><BELONGSTO>Yes</BELONGSTO><NATIVEMETHOD>Name</NATIVEMETHOD><NATIVEMETHOD>Parent</NATIVEMETHOD><NATIVEMETHOD>OpeningBalance</NATIVEMETHOD><NATIVEMETHOD>ClosingBalance</NATIVEMETHOD><NATIVEMETHOD>MasterID</NATIVEMETHOD><NATIVEMETHOD>AlterID</NATIVEMETHOD></COLLECTION>
+</TDLMESSAGE></TDL>
+</DESC></BODY>
+</ENVELOPE>`
+}
+
+// groupsNatureRequest: group tree uske nature ke saath - asset/liability aur
+// income/expense Tally ke apne field se, andaze se nahi.
+func groupsNatureRequest() string {
+	return `<ENVELOPE>
+<HEADER><VERSION>1</VERSION><TALLYREQUEST>Export</TALLYREQUEST><TYPE>Collection</TYPE><ID>Groups</ID></HEADER>
+<BODY><DESC>` + svBlockNoDates() + `
+<TDL><TDLMESSAGE>
+<COLLECTION NAME="Groups" ISMODIFY="No" ISFIXED="No" ISINITIALIZE="Yes" ISOPTION="No" ISINTERNAL="No"><TYPE>Group</TYPE><BELONGSTO>Yes</BELONGSTO><NATIVEMETHOD>Name</NATIVEMETHOD><NATIVEMETHOD>Parent</NATIVEMETHOD><NATIVEMETHOD>Nature</NATIVEMETHOD><NATIVEMETHOD>IsRevenue</NATIVEMETHOD><NATIVEMETHOD>IsDeemedPositive</NATIVEMETHOD></COLLECTION>
+</TDLMESSAGE></TDL>
+</DESC></BODY>
+</ENVELOPE>`
+}
+
+// 1.223: TallyPrime 7.x native JSON - wahi collection, par jawab JSON me.
+// SVEXPORTFORMAT me Tally ka apna naam "JSon" hai.
+func svBlockJSON() string {
+	s := "<STATICVARIABLES><SVEXPORTFORMAT>$$SysName:JSon</SVEXPORTFORMAT><SVEXPORTINPLAINFORMAT>Yes</SVEXPORTINPLAINFORMAT>"
+	if CUR_COMPANY != "" {
+		s += "<SVCURRENTCOMPANY>" + xesc(CUR_COMPANY) + "</SVCURRENTCOMPANY>"
+	}
+	f, tt := FROM_DATE, TO_DATE
+	if WALK_FROM != "" {
+		f, tt = WALK_FROM, WALK_TO
+	}
+	if f != "" {
+		s += "<SVFROMDATE TYPE=\"Date\">" + f + "</SVFROMDATE>"
+	}
+	if tt != "" {
+		s += "<SVTODATE TYPE=\"Date\">" + tt + "</SVTODATE>"
+	}
+	s += "</STATICVARIABLES>"
+	return s
+}
+
+// ledgerJsonRequest: wahi documented collection, jawab JSON me.
+func ledgerJsonRequest() string {
+	return `<ENVELOPE>
+<HEADER><VERSION>1</VERSION><TALLYREQUEST>Export</TALLYREQUEST><TYPE>Collection</TYPE><ID>Ledgers</ID></HEADER>
+<BODY><DESC>` + svBlockJSON() + `
+<TDL><TDLMESSAGE>
+<COLLECTION NAME="Ledgers" ISMODIFY="No" ISFIXED="No" ISINITIALIZE="Yes" ISOPTION="No" ISINTERNAL="No"><TYPE>Ledger</TYPE><BELONGSTO>Yes</BELONGSTO><NATIVEMETHOD>Name</NATIVEMETHOD><NATIVEMETHOD>Parent</NATIVEMETHOD><NATIVEMETHOD>OpeningBalance</NATIVEMETHOD><NATIVEMETHOD>ClosingBalance</NATIVEMETHOD><NATIVEMETHOD>MasterID</NATIVEMETHOD><NATIVEMETHOD>AlterID</NATIVEMETHOD></COLLECTION>
+</TDLMESSAGE></TDL>
+</DESC></BODY>
+</ENVELOPE>`
+}
+
+// 1.221: object-level export - collection ke bajaye seedha Ledger object,
+// FETCHLIST me wahi field naam. Tally ke docs me master field padhne ka
+// teesra tareeka yahi hai.
+func ledgerFetchListRequest() string {
+	return `<ENVELOPE>
+<HEADER><VERSION>1</VERSION><TALLYREQUEST>Export</TALLYREQUEST><TYPE>Data</TYPE><ID>Ledger</ID></HEADER>
+<BODY><DESC>` + svBlock() + `
+<FETCHLIST><FETCH>Name</FETCH><FETCH>Parent</FETCH><FETCH>OpeningBalance</FETCH><FETCH>ClosingBalance</FETCH><FETCH>MasterID</FETCH><FETCH>AlterID</FETCH></FETCHLIST>
+</DESC></BODY>
+</ENVELOPE>`
+}
+
 // Wahi collection, par TALLYREQUEST "Export Data" ke saath. Kuch Tally
 // versions sirf isi ko collection samajhte hain.
 func collExportExportData(name, typ, fetch string) string {
