@@ -17,18 +17,18 @@ import (
 )
 
 type scanWriteRow struct {
-	Date      string  `json:"date"`
-	Narration string  `json:"narration"`
-	Debit     float64 `json:"debit"`
-	Credit    float64 `json:"credit"`
-	Balance   float64 `json:"balance"`
-	HasBal    bool    `json:"has_balance"`
-	Occ       int     `json:"occ"` // isi statement me pehle aisi hi kitni lines
-	Party     string  `json:"party"`
-	Bills     []phoneBill `json:"bills,omitempty"`
-	Instrument     string `json:"instrument,omitempty"`
-	InstrumentRef  string `json:"instrument_ref,omitempty"`
-	InstrumentDate string `json:"instrument_date,omitempty"`
+	Date           string      `json:"date"`
+	Narration      string      `json:"narration"`
+	Debit          float64     `json:"debit"`
+	Credit         float64     `json:"credit"`
+	Balance        float64     `json:"balance"`
+	HasBal         bool        `json:"has_balance"`
+	Occ            int         `json:"occ"` // isi statement me pehle aisi hi kitni lines
+	Party          string      `json:"party"`
+	Bills          []phoneBill `json:"bills,omitempty"`
+	Instrument     string      `json:"instrument,omitempty"`
+	InstrumentRef  string      `json:"instrument_ref,omitempty"`
+	InstrumentDate string      `json:"instrument_date,omitempty"`
 }
 
 // scanWriteHandler: POST /api/scan/write {bank_ledger, rows:[...]}
@@ -134,6 +134,22 @@ func scanWriteHandler(w http.ResponseWriter, r *http.Request) {
 			Source: "scan", How: "pc", Bills: row.Bills,
 			Instrument: row.Instrument, InstrumentRef: row.InstrumentRef, InstrumentDate: row.InstrumentDate,
 		}
+		// 1.352: purane build ne is line ko chhote id ("scan-" + aakhri 8 akshar)
+		// se journal me likha tha. Naya id poori hash hai, isliye wo purani entry
+		// nahi milti thi aur wahi line dobara Tally me chali jaati. Purana id
+		// dekho: mil gaya to dobara mat likho - ya to wo pehle likhi ja chuki
+		// hai, ya abhi list me padi hai; dono haal me faisla uske haath me.
+		if old, ok := legacyScanEntry(row); ok {
+			msg := "This line is already in the list from an earlier import (" + old.ID + "), so it was not written again. Review it there."
+			if strings.TrimSpace(old.WrittenVoucher) != "" {
+				msg = "This line was already written into Tally as voucher " + old.WrittenVoucher + " from an earlier import, so it was not written again."
+			} else if old.Done {
+				msg = "This line was already finished in the list from an earlier import, so it was not written again."
+			}
+			out = append(out, map[string]interface{}{"ok": false, "message": msg})
+			failed++
+			continue
+		}
 		if err := putScanEntry(e); err != nil {
 			out = append(out, map[string]interface{}{"ok": false, "message": "The row could not be saved: " + err.Error()})
 			failed++
@@ -179,7 +195,6 @@ func scanRowHash(s string) string {
 	return hex.EncodeToString(sum[:])[:16]
 }
 
-
 // absFloat: do rakam ke beech ka farq, bina nishaan.
 func absFloat(v float64) float64 {
 	if v < 0 {
@@ -208,4 +223,16 @@ func putScanEntry(e phoneEntry) error {
 	phoneInboxMu.Unlock()
 	_, err := addPhoneEntry(e)
 	return err
+}
+
+// legacyScanEntry: 1.352 - is line ka purana (chhota) id journal me hai kya.
+// Pehle har scan row ka id "scan-" + shortEntryID(scanRowID(row)) tha; ab poori
+// hash hai. Upgrade ke baad wahi statement dobara import karne par purani entry
+// nahi milti thi, isliye row dobara likhi ja sakti thi.
+func legacyScanEntry(row scanWriteRow) (phoneEntry, bool) {
+	legacy := "scan-" + shortEntryID(scanRowID(row))
+	if e, ok := phoneEntryByID(legacy); ok {
+		return e, true
+	}
+	return phoneEntry{}, false
 }

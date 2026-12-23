@@ -18,6 +18,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -145,12 +146,26 @@ func pairCodeHandler(w http.ResponseWriter, r *http.Request) {
 		loop = true
 	}
 	if !loop {
-		// WiFi par sirf wo phone jo pehle se paired hai (signed request).
-		// Koi website yahan code padhne nahi aa sakti.
-		raw, _ := io.ReadAll(io.LimitReader(r.Body, 8<<10))
-		if !phoneSigned(r, raw) {
-			http.Error(w, "This code is shown on the PC only.", http.StatusForbidden)
-			return
+		// 1.352: PC jo page khud serve karta hai (/phone/), wo same-origin hai -
+		// usi ko code milta rahe, warna phone ka purana relock raasta toot jaata.
+		// Doosri website cross-origin hoti hai (upar origin check se hi rukti
+		// hai), aur bina Origin wala LAN caller tabhi chalta hai jab wo paired
+		// phone ho (signed request).
+		sameOrigin := false
+		for _, h := range []string{r.Header.Get("Origin"), r.Header.Get("Referer")} {
+			if h == "" {
+				continue
+			}
+			if u, err := url.Parse(h); err == nil && strings.EqualFold(u.Host, r.Host) {
+				sameOrigin = true
+			}
+		}
+		if !sameOrigin {
+			raw, _ := io.ReadAll(io.LimitReader(r.Body, 8<<10))
+			if !phoneSigned(r, raw) {
+				http.Error(w, "This code is shown on the PC only.", http.StatusForbidden)
+				return
+			}
 		}
 	}
 	if r.Method == "OPTIONS" {
