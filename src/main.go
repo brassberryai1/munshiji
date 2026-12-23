@@ -594,6 +594,10 @@ func buildOutstanding(rows []map[string]string, today time.Time) Outstanding {
 type NameAmt struct {
 	Name   string `json:"name"`
 	Amount int    `json:"amount"`
+	// 10:12pm: Tally ka poora figure paise ke saath. amount gola hua hai
+	// (purane screens usi ko padhte hain), exact wahi hai jo Tally ne bheja.
+	// Phone balance isi se dikhata hai - 17,34,605.94 par 17,34,606 nahi.
+	Exact float64 `json:"exact,omitempty"`
 }
 
 // NameAmtPaise: balance sheet ke liye, paise ke saath (NameAmt rupee me int hai).
@@ -696,15 +700,29 @@ type ExpGroup struct {
 	Ledgers []NameAmt `json:"ledgers"`
 }
 type VchRow struct {
-	Type   string `json:"type"`
-	No     string `json:"no"`
-	Date   string `json:"date"`
-	Party  string `json:"party"`
-	Amount int    `json:"amount"`
+	Type string `json:"type"`
+	No   string `json:"no"`
+	Date string `json:"date"`
+	// 1.302: the phone reads every date from date_iso. The recent list carried
+	// only "date" (28-Nov-2026), so on a snapshot that had nothing else the
+	// dashboard added up to zero and the balance tiles fell back to 31-Mar.
+	DateISO string `json:"date_iso"`
+	Party   string `json:"party"`
+	Amount  int    `json:"amount"`
+	// 1.302: and without its own lines the amount check had nothing to compare.
+	// Same shape as VoucherFull, from the same parser.
+	Ledgers []VLine `json:"ledgers,omitempty"`
+	Items   []VItem `json:"items,omitempty"`
 }
+
+// RECENT_TOTAL: is sync me kitne voucher the (recent_vouchers me sirf 25).
+var RECENT_TOTAL int
 
 func exportData(encrypted bool, password string) error {
 	today := time.Now()
+	// 1.228: ek sync, ek sign faisla (signs.go). Iske bina pichle sync ka
+	// faisla is sync par chipak jaata.
+	resetBookSign()
 	var errs []string
 	if IMPORT_FILE != "" {
 		say("[OK] Reading a Tally export file, no live request.")
@@ -1037,8 +1055,44 @@ func exportData(encrypted bool, password string) error {
 	// 1.205: opening wahi ek shakal se, jahan bhi closing mila ho. Pehle yeh
 	// sirf probeBalances me tha, jo report ke jawab aane par chalta hi nahi -
 	// isliye opening ka sawaal kabhi jaata hi nahi tha.
-	if askBalanceFields() && !isOffline() {
-		fetchLedgerOpenings()
+	// 1.228: quick sync ne balances jaan-boojh kar chhode hain to opening ki
+	// teen request phir se nahi bheji jaati - warna har chhote sync par 2-3
+	// request, har ek 12 second tak.
+	if askBalanceFields() && !isOffline() && BALANCE_PROBE != "skipped" {
+		// 1.219: opening na mile to purani achhi copy bachi rahe - usse
+		// found=false se kabhi nahi badalte.
+		if n := fetchLedgerOpenings(); n == 0 {
+			if c := carryOpeningsFromSaved(); c > 0 {
+				logSync(fmt.Sprintf("Openings: this sync could not read openings from Tally, so the %d openings saved earlier are kept", c))
+			}
+		} else {
+			logSync(fmt.Sprintf("Openings: Tally sent an opening for %d ledgers", n))
+		}
+	} else {
+		if c := carryOpeningsFromSaved(); c > 0 {
+			logSync(fmt.Sprintf("Openings: Tally was not asked for openings in this sync, so the %d openings saved earlier are kept", c))
+		}
+	}
+	// 1.235: opening ki read ne kya kaha - screen ke liye ek line me.
+	OPENINGS_SENT, OPENINGS_TOTAL, OPENINGS_NOTE = tb4OpeningCount(ledgers, OPENING_ATTEMPTS)
+	// 1.230: opening wali alag read ko ledger rows tak pahunchao. Pehle wo
+	// sirf LEDGER_OPENINGS map me baithi rehti thi, isliye dashboard, trial
+	// balance aur balance sheet opening dekhte hi nahi the.
+	if len(LEDGER_OPENINGS) > 0 && len(ledgers) > 0 {
+		filled := 0
+		for _, r := range ledgers {
+			if strings.TrimSpace(pick(r, "openingbalance", "opening_balance", "openingbal")) != "" {
+				continue
+			}
+			k := openingKey(pick(r, "name", "ledgername"))
+			if v, ok := LEDGER_OPENINGS[k]; ok && strings.TrimSpace(v) != "" {
+				r["openingbalance"] = v
+				filled++
+			}
+		}
+		if filled > 0 {
+			logSync(fmt.Sprintf("Openings: %d ledgers got their opening from Tally's opening read", filled))
+		}
 	}
 	if collectionTooBig && BALANCE_SOURCE == "" && BALANCE_PROBE == "" {
 		BALANCE_PROBE = fmt.Sprintf("the collection carried %d ledgers, more than the %d this app takes closing balances for, and no other report gave one", len(ledgers), SMALL_BOOK_LEDGERS)
@@ -1233,7 +1287,14 @@ func exportData(encrypted bool, password string) error {
 	if importNote != "" {
 		dashNote = importNote
 	} else if len(answered) > 0 {
-		dashNote = "Reports that answered: " + strings.Join(answered, ", ") + "."
+		// 4:24pm: kaun si report ne kitni rows di - yeh diagnostics hai, normal
+		// user ke dashboard par nahi. Advanced on ho tabhi.
+		st.mu.Lock()
+		adv := st.settings.Advanced
+		st.mu.Unlock()
+		if adv {
+			dashNote = "Reports that answered: " + strings.Join(answered, ", ") + "."
+		}
 	} else {
 		dashNote = "No report name returned rows on this Tally."
 	}
@@ -1288,6 +1349,10 @@ func exportData(encrypted bool, password string) error {
 	// Credit) - poora book ek hi convention par galat padha ja raha tha.
 	// Yahan ek hi jagah theek hota hai, taaki Trial Balance, Ledger, Party,
 	// Balance Sheet aur P&L sab ek hi baat kahein.
+	// 1.172/1.230: sign ka faisla yahan - dashboard ke baad, taaki har ledger
+	// screen ek hi convention par ho. (Dashboard isse pehle banta hai; uske
+	// apne figures ka mel balance sheet ke saath 1.231 me dekha jayega - 1.230
+	// me use pehle karke dekha gaya to balance sheet ulti ho gayi thi.)
 	if flip, sgnNote := applySignConvention(ledgers); true {
 		BALANCE_SIGN_FIXED = flip
 		BALANCE_SIGN_NOTE = sgnNote
@@ -1386,11 +1451,15 @@ func exportData(encrypted bool, password string) error {
 		}
 		switch {
 		case cbYes:
-			cashBank = append(cashBank, NameAmt{name, ir(closing)})
+			cashBank = append(cashBank, NameAmt{Name: name, Amount: ir(closing), Exact: closing})
 			// 1.198: opening aur closing dono usi ledger row se, jahan Tally ne
 			// bheje. List aur detail ek hi read se padhein - do jagah do figure
 			// nahi.
-			op := pickNum(r, "openingbalance", "opening_balance", "openingbal")
+			// 1.228: "Tally ne opening bheja hi nahi" aur "opening 0 hai" do
+			// alag baatein hain. Pehle dono yahan 0 ban jaate the, aur Bank
+			// screen ek jhootha "Opening Rs 0.00 Dr" dikhati thi.
+			opTxt, opSent := openingForRow(r)
+			op := num(opTxt)
 			// 1.198: yahan KACCHA closing jaata hai - sign flip Bank screen
 			// khud lagata hai (ledgerrange.go). Bina iske flip wale book me
 			// closing do baar palat kar ulti taraf chala jaata.
@@ -1399,6 +1468,9 @@ func exportData(encrypted bool, password string) error {
 				rawClose = v
 			}
 			CASHBANK_OC[name] = [2]float64{op, rawClose}
+			if opSent {
+				CASHBANK_HAS_OP[name] = true
+			}
 		// 1.156: group ka naam bilkul "Sundry Debtors" hona zaroori nahi -
 		// Rajiv ke yahan party uske apne sub-group ke neeche baithti hai.
 		// Ab poori chain dekhi jaati hai, wahi tarah jisse cash/bank.
@@ -1409,11 +1481,11 @@ func exportData(encrypted bool, password string) error {
 		// 1.159: group ka naam bilkul Tally ka primary group hona zaroori nahi.
 		// Chain par chadh kar primary group dekha jaata hai.
 		case pl == "sales accounts":
-			salesLed = append(salesLed, NameAmt{name, abs})
+			salesLed = append(salesLed, NameAmt{Name: name, Amount: abs})
 			plLedgers++
 			placedOn[primary]++
 		case pl == "purchase accounts":
-			purchLed = append(purchLed, NameAmt{name, abs})
+			purchLed = append(purchLed, NameAmt{Name: name, Amount: abs})
 			plLedgers++
 			placedOn[primary]++
 		case pl == "direct expenses" || pl == "indirect expenses":
@@ -1424,11 +1496,11 @@ func exportData(encrypted bool, password string) error {
 			if key == "" {
 				key = parent
 			}
-			expMap[key] = append(expMap[key], NameAmt{name, abs})
+			expMap[key] = append(expMap[key], NameAmt{Name: name, Amount: abs})
 			plLedgers++
 			placedOn[primary]++
 		case strings.Contains(pl, "income"):
-			incomeLines = append(incomeLines, NameAmt{name, abs})
+			incomeLines = append(incomeLines, NameAmt{Name: name, Amount: abs})
 			plLedgers++
 			placedOn[primary]++
 		}
@@ -1516,9 +1588,22 @@ func exportData(encrypted bool, password string) error {
 		case "purchase":
 			purchM[k] += amt
 		}
-		if view != "" || typ == "journal" {
-			recent = append(recent, rv{VchRow{Type: pick(r, "type", "vouchertypename", "vchtype"), No: pick(r, "no", "vouchernumber"), Date: d.Format("02-Jan-2006"), Party: pick(r, "party", "partyledgername", "ledgername"), Amount: ir(amt)}, d})
-		}
+		// 1.228: pehle sirf sales/purchase/journal is list me aate the, isliye
+		// receipts, payments aur delivery notes gayab rehte the - aur screen ka
+		// title phir bhi "every voucher Tally sent" kehta tha. Ab har voucher
+		// aata hai; list 25 ki hai, aur wahi 25 screen par likha bhi jaata hai.
+		recent = append(recent, rv{VchRow{
+			Type:    pick(r, "type", "vouchertypename", "vchtype"),
+			No:      pick(r, "no", "vouchernumber"),
+			Date:    d.Format("02-Jan-2006"),
+			DateISO: d.Format("2006-01-02"),
+			Party:   pick(r, "party", "partyledgername", "ledgername"),
+			Amount:  ir(amt),
+			// 1.302: the recent list now carries the voucher's own lines, so the
+			// phone's amount check has something to compare on a recent-only sync.
+			Ledgers: vLinesOf(r),
+			Items:   vItemsOf(r),
+		}, d})
 	}
 	mkMonthly := func(m map[ym]float64) []MonthAmt {
 		var keys []ym
@@ -1550,6 +1635,8 @@ func exportData(encrypted bool, password string) error {
 	if recentOut == nil {
 		recentOut = []VchRow{}
 	}
+	// 1.228: kitne voucher the aur kitne is list me - screen dono bataye.
+	RECENT_TOTAL = len(recent)
 
 	// ---- stock ----
 	// 1.129: Stock Summary DSP envelope me aata hai, generic rows me nahi.
@@ -1629,14 +1716,14 @@ func exportData(encrypted bool, password string) error {
 	net := gross - totalIndirect
 	pnlIncome := []NameAmt{}
 	if totalSales > 0 {
-		pnlIncome = append(pnlIncome, NameAmt{"Sales Accounts", totalSales})
+		pnlIncome = append(pnlIncome, NameAmt{Name: "Sales Accounts", Amount: totalSales})
 	}
 	pnlIncome = append(pnlIncome, incomeLines...)
 	pnlExpense := []NameAmt{}
 	if totalPurch > 0 {
-		pnlExpense = append(pnlExpense, NameAmt{"Purchase Accounts", totalPurch})
+		pnlExpense = append(pnlExpense, NameAmt{Name: "Purchase Accounts", Amount: totalPurch})
 	}
-	pnlExpense = append(pnlExpense, NameAmt{"Direct Expenses", totalDirect}, NameAmt{"Indirect Expenses", totalIndirect})
+	pnlExpense = append(pnlExpense, NameAmt{Name: "Direct Expenses", Amount: totalDirect}, NameAmt{Name: "Indirect Expenses", Amount: totalIndirect})
 
 	// ---- expenses ----
 	var expGroups []ExpGroup
@@ -1887,20 +1974,98 @@ func exportData(encrypted bool, password string) error {
 		}
 	}
 
+	// 4:49pm: side ko minus se nahi, saaf label se bhejo. Har account ka
+	// magnitude wahi jo Tally ne bheja, aur uska Dr/Cr alag field me. Total
+	// bhi wahi tarah. Phone aur PC dono isi ko padhte hain.
+	type cbRow struct {
+		Name   string  `json:"name"`
+		Amount int     `json:"amount"`
+		Side   string  `json:"side"`
+		Exact  float64 `json:"exact"`
+	}
+	var cbRows []cbRow
+	total := 0
+	totalExact := 0.0
+	for _, a := range cashBank {
+		side := "Dr"
+		amt := a.Amount
+		ex := a.Exact
+		if ex == 0 && amt != 0 {
+			ex = float64(amt)
+		}
+		if ex < 0 {
+			side, amt, ex = "Cr", -amt, -ex
+		}
+		cbRows = append(cbRows, cbRow{Name: a.Name, Amount: amt, Side: side, Exact: ex})
+		total += a.Amount
+		totalExact += a.Exact
+	}
+	totSide, totAmt := "Dr", total
+	totExact := totalExact
+	if totExact == 0 && total != 0 {
+		totExact = float64(total)
+	}
+	if total < 0 || totExact < 0 {
+		totSide, totAmt, totExact = "Cr", -total, -totExact
+	}
+
+	// 1.233: chaar column wala Trial Balance, aur wahi Rajiv ka niyam openings
+	// screen par bhi - dono ek hi jagah se, taaki do tarah ka hisaab na ho.
+	tb4Out := buildTB4(TALLY_REPORT.Groups, ledgers, vouchersFull)
+	// 1.235: opening ki ginti screen par dikhne wale rows se - Tally ke Trial
+	// Balance export se aayi opening bhi gini jaati hai, warna screen "koi
+	// opening nahi" likh deti jabki column bhara hua hota.
+	{
+		sent, total := 0, 0
+		for _, g := range tb4Out.Lines {
+			for _, c := range g.Children {
+				total++
+				if c.Opening != nil && !c.OpeningNotSent {
+					sent++
+				}
+			}
+		}
+		tb4Out.OpeningsSent, tb4Out.OpeningsTotal = sent, total
+		tb4Out.OpeningsNote = ""
+		if total > 0 && sent < total {
+			if sent == 0 {
+				_, _, tb4Out.OpeningsNote = tb4OpeningCount(ledgers, OPENING_ATTEMPTS)
+			} else {
+				tb4Out.OpeningsNote = "Tally sent an opening for " + itoa(sent) + " of the " + itoa(total) + " ledgers on this screen; the rest carry none"
+			}
+		}
+	}
+	openRowsOut := openingRowsForDisplay(ledgers)
+	attachOpeningChecks(openRowsOut, tb4Out)
+	// Screen bookData() se padhti hai, aur wo dash ke "books" hissa hai - to
+	// wahan bhi wahi ek copy jaati hai (do jagah do figure na bane).
+	if b, ok := dash["books"].(map[string]interface{}); ok {
+		b["trial_balance_4col"] = tb4Out
+		b["ledger_openings"] = openRowsOut
+	}
+
 	data := map[string]interface{}{
-		"app_name":           APP_NAME,
-		"company":            company,
-		"is_sample":          false,
-		"generated_at":       now,
-		"fin_year":           finYear,
-		"snapshot_id":        fmt.Sprintf("SNAP-%s", time.Now().Format("20060102-150405")),
-		"sales_monthly":      salesMonthly,
-		"sales_by_ledger":    salesLed,
-		"purchases_monthly":  purchMonthly,
-		"debtors":            debtors,
-		"creditors":          creditors,
-		"cash_bank":          cashBank,
+		"app_name":          APP_NAME,
+		"cash_bank_rows":    cbRows,
+		"cash_bank_total":   map[string]interface{}{"amount": totAmt, "side": totSide, "exact": totExact},
+		"company":           company,
+		"is_sample":         false,
+		"generated_at":      now,
+		"fin_year":          finYear,
+		"snapshot_id":       fmt.Sprintf("SNAP-%s", time.Now().Format("20060102-150405")),
+		"sales_monthly":     salesMonthly,
+		"sales_by_ledger":   salesLed,
+		"purchases_monthly": purchMonthly,
+		"debtors":           debtors,
+		"creditors":         creditors,
+		// 10:45pm: har ledger ka opening, jaisa Tally ne bheja. Yahi saved copy
+		// me jaata hai aur phone ko bhi milta hai - doosri jagah se nahi.
+		"ledger_openings":      openRowsOut,
+		"cash_bank":            cashBank,
 		"cash_bank_open_close": cashBankOpenClose(),
+		// 7:12pm: raw opening/closing bhi save - Tally band hone par bank
+		// screen inhi se chalti hai (seedCashBankFromSaved).
+		"cash_bank_oc_raw":   cashBankRawRows(),
 		"balance_source":     BALANCE_SOURCE,
 		"balance_sign_fixed": BALANCE_SIGN_FIXED,
 		"balance_sign_note":  BALANCE_SIGN_NOTE,
@@ -1922,20 +2087,24 @@ func exportData(encrypted bool, password string) error {
 		"debtors_from":       debtorsFrom,
 		// 1.189: kaun si party kis taraf hai, aur kyun hataayi gayi - phone par
 		// bhi wahi line dikhe.
-		"outstanding_notes":  OUTSTANDING_NOTE,
-		"billwise":           billwise,
-		"creditors_from":     creditorsFrom,
-		"balance_sheet":      map[string]interface{}{"liabilities": collapsePaise(liabMap), "assets": collapsePaise(assetMap), "from": BS_FROM},
-		"bs_ledgers":         bsLedgerRows,
+		"outstanding_notes": OUTSTANDING_NOTE,
+		"billwise":          billwise,
+		"creditors_from":    creditorsFrom,
+		"balance_sheet":     map[string]interface{}{"liabilities": collapsePaise(liabMap), "assets": collapsePaise(assetMap), "from": BS_FROM},
+		"bs_ledgers":        bsLedgerRows,
 		"bs_groups": map[string]interface{}{
 			"assets":      bsGroupList("assets", bsGroups["assets"]),
 			"liabilities": bsGroupList("liabilities", bsGroups["liabilities"]),
 		},
 		// 1.57: stock ka opening/closing Tally se - vouchers se jod kar nahi.
-		"stock_tally":         stockBalancesFromSync(got["Stock Summary"]),
-		"trial_balance":       tb,
+		"stock_tally":   stockBalancesFromSync(got["Stock Summary"]),
+		"trial_balance": tb,
+		// 1.233: chaar column wala Trial Balance - group, unke ledger, aur har
+		// figure ke saath uska source. Screen isi ko padhti hai.
+		"trial_balance_4col":  tb4Out,
 		"tally_report":        TALLY_REPORT,
 		"recent_vouchers":     recentOut,
+		"recent_total":        RECENT_TOTAL,
 		"vouchers":            vouchersFull,
 		"vouchers_count":      len(vouchersFull),
 		"vouchers_with_lines": withLines,
@@ -1952,8 +2121,20 @@ func exportData(encrypted bool, password string) error {
 	if pr := phoneInvoiceProfile(); pr != nil {
 		data["invoice_profile"] = pr
 	}
+	// 1.308: invoice ka format us company ka faisla hai - phone ko wahi dikhta
+	// hai jo PC par hai, aur badalna ho to phone PC se badalwata hai.
+	{
+		pf := loadSpiceProfile()
+		data["invoice_format"] = pf.InvFormat
+		data["invoice_company"] = pf.Company
+	}
 
 	RESULT_DATA = data
+	// 1.303: keep the list of UDF names Tally itself has sent, so no name is
+	// ever invented and an entry that needs one can be told the truth.
+	if err := udfRegistryMergeFromCensus(); err != nil {
+		logSync("UDF registry could not be saved: " + err.Error())
+	}
 	dataGen.Add(1)
 	// 1.95: sync ke baad chup-chaap cloud par snapshot (agar on hai). App yahan
 	// rukta nahi - ye peeche chalta hai.
@@ -2404,6 +2585,57 @@ func splitLines(s string) []string {
 	return strings.Split(s, "\n")
 }
 
+// vLinesOf / vItemsOf: ek voucher row ki apni lines, usi tab-separated shape
+// se jisme Tally ne bheji thi. buildVouchers aur recent list dono yahi use karte
+// hain, taaki dono jagah ek hi line kabhi do tarah se na padi jaaye.
+func vLinesOf(r map[string]string) []VLine {
+	var out []VLine
+	for _, ln := range splitLines(r["_ledgers"]) {
+		f := strings.Split(ln, "\t")
+		if len(f) < 3 {
+			continue
+		}
+		out = append(out, VLine{Name: f[0], Amount: parseF(f[1]), Dr: f[2] == "D"})
+	}
+	return out
+}
+
+func vItemsOf(r map[string]string) []VItem {
+	var out []VItem
+	for _, ln := range splitLines(r["_items"]) {
+		f := strings.Split(ln, "\t")
+		if len(f) < 4 {
+			continue
+		}
+		it := VItem{Item: f[0], Qty: f[1], Rate: parseF(f[2]), Amount: parseF(f[3])}
+		if len(f) > 4 {
+			it.Godown = f[4]
+		}
+		if len(f) > 5 {
+			it.Udf = f[5]
+		}
+		if len(f) > 6 {
+			for _, kv := range strings.Split(f[6], ";") {
+				kvp := strings.SplitN(kv, "=", 2)
+				if len(kvp) != 2 {
+					continue
+				}
+				switch kvp[0] {
+				case "HSN":
+					it.HSN = kvp[1]
+				case "GST":
+					it.GST = kvp[1]
+				case "DESC":
+					it.Desc = kvp[1]
+				}
+			}
+		}
+		it.Bags = bagsOf(it.Udf)
+		out = append(out, it)
+	}
+	return out
+}
+
 func buildVouchers(rows []map[string]string) (out []VoucherFull, withLines, withUdf int) {
 	for _, r := range rows {
 		ds := pick(r, "date", "voucherdate")
@@ -2432,44 +2664,8 @@ func buildVouchers(rows []map[string]string) (out []VoucherFull, withLines, with
 			mv := isMoneyVoucher(v.Type)
 			v.Money = &mv
 		}
-		for _, ln := range splitLines(r["_ledgers"]) {
-			f := strings.Split(ln, "\t")
-			if len(f) < 3 {
-				continue
-			}
-			v.Ledgers = append(v.Ledgers, VLine{Name: f[0], Amount: parseF(f[1]), Dr: f[2] == "D"})
-		}
-		for _, ln := range splitLines(r["_items"]) {
-			f := strings.Split(ln, "\t")
-			if len(f) < 4 {
-				continue
-			}
-			it := VItem{Item: f[0], Qty: f[1], Rate: parseF(f[2]), Amount: parseF(f[3])}
-			if len(f) > 4 {
-				it.Godown = f[4]
-			}
-			if len(f) > 5 {
-				it.Udf = f[5]
-			}
-			if len(f) > 6 {
-				for _, kv := range strings.Split(f[6], ";") {
-					kvp := strings.SplitN(kv, "=", 2)
-					if len(kvp) != 2 {
-						continue
-					}
-					switch kvp[0] {
-					case "HSN":
-						it.HSN = kvp[1]
-					case "GST":
-						it.GST = kvp[1]
-					case "DESC":
-						it.Desc = kvp[1]
-					}
-				}
-			}
-			it.Bags = bagsOf(it.Udf)
-			v.Items = append(v.Items, it)
-		}
+		v.Ledgers = vLinesOf(r)
+		v.Items = vItemsOf(r)
 		v.UdfRaw = r["_udf"]
 		for _, ln := range splitLines(r["_udf"]) {
 			f := strings.SplitN(ln, "\t", 2)

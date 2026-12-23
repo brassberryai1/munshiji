@@ -13,11 +13,11 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
 	"html"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -128,6 +128,24 @@ func amountInWords(v float64) string {
 	return s
 }
 
+// voucherBagsFromMap: bori ke wazan saved voucher se. Tally inhe voucher ke
+// apne field block me bhejta hai (VMETER har bori par ek), item line par nahi -
+// isliye udf_raw ki lines kram se padhi jaati hain. Yahi ek jagah hai jahan se
+// PC ka A4 bill, phone ka Full bill aur phone ka Compact teeno padhte hain.
+func voucherBagsFromMap(m map[string]interface{}) []Bag {
+	if raw := asStr(m["udf_raw"]); strings.TrimSpace(raw) != "" {
+		if b := bagsFromRaw(raw); len(b) > 0 {
+			return b
+		}
+	}
+	if u, ok := m["udf"].(map[string]interface{}); ok {
+		if w := strings.TrimSpace(asStr(u["VMETER"])); w != "" {
+			return []Bag{{Weight: w}}
+		}
+	}
+	return nil
+}
+
 type spItem struct {
 	Bags    string
 	Name    string
@@ -138,6 +156,15 @@ type spItem struct {
 	Gross   float64
 	Weights []string
 	Unit    string
+}
+
+// bagCountOf: item par Tally ne kitni boriyan batayi - wazan ki ginti se
+// alag. Isi se pata chalta hai ki kuch bheja hi nahi gaya.
+func bagCountOf(it spItem) int {
+	if n, err := strconv.Atoi(strings.TrimSpace(it.Bags)); err == nil {
+		return n
+	}
+	return len(it.Weights)
 }
 
 type spVoucher struct {
@@ -263,6 +290,15 @@ func spiceVoucherFrom(m map[string]interface{}) spVoucher {
 			}
 			v.Items = append(v.Items, si)
 			v.Gross += si.Gross
+		}
+		// 10:37pm: bori ka wazan voucher ke apne field block me aata hai. Ek hi
+		// item ho to wahi uske neeche chhapta hai - do jagah se do jawab nahi.
+		if len(v.Items) == 1 && len(v.Items[0].Weights) == 0 {
+			for _, b := range voucherBagsFromMap(m) {
+				if w := strings.TrimSpace(b.Weight); w != "" {
+					v.Items[0].Weights = append(v.Items[0].Weights, w)
+				}
+			}
 		}
 	}
 	if w, ok := m["weight"].(map[string]interface{}); ok {
@@ -432,8 +468,13 @@ func titleStyle(pre bool) string {
 // invoiceFormatFrom: "pre" = pre-printed paper, baaki sab "full". URL ka f=
 // pehle, warna Settings me chuna hua format (profile.json), warna full.
 func invoiceFormatFrom(f string) (pre bool) {
-	pr := loadSpiceProfile()
 	f = strings.ToLower(strings.TrimSpace(f))
+	// Print screen se chuna gaya format us company ke liye yaad rehta hai -
+	// wahi ek stored value jo Settings me dikhti hai.
+	if f == "pre" || f == "full" || f == "blue" {
+		saveInvoiceFormat(lastKnownCompany(), f)
+	}
+	pr := loadSpiceProfile()
 	if f == "" {
 		f = pr.InvFormat
 	}
@@ -546,8 +587,34 @@ func spiceInvoiceHandler(w http.ResponseWriter, r *http.Request) {
 	pre := invoiceFormatFrom(r.URL.Query().Get("f"))
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	fmt.Fprint(w, spiceInvoiceHTMLFor(v, pre))
+	out := spiceInvoiceHTMLFor(v, pre)
+	// 1.307: the "blue" format - the same page with every detail in it, a
+	// different design over the top. Nothing in the invoice changes: this is a
+	// stylesheet, and the figures on the page are the same figures.
+	if strings.EqualFold(r.URL.Query().Get("f"), "blue") {
+		out = strings.Replace(out, "</head>", blueInvoiceCSS+"</head>", 1)
+	}
+	fmt.Fprint(w, out)
 }
+
+// blueInvoiceCSS: navy and gold over the same invoice page. Print colours are
+// forced on, because a browser otherwise drops the navy background and the
+// invoice comes out white with unreadable white text.
+const blueInvoiceCSS = `<style>
+* { -webkit-print-color-adjust:exact; print-color-adjust:exact }
+.titlebar { background:none !important; border:0 !important; color:#0b2f6b; font-size:20pt !important }
+.boxL { border:1px solid #c9d3e6 !important; border-left:3px solid #0b2f6b !important; border-radius:3mm; overflow:hidden }
+.boxR { background:#eef2fa !important; border:1px solid #0b2f6b !important; border-radius:3mm; overflow:hidden }
+.items thead th { background:#0b2f6b !important; color:#fff !important }
+.items tbody tr:first-child td { background:#fdf1e0 }
+tr.subtotal td { background:#eef2fa !important; font-weight:700 }
+.wordsL { background:#fdf1e0 !important; border-radius:2mm }
+.wordsR { background:#0b2f6b !important; color:#fff !important; border-radius:2mm }
+.wordsR span { color:#fff !important }
+.bankpanel { border:1px solid #c9d3e6; border-radius:2mm; overflow:hidden }
+.bankpanel .bh { background:#0b2f6b !important; color:#fff !important }
+.terms { border-top:2px solid #e8b05a }
+</style>`
 
 func spiceInvoiceHTML(v spVoucher) string { return spiceInvoiceHTMLFor(v, false) }
 
@@ -594,6 +661,7 @@ func spiceInvoiceHTMLFor(v spVoucher, pre bool) string {
 	var b strings.Builder
 	pp := partyPlaceFromStore(v.Party)
 	pr := loadSpiceProfile()
+	applyCompanyBank(&pr)
 	logo, sign := pr.Logo, pr.Sign
 
 	b.WriteString(`<!doctype html><html><head><meta charset="utf-8">
@@ -798,10 +866,31 @@ body { margin:0; background:#eef1f5; font-family: "DejaVu Sans", Arial, sans-ser
 	b.WriteString(`<table class="items"><colgroup><col style="width:9%"><col style="width:35%"><col style="width:11%"><col style="width:7%"><col style="width:11%"><col style="width:12%"><col style="width:15%"></colgroup>
 <thead><tr><th>No. Of<br>Bags</th><th>Item<br>Description</th><th>HSN<br>Code</th><th>GST<br>%</th><th>Nett<br>Kgs.</th><th>Rate</th><th>Gross<br>Amount</th></tr></thead><tbody>`)
 	for _, it := range v.Items {
-		b.WriteString(`<tr><td class="num">` + h(it.Bags) + `</td><td>`)
+		bags := strings.TrimSpace(it.Bags)
+		if bags == "" && len(it.Weights) > 0 {
+			bags = strconv.Itoa(len(it.Weights))
+		}
+		if bags == "" {
+			bags = "\u2014" // khaali column nahi - dash
+		}
+		b.WriteString(`<tr><td class="num">` + h(bags) + `</td><td>`)
 		b.WriteString(`<div style="display:flex;justify-content:space-between"><span>` + h(it.Name) + `</span></div>`)
 		if len(it.Weights) > 0 {
-			b.WriteString(`<div class="wt">` + h(strings.Join(it.Weights, ", ")) + `</div>`)
+			// 10:47pm: chhah wazan ek line par - 25 bori to chaar poori lines aur
+			// aakhri line me ek. Comma beech me, har ank Tally ka do decimal.
+			var wlines []string
+			for i := 0; i < len(it.Weights); i += 6 {
+				end := i + 6
+				if end > len(it.Weights) {
+					end = len(it.Weights)
+				}
+				wlines = append(wlines, h(strings.Join(it.Weights[i:end], ", ")))
+			}
+			b.WriteString(`<div class="wt">` + strings.Join(wlines, "<br>") + `</div>`)
+			// jitne Tally ne nahi bheje, wo ginti - banaye nahi jaate
+			if n := bagCountOf(it); n > len(it.Weights) {
+				b.WriteString(`<div class="wt" style="font-size:8px;color:#444">Tally sent ` + strconv.Itoa(len(it.Weights)) + ` of ` + strconv.Itoa(n) + ` bag weights</div>`)
+			}
 		}
 		wt := ""
 		if v.GrossWt != "" {

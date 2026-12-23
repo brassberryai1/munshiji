@@ -169,6 +169,9 @@ func importTallyFile(got map[string][]map[string]string, answered *[]string) str
 			fileShape = "report export (Day Book report shape)"
 		}
 	}
+	// 1.228: file se aaye voucher par bhi uski apni ledger lines aur asli
+	// amount - wahi jo live reply par lagta hai (reply.go attachEntryLines).
+	attachEntryLines(vch, clean)
 	ledg := extractTaggedRows(root, "LEDGER")
 	ent := tallyEntryRows(root)
 	if len(ent) == 0 {

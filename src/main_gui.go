@@ -135,6 +135,28 @@ func openWindow(url string) {
 }
 
 func main() {
+	// 1.225: pichhla snapshot run screen par dikhe, khaali na lage.
+	stagedLoad()
+	// 5:02pm: publish ke waqt feed usi exe se banti hai jo ja rahi hai:
+	//   Munshi.exe --feed <exe path> --version 1.207 [--notes "..."]
+	// Isi se update.json banti hai (sha256 aur size file se), taaki version
+	// file aur exe kabhi alag na ho jaayein.
+	if hasArg("--feed") {
+		exe := argValue("--feed")
+		ver := argValue("--version")
+		notes := argValue("--notes")
+		if exe == "" || ver == "" {
+			fmt.Println("usage: Munshi --feed <exe> --version <x.yz> [--notes \"...\"]")
+			os.Exit(2)
+		}
+		out, err := writeUpdateFeed(exe, ver, notes)
+		if err != nil {
+			fmt.Println("feed not written:", err)
+			os.Exit(1)
+		}
+		fmt.Println(out)
+		return
+	}
 	// 1.151: pehli line se hi log - taaki rukne par pata chale kahan ruka.
 	startupNote("start: exe " + os.Args[0] + " in " + BASE_DIR)
 	// data folder wahi rahe: exe ke saath Hisab-Private-Data
