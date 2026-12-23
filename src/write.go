@@ -111,6 +111,27 @@ type writeLedgerFileT struct {
 	Entries     []writtenVoucher `json:"entries"`
 	TestCompany string           `json:"test_company"`
 	TestEntry   string           `json:"test_entry"`
+	// 1.328: jin companies me Rs 1 voucher likh kar Tally ke apne Day Book me
+	// pakka ho chuka hai. Ye nishaan ek baar banta hai aur phir rehta hai:
+	// voucher baad me Tally se hata bhi de to proof nahi jaata. Proof is baat
+	// ka hai ki Munimji likh sakta hai aur Tally leta hai - is baat ka nahi ki
+	// ek Rs 1 voucher hamesha uski books me pada rahe.
+	Proven []string `json:"proven_companies,omitempty"`
+}
+
+// markProven: company ka proof nishaan lagao. badla hua ho to true.
+func (w *writeLedgerFileT) markProven(company string) bool {
+	company = strings.TrimSpace(company)
+	if company == "" {
+		return false
+	}
+	for _, c := range w.Proven {
+		if sameName(c, company) {
+			return false
+		}
+	}
+	w.Proven = append(w.Proven, company)
+	return true
 }
 
 var writeMu sync.Mutex // ek samay par ek hi write
@@ -244,6 +265,14 @@ func writeGate(how, company string, led writeLedgerFileT) error {
 
 // realProven: isi company me ek Rs 1 voucher likha aur Day Book me dikh chuka?
 func (w writeLedgerFileT) realProven(company string) bool {
+	// 1.328: pehle record kiya hua proof dekho. Ek baar Tally ke Day Book me
+	// dikh chuka Rs 1 voucher hi proof hai; baad me wo voucher Tally se hat
+	// jaaye to bhi proof nahi jaata.
+	for _, c := range w.Proven {
+		if sameName(c, company) {
+			return true
+		}
+	}
 	for _, v := range w.Entries {
 		if v.How != "real" || v.state() != "written" || v.Confirmed != "daybook" || v.Amount != 1 {
 			continue
@@ -376,6 +405,14 @@ func writeStateHandler(w http.ResponseWriter, r *http.Request) {
 	button, auto := writeSwitches()
 	led, err := loadWriteLedger()
 	tested := err == nil && led.tested()
+	// 1.326: jo PC pehle hi Rs 1 proof kar chuka hai (Day Book me dikha hua),
+	// uske per-entry buttons bina Settings chhue dikhne chahiye. Switch band
+	// mila par proof maujood hai to yahin on kar dete hain - automatic switch
+	// ko haath nahi lagta.
+	if err == nil && !button && led.realProven(savedCompanyName()) {
+		buttonSwitchOn()
+		button = true
+	}
 	writeJSON(w, map[string]interface{}{"enabled": true, "button": button && err == nil, "auto": auto && tested, "tested": tested, "journal_ok": err == nil, "test_company": testCompanyName()})
 }
 
@@ -412,6 +449,9 @@ func writeResolutionHandler(w http.ResponseWriter, r *http.Request) {
 		rec.Confirmed = "daybook"
 		rec.VoucherNo = strings.TrimSpace(b.Voucher)
 		led.Entries[i] = rec
+		if rec.Amount == 1 && (rec.How == "real" || rec.How == "test") {
+			led.markProven(rec.Company)
+		}
 	case "absent":
 		if rec.state() != "unknown" {
 			result(false, "This entry is not awaiting a check.")
@@ -439,9 +479,17 @@ func writeResolutionHandler(w http.ResponseWriter, r *http.Request) {
 			led.TestCompany = rec.Company
 			led.TestEntry = rec.EntryID
 		}
+		if rec.state() == "written" && rec.Amount == 1 && (rec.How == "real" || rec.How == "test") {
+			led.markProven(rec.Company)
+		}
 		if err := saveWriteLedger(led); err != nil {
 			result(false, "The check was not saved. No voucher was sent.")
 			return
+		}
+		// 1.326: Day Book ne Rs 1 ka voucher dikha diya - per-entry switch on.
+		if rec.state() == "written" && rec.Confirmed == "daybook" && rec.Amount == 1 &&
+			(rec.How == "test" || rec.How == "real") {
+			buttonSwitchOn()
 		}
 		result(state != "unknown", msg+".")
 		return
@@ -458,6 +506,9 @@ func writeResolutionHandler(w http.ResponseWriter, r *http.Request) {
 			if rec.Amount == 1 && rec.How == "test" {
 				led.TestCompany = rec.Company
 				led.TestEntry = rec.EntryID
+			}
+			if rec.Amount == 1 && (rec.How == "real" || rec.How == "test") {
+				led.markProven(rec.Company)
 			}
 		}
 		if err := saveWriteLedger(led); err != nil {
@@ -1511,6 +1562,15 @@ func writeRealOneHandler(w http.ResponseWriter, r *http.Request) {
 		if rec.VoucherNo != "" {
 			out.VoucherNo = rec.VoucherNo
 		}
+		// 1.328: proof ab journal me likh do, taaki voucher delete karne par bhi rahe.
+		if l2, e2 := loadWriteLedger(); e2 == nil && l2.markProven(rec.Company) {
+			saveWriteLedger(l2)
+		}
+		// 1.326: Rs 1 ka voucher Day Book me dikh gaya - to per-entry switch khud
+		// on ho jaata hai, warna owner ko Settings me jaakar use dhoondhna padta
+		// hai (buttonSwitchOn pehle likha tha par kahin se bula hi nahi raha tha).
+		// Automatic switch ko haath nahi lagate - wo uska apna faisla hai.
+		buttonSwitchOn()
 	}
 	writeJSON(w, out)
 }

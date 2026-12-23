@@ -352,5 +352,13 @@ func scanAcceptHandler(w http.ResponseWriter, r *http.Request) {
 		added++
 	}
 	say("Scan added to the phone entries list:", added)
+	// 1.326: kuch bhi add nahi hua to ye safalta nahi hai. Pehle yahan ok:true
+	// aur "Added 0" jaata tha - screen usko safalta samajh leti thi aur owner
+	// ko list me kuch na milta. Ab saaf inkaar, aur wajah.
+	if added == 0 {
+		writeJSON(w, map[string]interface{}{"ok": false, "added": 0, "skipped": skipped,
+			"error": "Nothing was added. No row had a party ledger and an amount, so nothing went into the list. Pick the ledger for each row first."})
+		return
+	}
 	writeJSON(w, map[string]interface{}{"ok": true, "added": added, "skipped": skipped})
 }

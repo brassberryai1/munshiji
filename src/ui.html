@@ -14058,7 +14058,7 @@ async function scanAccept(entries, source){
   if(msg) msg.textContent = "Adding...";
   try{
     const j = await api("/api/scan/accept", {source: source, entries: entries});
-    if(!j || !j.ok){ if(msg) msg.textContent = (j && j.error) || "Could not add it."; return; }
+    if(!j || !j.ok){ const why = (j && (j.error || j.message)) || "Could not add it."; if(msg){ msg.textContent = why; msg.style.color = "#B42318"; msg.style.fontWeight = "600"; } return; }
     $("#scanOut").innerHTML = '<div class="phdraft"><b>Added '+j.added+' to the phone entries list.</b> '+
       (j.skipped? j.skipped+' row(s) had no party or no amount and were left out. ' : '')+
       'It is in the list below as a draft from the scanner. Nothing has gone into Tally: that still needs your confirm on that card.</div>';
@@ -14262,7 +14262,33 @@ try{ buildSetPages(); }catch(e){}
     if(tm) tm.textContent = "Saving...";
     fetch("/api/write/testcompany",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:name})})
       .then(function(r){return r.json()})
-      .then(function(j){ if(tm) tm.textContent = j.message || "Saved."; })
+      .then(function(j){
+        if(j && j.saved){
+          if(tm){ tm.textContent = j.message || "Saved."; tm.style.color = ""; tm.style.fontWeight = ""; }
+          var oldb = document.getElementById("testCompanyClear"); if(oldb && oldb.parentNode) oldb.parentNode.removeChild(oldb);
+          return;
+        }
+        var why = (j && j.message) || "Not saved.";
+        if(tm){ tm.textContent = why; tm.style.color = "#B42318"; tm.style.fontWeight = "600"; }
+        /* 1.327: agar wajah yahi hai ki usne apni hi company ka naam likha, to clear ka raasta wahin -
+           use Settings me kahin aur dhoondhna na pade. */
+        if(String(why).indexOf("Not saved") === 0 && !document.getElementById("testCompanyClear")){
+          var cb = document.createElement("button");
+          cb.type = "button"; cb.className = "btn small"; cb.id = "testCompanyClear"; cb.textContent = "Clear the box";
+          cb.style.marginLeft = "10px";
+          cb.onclick = function(){
+            if(tn) tn.value = "";
+            fetch("/api/write/testcompany",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:""})})
+              .then(function(r){return r.json()})
+              .then(function(k){
+                if(tm){ tm.textContent = (k && k.message) || "Cleared."; tm.style.color = ""; tm.style.fontWeight = ""; }
+                var el = document.getElementById("testCompanyClear"); if(el && el.parentNode) el.parentNode.removeChild(el);
+              })
+              .catch(function(){ if(tm) tm.textContent = "Could not clear the box."; });
+          };
+          if(tm && tm.parentNode) tm.parentNode.insertBefore(cb, tm.nextSibling);
+        }
+      })
       .catch(function(){ if(tm) tm.textContent = "Could not save the test company."; });
   };
   function table(rows,title){
