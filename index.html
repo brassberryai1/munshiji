@@ -8,6 +8,12 @@
 <title>MunimJi - Tally Mobile Dashboard</title>
 <link rel="manifest" href="manifest.webmanifest?v=1.305">
 <style>
+.lgfind{margin-top:4px;border:1px solid rgba(128,128,128,.28);border-radius:12px;overflow:hidden;background:rgba(20,18,34,.98)}
+.lgfindrow{display:block;width:100%;text-align:left;padding:8px 11px;background:transparent;border:0;color:inherit;font:inherit}
+.lgfindrow:hover,.lgfindrow:focus{background:rgba(144,121,233,.18)}
+.lgfindrow b{font-weight:600}
+.lgfindrow span{display:block;font-size:11px;opacity:.7;margin-top:1px}
+
 .fmtrowp{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .fmtb{text-align:left;background:rgba(128,128,128,.14);border:1.5px solid transparent;border-radius:14px;padding:11px 13px;font:inherit;color:inherit}
 .fmtb.on{border-color:#1D4ED8;background:rgba(29,78,216,.16)}
@@ -924,7 +930,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.311 -->
+<!-- BUILD:1.312 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1300,7 +1306,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.311";                       // is page ka apna build
+var BUILD = "1.312";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -12828,7 +12834,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.311</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.312</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
@@ -14365,6 +14371,105 @@ openScanPdf = function(){
     var hint=document.querySelector('.ph-sheet, .screen');
   },80);
 };
+
+
+/* ===== 1.312: one ledger matcher, used by every field that takes a name =====
+   He types a few letters and the ledger appears - in the party field and in
+   every narration field, on the entry forms and on the scan rows. One matcher,
+   built once, so the same letters give the same answer everywhere. Tapping a
+   suggestion fills the field with the ledger's own name from Tally, never with
+   what was typed. */
+function ledgerMatches(q, limit){
+  var t = String(q||"").trim().toLowerCase();
+  if(t.length < 2) return [];
+  var all = [], seen = {};
+  /* the lists live on PH_INTERNAL; read them there first so this works on
+     every screen, and fall back to the plain functions if it is absent */
+  var PH = window.PH_INTERNAL || {};
+  var src = [];
+  try{ if(typeof PH.allLedgerList === "function") src = src.concat(PH.allLedgerList()||[]); }catch(e){}
+  try{ if(typeof PH.partyLedgerList === "function") src = src.concat(PH.partyLedgerList()||[]); }catch(e){}
+  if(!src.length){
+    try{ if(typeof allLedgerList === "function") src = src.concat(allLedgerList()||[]); }catch(e){}
+    try{ if(typeof partyLedgerList === "function") src = src.concat(partyLedgerList()||[]); }catch(e){}
+  }
+  all = src;
+  var starts = [], has = [];
+  all.forEach(function(l){
+    var n = String(l && l.name || l || "").trim();
+    if(!n) return;
+    var k = n.toLowerCase();
+    if(seen[k]) return;
+    seen[k] = 1;
+    var low = k;
+    if(low === t){ starts.unshift({name:n, group:(l.group||"")}); return; }
+    if(low.indexOf(t) === 0) starts.push({name:n, group:(l.group||"")});
+    else if(low.indexOf(t) > 0) has.push({name:n, group:(l.group||"")});
+  });
+  return starts.concat(has).slice(0, limit || 6);
+}
+function lgEsc(x){
+  try{ if(window.PH_INTERNAL && typeof PH_INTERNAL.esc === "function") return PH_INTERNAL.esc(x); }catch(e){}
+  return String(x == null ? "" : x).replace(/[&<>"]/g, function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];
+  });
+}
+function ledgerFindBind(inp){
+  if(!inp || inp.__lgBound) return;
+  inp.__lgBound = true;
+  var box = document.createElement("div");
+  box.className = "lgfind";
+  box.style.display = "none";
+  inp.parentNode.appendChild(box);
+  function close(){ box.style.display = "none"; box.innerHTML = ""; }
+  function paint(){
+    var hits = ledgerMatches(inp.value, 6);
+    if(!hits.length){ close(); return; }
+    box.innerHTML = hits.map(function(h, i){
+      return '<button type="button" class="lgfindrow" data-lgpick="' + i + '"><b>' + lgEsc(h.name) + '</b>'
+        + (h.group ? '<span>' + lgEsc(h.group) + '</span>' : '') + '</button>';
+    }).join("");
+    box.style.display = "";
+    box.querySelectorAll("[data-lgpick]").forEach(function(b){
+      b.onmousedown = function(ev){ ev.preventDefault(); };
+      b.onclick = function(){
+        var h = hits[+b.getAttribute("data-lgpick")];
+        if(!h) return;
+        var v = inp.value;
+        /* the ledger's own name goes in, and the rest of what he typed stays */
+        var t = v.trim();
+        if(t && h.name.toLowerCase().indexOf(t.toLowerCase()) === 0 && t.length < h.name.length){
+          inp.value = h.name + v.slice(v.indexOf(t) + t.length);
+        } else {
+          inp.value = h.name;
+        }
+        inp.dispatchEvent(new Event("input", {bubbles:true}));
+        inp.dispatchEvent(new Event("change", {bubbles:true}));
+        close();
+        try{ inp.focus(); }catch(e){}
+      };
+    });
+  }
+  inp.addEventListener("input", paint);
+  inp.addEventListener("focus", paint);
+  inp.addEventListener("blur", function(){ setTimeout(close, 180); });
+  inp.addEventListener("keydown", function(ev){
+    if(ev.key === "Escape"){ close(); }
+    if(ev.key === "Enter"){
+      var first = box.querySelector("[data-lgpick]");
+      if(first && box.style.display !== "none"){ ev.preventDefault(); first.click(); }
+    }
+  });
+}
+/* every field that takes a name: the party fields and all narration fields */
+function ledgerFindAll(){
+  var ids = ["eParty","eNar","blNar","nNar","ivNar","jvNar","cvNar","edNarr","edParty"];
+  ids.forEach(function(id){ ledgerFindBind(document.getElementById(id)); });
+  document.querySelectorAll('input[data-ledgerfind]').forEach(ledgerFindBind);
+}
+var ledgerFindTick = setInterval(function(){
+  try{ ledgerFindAll(); }catch(e){}
+}, 700);
 
 </script>
 </body>
