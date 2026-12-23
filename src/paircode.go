@@ -10,6 +10,7 @@ package main
 
 import (
 	"crypto/aes"
+	"sync"
 	"encoding/json"
 	"crypto/cipher"
 	"crypto/sha256"
@@ -125,6 +126,84 @@ func phoneEntryFromPairMap(m map[string]interface{}) phoneEntry {
 	return e
 }
 
+// 1.238: PC apne dum par cloud dekhta hai - Tally khuli ho ya band.
+// Ye teen cheezein screen par dikhti hain: aakhri baar kab dekha, kitni
+// entries aayi, aur koi dikkat to nahi. Pehle screen par sirf "auto sync
+// Tally khuli hone par chalta hai" tha, jisse lagta tha ki phone ki entry
+// bhi Tally khuli hone par hi aayegi - jabki aisa nahi hai.
+var rxRecvMu sync.Mutex
+var rxRecvLast time.Time
+var rxRecvErr string
+var rxRecvTook int
+// 1.316: ek entry cloud me hai par ye PC use khol nahi paaya (doosra code) -
+// pehle ye sirf sync log me jaata tha aur screen "kuch naya nahi" dikhati thi.
+// Ab ginti, wajah aur waqt screen tak aate hain.
+var rxUnopenedCount int
+var rxUnopenedReason string
+var rxUnopenedAt string
+
+// 1.317: aakhri look me cloud me kitne documents dekhe gaye - isse pata
+// chalta hai ki list khaali thi ya window chhoti.
+var rxSeenDocs int
+
+func rxSeenSet(n int) {
+	rxRecvMu.Lock()
+	rxSeenDocs = n
+	rxRecvMu.Unlock()
+}
+
+func rxSeenSnap() int {
+	rxRecvMu.Lock()
+	defer rxRecvMu.Unlock()
+	return rxSeenDocs
+}
+
+func rxUnopenedReset() {
+	rxRecvMu.Lock()
+	rxUnopenedCount = 0
+	rxUnopenedReason = ""
+	rxUnopenedAt = ""
+	rxRecvMu.Unlock()
+}
+
+func rxUnopenedAdd(reason string) {
+	rxRecvMu.Lock()
+	rxUnopenedCount++
+	rxUnopenedReason = reason
+	rxUnopenedAt = time.Now().Format("02 Jan, 15:04")
+	rxRecvMu.Unlock()
+}
+
+func rxUnopenedSnap() (int, string, string) {
+	rxRecvMu.Lock()
+	defer rxRecvMu.Unlock()
+	return rxUnopenedCount, rxUnopenedReason, rxUnopenedAt
+}
+
+const rxRecvEverySecs = 30
+
+func rxRecvSet(err error, took int) {
+	rxRecvMu.Lock()
+	rxRecvLast = time.Now()
+	rxRecvTook = took
+	if err != nil {
+		rxRecvErr = err.Error()
+	} else {
+		rxRecvErr = ""
+	}
+	rxRecvMu.Unlock()
+}
+
+func rxRecvSnap() (string, string, int) {
+	rxRecvMu.Lock()
+	defer rxRecvMu.Unlock()
+	last := ""
+	if !rxRecvLast.IsZero() {
+		last = rxRecvLast.Format("02 Jan, 15:04")
+	}
+	return last, rxRecvErr, rxRecvTook
+}
+
 // pairInboxLoop: har 30 second me cloud dekhta hai. Jo entry phone ne band
 // lifafe me rakhi hai wo khol kar inbox me daal deta hai. Kuch nahi mila to
 // chup rehta hai - log me shor nahi.
@@ -137,9 +216,15 @@ func pairInboxLoop() {
 			on := st.settings.FBOn
 			st.mu.Unlock()
 			if !on {
+				rxRecvMu.Lock()
+				rxRecvLast = time.Now()
+				rxRecvErr = ""
+				rxRecvTook = 0
+				rxRecvMu.Unlock()
 				return
 			}
 			n, err := fbPullEntries()
+			rxRecvSet(err, n)
 			if err == nil && n > 0 {
 				logSync("Cloud inbox: " + itoa(n) + " locked entries opened on this PC")
 			}
