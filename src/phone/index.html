@@ -965,7 +965,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.337 -->
+<!-- BUILD:1.348 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1341,7 +1341,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.337";                       // is page ka apna build
+var BUILD = "1.348";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -2008,6 +2008,20 @@ function refreshPairCodeFromCloud(){
     return true;
   }).catch(function(){ return false; });
 }
+/* 1.339: dobara bhejna idempotent. Ek hi entry, ek hi code, ek hi content -
+   cloud par dobara nahi likha jaata. Warna phone har 15 second me wahi document
+   chhoo deta hai, PC ka change guard har baar chalta hai, aur entry kabhi
+   likhi hi nahi ja sakti. Content badla (ya code badla) to phir bhejta hai. */
+function entryContentKey(e){
+  var o = {t:e.type||"", d:String(e.date||""), p:String(e.party||""), a:Number(e.amount)||0,
+           n:String(e.narration||""), th:String(e.through||""), bl:String(e.bank_ledger||""),
+           ins:String(e.instrument||""), ref:String(e.instrument_ref||""), idt:String(e.instrument_date||""),
+           oa:Number(e.on_account)||0, l:e.lines||[], b:e.bills||[]};
+  return JSON.stringify(o);
+}
+function entrySealStamp(e){
+  try{ return (pairCodeGet()||"") + "|" + entryContentKey(e); }catch(err){ return ""; }
+}
 var RELOCK_NOTE = "";
 function relockQueueForPC(){
   if(!fbOn() || !FBC.user) return Promise.resolve(0);
@@ -2019,13 +2033,14 @@ function relockQueueForPC(){
        nahi hai, wahi dobara band hoti hai - chahe phone ne use pehle bhej
        diya ho. Pehle "bhej diya" ka matlab "pahunch gaya" maan liya jaata
        tha, isliye purane code se band entries kabhi dobara nahi jaati thin. */
-    var todo = QUEUE.filter(function(e){ return !takenByPC(e); });
+    var todo = QUEUE.filter(function(e){ return !takenByPC(e) && e.sealedStamp !== entrySealStamp(e); });
     if(!todo.length) return 0;
     var done = 0;
     return todo.reduce(function(chain, e){
       return chain.then(function(){
+        var stamp = entrySealStamp(e);
         return fbAddEntry(e, e.id, true).then(function(r){
-          if(r && r.ok){ done++; e.sent = true; }
+          if(r && r.ok){ done++; e.sent = true; e.sealedStamp = stamp; }
           return null;
         }).catch(function(){ return null; });
       });
@@ -4486,7 +4501,10 @@ function openEntries(){
       }
       h += '<div class="glass" style="padding:14px 16px"><div class="route-tag">' + esc(routeTag) + '</div>' + acctLine + '<div style="font-size:.9rem;line-height:1.6">' + esc(line) + '</div>' +
            '<div class="note" style="margin-top:8px">Nothing from this phone goes into Tally until you approve it on the PC. The state beside each entry says where it has reached.</div>'+
-           (byCloud? '<div class="note" style="margin-top:8px">This route is not encrypted. <a href="#" id="cloudEntOff" style="color:inherit;text-decoration:underline">Turn it off</a> to keep entries on the phone.</div>' : '')+'</div>';
+           (byCloud? (pairCodeGet()
+             ? '<div class="note" style="margin-top:8px">Every entry is locked on this phone before it leaves, and only your PC\'s code opens it. What sits in your cloud space is a sealed envelope, not readable text. <a href="#" id="cloudEntOff" style="color:inherit;text-decoration:underline">Turn it off</a> to keep entries on the phone.</div>'
+             : '<div class="note" style="margin-top:8px">This phone is not paired with your PC yet, so entries are sent unsealed. Pair it once (below) and every entry is locked on this phone before it leaves. <a href="#" id="cloudEntOff" style="color:inherit;text-decoration:underline">Turn it off</a> to keep entries on the phone.</div>')
+             : '')+'</div>';
       h += '<div class="actions"><button class="btn primary" id="newEntBtn">+ New entry</button><button class="btn ghost" id="trkBtn">Entry tracker</button>' +
            (pending? '<button class="btn" id="sendNowBtn">Send to PC now</button>' : '') + '</div>';
     } else {
@@ -4820,7 +4838,10 @@ function bankLedgers(){
   var out = [], seen = {};
   (D.trial_balance||[]).forEach(function(l){
     var g = String(l.group||"").toLowerCase();
-    if(g !== "bank accounts" && g !== "bank account" && g !== "bank od a/c") return;
+    /* 1.344: sirf teen exact group naam nahi - Tally "Bank Accounts", "Bank OD A/c",
+       "Bank OCC A/c" jaise naam bhejta hai, aur kai baar group khaali aata hai.
+       Ab har wo ledger jiska group "bank" kahe, bank maani jaati hai. */
+    if(g.indexOf("bank") < 0) return;
     var n = String(l.name||"").trim();
     if(!n || seen[n.toLowerCase()]) return;
     seen[n.toLowerCase()] = 1;
@@ -12991,7 +13012,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.337</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.348</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
