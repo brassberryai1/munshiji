@@ -924,7 +924,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.309 -->
+<!-- BUILD:1.310 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1300,7 +1300,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.309";                       // is page ka apna build
+var BUILD = "1.310";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -12828,7 +12828,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.309</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.310</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
@@ -13474,7 +13474,7 @@ function openScanPdf(){
   PH.push("Scan PDF", function(){
     var h = '<div class="section-h">Read a statement on this phone</div>';
     h += '<div class="glass" style="padding:14px">'
-      + '<div class="muted" style="font-size:12.5px;line-height:1.5">A bank statement PDF from your bank. It is read here on the phone, nothing is uploaded, and it works without the PC.</div>'
+      + '<div class="muted" style="font-size:12.5px;line-height:1.5">A bank statement from your bank - a PDF, or a CSV or Excel export of it. It is read here on the phone, nothing is uploaded, and it works without the PC.</div>'
       + '<div style="margin-top:12px"><input type="file" id="phScanFile" accept=".pdf,application/pdf" style="font-size:13px"></div>'
       + '<button class="btn primary" id="phScanRead" style="margin-top:12px">Read the statement</button>'
       + '<div class="muted" id="phScanMsg" style="margin-top:10px;font-size:12.5px"></div>'
@@ -14256,6 +14256,116 @@ function scanPoll(){
 /* When he leaves a field, catch up on anything that changed while he typed. */
 document.addEventListener("focusout", function(){ setTimeout(scanPoll, 250); }, true);
 setInterval(scanPoll, 4000);
+
+/* ===== 1.310: CSV and Excel statements, columns found from their own headings =====
+   Ported from the 1.307 block, in English, and without two things that block
+   also carried: it created ledger names from the phone (a ledger master is
+   Tally's, and he said we never create one), and it auto-picked a bill when a
+   party was chosen. Neither is here. */
+function scanCsv(t){
+  var d = (t.split("\n",5).join("").split(";").length > t.split("\n",5).join("").split(",").length) ? ";" : ",";
+  var rows=[], row=[], c="", q=false;
+  for(var i=0;i<t.length;i++){ var h=t[i];
+    if(q){ if(h=='"'){ if(t[i+1]=='"'){c+='"';i++;} else q=false; } else c+=h; }
+    else if(h=='"') q=true; else if(h==d){row.push(c);c="";}
+    else if(h=="\n"){row.push(c);rows.push(row);row=[];c="";} else if(h!="\r") c+=h; }
+  if(c||row.length){row.push(c);rows.push(row);} return rows;
+}
+async function scanXlsx(b){
+  var v=new DataView(b.buffer), e=b.length-22; while(e>=0 && v.getUint32(e,true)!=0x06054b50) e--;
+  if(e<0) throw new Error("this is not an .xlsx file");
+  var p=v.getUint32(e+16,true), files={}, td=new TextDecoder();
+  for(var n=v.getUint16(e+10,true);n>0;n--){
+    var m=v.getUint16(p+10,true), sz=v.getUint32(p+20,true), nl=v.getUint16(p+28,true), lo=v.getUint32(p+42,true);
+    var st=lo+30+v.getUint16(lo+26,true)+v.getUint16(lo+28,true);
+    files[td.decode(b.subarray(p+46,p+46+nl))]={m:m,d:b.subarray(st,st+sz)};
+    p+=46+nl+v.getUint16(p+30,true)+v.getUint16(p+32,true);
+  }
+  async function xml(name){ var f=files[name]; if(!f) return null;
+    var s=f.m? await new Response(new Blob([f.d]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text() : td.decode(f.d);
+    return new DOMParser().parseFromString(s,"application/xml"); }
+  var all=function(x,t){ return x?Array.from(x.getElementsByTagName(t)):[]; };
+  var ss=all(await xml("xl/sharedStrings.xml"),"si").map(function(s){ return all(s,"t").map(function(t){return t.textContent;}).join(""); });
+  var sheet=Object.keys(files).filter(function(k){return /^xl\/worksheets\/[^/]+\.xml$/.test(k);}).sort()[0];
+  return all(await xml(sheet),"row").map(function(r){ var out=[];
+    all(r,"c").forEach(function(c){ var col=0; (c.getAttribute("r")||"").replace(/[A-Z]/g,function(ch){col=col*26+ch.charCodeAt(0)-64;});
+      var t=c.getAttribute("t"), val=(all(c,t=="inlineStr"?"t":"v")[0]||{}).textContent||"";
+      out[col?col-1:out.length]= t=="s"?ss[+val]:val; });
+    return Array.from(out,function(x){return x||"";}); });
+}
+function scanNum(s){ var n=parseFloat(String(s||"").replace(/[,₹\s]|INR|Rs\.?/gi,"")); return isNaN(n)?0:n; }
+function scanBal(s){ return /dr\.?\s*$/i.test(s||"") ? -Math.abs(scanNum(s)) : scanNum(s); }
+function scanDate(s){ s=String(s||"").trim();
+  if(/^\d{5}(\.\d+)?$/.test(s)){ var d=new Date(Math.round((Math.floor(+s)-25569)*864e5));
+    return ("0"+d.getUTCDate()).slice(-2)+"-"+("0"+(d.getUTCMonth()+1)).slice(-2)+"-"+d.getUTCFullYear(); }
+  var m=s.match(/^\d{4}-\d\d-\d\d|^\d{1,2}[-\/. ](\d{1,2}|[A-Za-z]{3,9})[-\/. ]\d{2,4}/); return m?m[0].replace(/\./g,"-"):""; }
+function scanGrid(g){
+  var want={date:/date/i,narration:/narration|description|particular|remark|detail/i,debit:/debit|withdraw|^\s*dr\b/i,credit:/credit|deposit|^\s*cr\b/i,balance:/balance/i,amount:/^\s*(transaction )?amount/i,side:/^\s*(dr\s*\/\s*cr|cr\s*\/\s*dr|type)\s*$/i};
+  var col=null, start=0;
+  for(var i=0;i<Math.min(g.length,40);i++){ var c={};
+    g[i].forEach(function(x,j){ for(var k in want){ if(c[k]===undefined && (k=="side"||!want.side.test(x)) && want[k].test(x)){ c[k]=j; break; } } });
+    if(c.date!==undefined && (c.debit!==undefined||c.credit!==undefined||c.amount!==undefined)){ col=c; start=i+1; break; } }
+  if(!col) throw new Error("no column is headed Date with Debit or Credit beside it, so the sheet's columns could not be read");
+  var rows=[];
+  g.slice(start).forEach(function(r){
+    var at=function(k){ return col[k]===undefined?"":String(r[col[k]]||"").trim(); };
+    var x={date:scanDate(at("date")), narration:at("narration"), debit:Math.abs(scanNum(at("debit"))), credit:Math.abs(scanNum(at("credit")))};
+    if(col.debit===undefined && col.credit===undefined){ var a=scanNum(at("amount")), cr=/^c/i.test(at("side"))||(!at("side")&&/cr\.?$/i.test(at("amount")));
+      x[cr?"credit":"debit"]=Math.abs(a); }
+    if(at("balance")){ x.balance=scanBal(at("balance")); x.has_balance=true; }
+    if(x.date && (x.debit||x.credit)) rows.push(x);
+  });
+  return rows;
+}
+function scanCheck(rows){
+  function run(list){ var bad=[], prev=null; list.forEach(function(r){ var has=typeof r.balance=="number";
+      if(has && prev!==null && Math.abs(prev+r.credit-r.debit-r.balance)>0.01) bad.push(r);
+      prev=has?r.balance:null; }); return bad; }
+  var a=run(rows), back=rows.slice().reverse(), b=run(back);
+  if(b.length<a.length){ rows.reverse(); a=b; }
+  rows.forEach(function(r){ r.bad=a.indexOf(r)>=0; if(r.bad) r.problem="Does not add up from the row above"; }); return a.length;
+}
+var scanPdfRead0 = phScanReadFile;
+phScanReadFile = async function(){
+  var inp=document.getElementById("phScanFile");
+  var file=inp && inp.files && inp.files[0], msg=document.getElementById("phScanMsg");
+  if(!file || /\.pdf$/i.test(file.name)) return scanPdfRead0();
+  var btn=document.getElementById("phScanRead");
+  if(btn){ btn.disabled=true; btn.textContent="Reading\u2026"; }
+  if(msg) msg.textContent="Reading " + file.name + " on this phone.";
+  try{
+    if(/\.xls$/i.test(file.name)) throw new Error("the old .xls format is not read. Open it in Excel and save it as .xlsx, then choose that");
+    var b=new Uint8Array(await file.arrayBuffer());
+    var rows=scanGrid(/\.xls[xm]$/i.test(file.name)? await scanXlsx(b) : scanCsv(new TextDecoder().decode(b)));
+    if(!rows.length) throw new Error("there is no row with a date and an amount in it");
+    var bad=scanCheck(rows);
+    var dr=0, cr=0;
+    rows.forEach(function(r){ dr+=r.debit||0; cr+=r.credit||0; r.tick=false; r.party=""; });
+    var f0=rows[0], l0=rows[rows.length-1];
+    var opening=(typeof f0.balance==="number")? Math.round((f0.balance - (f0.credit||0) + (f0.debit||0))*100)/100 : 0;
+    var closing=(typeof l0.balance==="number")? l0.balance : 0;
+    SCAN_PH={rows:rows, opening:opening, closing:closing, dr:dr, cr:cr, has:true, name:file.name,
+             check:{rows:rows.length, breaks:rows.filter(function(r){return r.bad;}).map(function(r){return r.line||0;}),
+                    no_bal:rows.filter(function(r){return typeof r.balance!=="number";}).length,
+                    closing_ok:typeof l0.balance==="number", last:closing}};
+    if(btn){ btn.disabled=false; btn.textContent="Read the statement"; }
+    window.PH_INTERNAL.pop(); openScanPdf();
+  }catch(e){
+    if(btn){ btn.disabled=false; btn.textContent="Read the statement"; }
+    if(msg) msg.textContent = "This file was not read: " + ((e && e.message) || e) + ". Nothing was guessed from it.";
+  }
+};
+var scanOpen0 = openScanPdf;
+openScanPdf = function(){
+  scanOpen0();
+  setTimeout(function(){
+    var f=document.getElementById("phScanFile");
+    if(f) f.accept=".pdf,.csv,.xlsx,.xlsm,.xls";
+    var m=document.querySelector('#phScanFile');
+    var hint=document.querySelector('.ph-sheet, .screen');
+  },80);
+};
+
 </script>
 </body>
 </html>
