@@ -2280,9 +2280,8 @@ body{background:
   var(--ink)!important;}
 h1{font-size:26px!important;font-weight:500!important;letter-spacing:-0.01em!important;line-height:1.1!important;color:var(--text)!important}
 .cap,.sub,.pagehead .cap{font-size:12.5px!important;color:var(--muted)!important;margin-top:6px!important}
-/* 1.322: ye dark surface pehle har mode me lag raha tha - light mode me
-   FROM THE PHONE card navy par grey labels ban jaata tha (Auto sync, Sync
-   every, Last sync padhe hi nahi jaate the). Ab ye sirf dark mode ka hai. */
+/* 1.323: dark surface sirf dark mode ka - light me FROM THE PHONE card navy
+   par grey labels ban jaata tha. */
 html[data-mode="dark"] .card,html[data-mode="dark"] .dcard,html[data-mode="dark"] .railcard{
   background:linear-gradient(180deg,var(--surface-top) 0%,var(--surface) 62%)!important;
   border:1px solid var(--line-soft)!important;
@@ -2528,6 +2527,47 @@ html[data-mode="light"][data-theme="D"],html[data-mode="light"][data-theme="D"] 
 html[data-mode="light"][data-theme="E"],html[data-mode="light"][data-theme="E"] body{background:#F5F7F4!important}
 html[data-mode="light"][data-theme="K"],html[data-mode="light"][data-theme="K"] body{background:#FBF7EF!important}
 </style>
+<style>
+#scanTable,#scanDlg,#scanDlg [data-list]{scrollbar-width:auto!important;scrollbar-color:#9079E9 rgba(144,121,233,.18)}
+#scanTable thead th{position:sticky;top:0;z-index:2;background:var(--card2,var(--bg))}
+#scanRowsCard .scanfoot{position:sticky;bottom:0;z-index:3;background:var(--bg);padding:10px;border:1px solid var(--brd);border-radius:12px}
+#scanDlg .dlgfoot{position:sticky;bottom:-18px;background:var(--bg);padding:12px 0 18px;margin-bottom:-18px;border-top:1px solid var(--brd)}
+</style>
+<style>
+.longbox{overflow:auto!important;max-height:65vh!important;scrollbar-width:auto!important;scrollbar-color:#9079E9 rgba(144,121,233,.18);overscroll-behavior:auto}
+.longbox::-webkit-scrollbar{width:10px;height:10px}
+.longbox::-webkit-scrollbar-thumb{background:#9079E9;border-radius:8px}
+.longbox::-webkit-scrollbar-track{background:rgba(144,121,233,.18)}
+.longbox thead th{position:sticky;top:0;z-index:2;background-color:var(--card2,var(--bg,#fff))}
+.longbox tfoot td,.longbox tfoot th{position:sticky;bottom:0;z-index:2;background-color:var(--card2,var(--bg,#fff))}
+@media print{.longbox{max-height:none!important;overflow:visible!important}}
+</style>
+<script>
+/* lambi list / table: apna scroll bar, heading aur total ki line hamesha dikhe */
+(function(){
+  var t=0;
+  function boxed(e){ for(var p=e;p&&p!==document.body;p=p.parentElement){ if(p.classList.contains("longbox")||p.id==="scanTable"||p.tagName==="DIALOG") return true; var o=getComputedStyle(p).overflowY; if((o==="auto"||o==="scroll")&&p.scrollHeight>p.clientHeight+4) return true; } return false; }
+  function run(){
+    t=0; var lim=window.innerHeight*0.65;
+    document.querySelectorAll("table").forEach(function(tb){
+      if(tb.offsetHeight<=lim||boxed(tb)) return;
+      var p=tb.parentElement;
+      if(p.children.length===1&&p!==document.body&&!p.classList.contains("card")){ p.classList.add("longbox"); return; }
+      var w=document.createElement("div"); w.className="longbox"; p.insertBefore(w,tb); w.appendChild(tb);
+    });
+    document.querySelectorAll("div,ul,ol").forEach(function(e){
+      if(e.children.length<15||e.offsetHeight<=lim) return;
+      var c=e.children[0].className; if(!c||typeof c!=="string") return;
+      var n=0; for(var i=0;i<e.children.length;i++) if(e.children[i].className===c) n++;
+      if(n<e.children.length*0.8||boxed(e)) return;
+      e.classList.add("longbox");
+    });
+  }
+  function later(){ if(!t) t=setTimeout(run,150); }
+  document.addEventListener("DOMContentLoaded",function(){ new MutationObserver(later).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["class","style"]}); later(); });
+  window.addEventListener("resize",later);
+})();
+</script>
 </head>
 <body>
 <div id="coverSplash"><div class="ldstage"><img class="ldart" src="/splash-cover.jpg" alt="">
@@ -3157,12 +3197,12 @@ html[data-mode="light"][data-theme="K"],html[data-mode="light"][data-theme="K"] 
         <span class="muted" id="scanMsgPdf" style="font-size:12.5px"></span>
       </div>
     </div>
-    <div class="card" id="scanRowsCard" style="margin-top:14px">
+    <div class="card" id="scanRowsCard" style="margin-top:14px;max-width:none">
       <h2>2. What was read</h2>
       <div class="muted" id="scanNote">No statement read yet.</div>
       <div id="scanTotals" style="margin-top:8px;font-size:12.5px"></div>
-      <div id="scanTable" style="margin-top:10px"></div>
-      <div class="row" style="margin-top:14px;gap:10px;align-items:center;flex-wrap:wrap">
+      <div id="scanTable" style="margin-top:10px;overflow:auto;max-height:55vh"></div>
+      <div class="row scanfoot" style="margin-top:14px;gap:10px;align-items:center;flex-wrap:wrap">
         <label class="muted" style="font-size:13px">Bank ledger, exactly as in Tally
           <input class="input" id="scanBank" style="width:240px;margin-left:8px" placeholder="e.g. Kotak Mahindra Bank">
         </label>
@@ -4748,13 +4788,11 @@ function mdBankBandHTML(v){
 function mdTallyRep(){
   const r = DASH && DASH.tally_report;
   if(r && r.ok && r.groups && r.groups.length) return r;
-  // 1.322: sync na hua ho to report screen seedha Tally se padh sakti hai.
+  // 1.323: sync na hua ho to report screen seedha Tally se padh sakti hai.
   const l = window.LIVE_REP;
   return (l && l.ok && l.groups && l.groups.length) ? l : null;
 }
-/* 1.322: "Read it from Tally now" - report screen par hi. Jo PC sync nahi hua,
-   uski report me Closing Stock nahi aata tha; ab wahi screen Tally se padh
-   leti hai, aur nateeja usi jagah likha jaata hai. */
+/* 1.323: "Read it from Tally now" - report screen par hi. */
 function readReportFromTally(btn){
   const msg = document.getElementById("repLiveMsg");
   if(btn){ btn.disabled = true; btn.textContent = "Reading from Tally..."; }
@@ -5282,7 +5320,7 @@ function mdPaintBs(q){
   $("#mdTitle").textContent = "Balance Sheet";
   if(!rows.length){
     $("#mdCount").textContent = "";
-    // 1.322: report sync se pehle bhi Tally se padhi ja sakti hai.
+    // 1.323: report sync se pehle bhi Tally se padhi ja sakti hai.
     if(typeof reportLiveBar === "function"){ $("#mdRows").innerHTML = reportLiveBar(); }
     else
     $("#mdRows").innerHTML = '<div class="empty">Tally sent no ledger balances in this sync, so there is no balance sheet to show. That is not a zero - nothing was read.</div>';
@@ -5393,7 +5431,7 @@ function mdPaintPnl(q){
   { const R = mdTallyRep(); if(R) return mdPaintTallyPnl(R, q); }
   const t = MD_TB;
   if(!t){ $("#mdTitle").textContent = "Profit & Loss"; $("#mdCount").textContent = "";
-    // 1.322: koi report nahi - Tally se abhi padhne ka rasta screen par.
+    // 1.323: koi report nahi - Tally se abhi padhne ka rasta screen par.
     $("#mdRows").innerHTML = (typeof reportLiveBar === "function") ? reportLiveBar() : '<div class="mdfoot">Reading the balances Tally sent...</div>'; return; }
   const p = mdPnlRows();
   const row = function(g, kind){
@@ -5418,8 +5456,7 @@ function mdPaintPnl(q){
   }
   $("#mdTitle").textContent = "Profit & Loss";
   $("#mdCount").textContent = "\u00b7 " + (p.income.length + p.expense.length);
-  // 1.322: Tally ka apna report nahi hai to stock aur group totals usme nahi -
-  // screen par hi Tally se padhne ka rasta.
+  // 1.323: Tally ka apna report nahi hai to usme stock aur group totals nahi.
   $("#mdRows").innerHTML = ((typeof mdTallyRep === "function" && !mdTallyRep() && typeof reportLiveBar === "function") ? reportLiveBar() : "") + html;
   const has = p.income.length || p.expense.length;
   let ft = has ? ("Income " + inr(p.incomeTotal) + " \u00b7 Expenses " + inr(p.expenseTotal) + " \u00b7 " + (p.net >= 0 ? "profit " : "loss ") + inr(Math.abs(p.net))) : "";
@@ -11127,11 +11164,209 @@ async function scanReadFile(){
   }catch(e){ r = {ok:false, note:(e && e.message) || "The app did not answer."}; }
   if(msg) msg.textContent = "";
   if(!(r && r.ok)){ if(note) note.textContent = (r && r.note) || "The file could not be read."; if(table) table.innerHTML=""; return; }
-  SCAN_ROWS = (r.rows || []).map(function(x){ x.tick = true; x.party = ""; return x; });
+  SCAN_ROWS = (r.rows || []).map(function(x){ x.tick = false; x.party = ""; return x; });
   SCAN_META = {opening:r.opening||0, has_opening:!!r.has_opening, closing:r.closing||0, has_closing:!!r.has_closing};
   if(note) note.textContent = (r.note || "") + " Every row is shown as the statement has it; the party is yours to choose.";
   const pv = $("#scanPreview"); if(pv){ pv.classList.add("hide"); pv.innerHTML = ""; }
   paintScan();
+  scanLoadLedgers();
+}
+// ---------- scan: ledger popup ----------
+let SCAN_LED = {list:[], groups:[], msg:""};
+const SCAN_REFS = [["against","Against Bill"],["new","New Ref"],["advance","Advance"],["onaccount","On Account"]];
+async function scanLoadLedgers(){
+  SCAN_LED.msg = "Reading ledgers from Tally...";
+  let r = null;
+  try{ r = await api("/api/scan/ledgers"); }catch(e){ r = {ok:false, message:(e && e.message) || "The app did not answer."}; }
+  if(r && r.ok){ SCAN_LED = {list:r.ledgers||[], groups:r.groups||[], msg:""}; }
+  else SCAN_LED.msg = (r && r.message) || "The ledger list could not be read.";
+}
+function scanLedgerOf(name){ return SCAN_LED.list.find(function(l){ return l.name === name; }) || null; }
+const SCAN_MODES = ["NEFT","RTGS","IMPS","UPI","Cheque","Card","Other"];
+// Narration se mode aur number ka andaza; popup me badla ja sakta hai.
+function scanBankGuess(x){
+  const n = x.narration || "";
+  const chq = n.match(/\b(?:CHQ|CHEQUE)\D{0,8}(\d{4,})/i);
+  x.mode = chq ? "Cheque" : /NEFT/i.test(n) ? "NEFT" : /RTGS/i.test(n) ? "RTGS" : /IMPS/i.test(n) ? "IMPS"
+    : /^UPI/i.test(n) ? "UPI" : /^PCD/i.test(n) ? "Card" : "Other";
+  const utr = n.match(/\b[A-Z]{4}[A-Z0-9]?\d{9,}\b/), upi = n.match(/UPI-(\d{9,})/i), nums = n.match(/\d{9,}/g);
+  x.ino = chq ? chq[1] : utr ? utr[0] : upi ? upi[1] : nums ? nums[nums.length-1] : "";
+  x.idate = x.date || "";
+}
+function scanBankWords(x){ return ((x.mode||"") + " " + (x.ino||"")).trim(); }
+function scanRowReady(x){
+  const l = x.party ? scanLedgerOf(x.party) : null;
+  if(!l || !(x.debit || x.credit)) return false;
+  if(!l.side) return true;
+  if(x.alloc === "against") return (x.picked||[]).length > 0;
+  if(x.alloc === "new" || x.alloc === "advance") return !!(x.ref||"").trim();
+  return x.alloc === "onaccount";
+}
+function scanRefWords(x){
+  const l = scanLedgerOf(x.party);
+  if(!l) return "";
+  if(!l.side) return [l.group, scanBankWords(x)].filter(Boolean).join(" \u00b7 ");
+  if(!scanRowReady(x)) return "Choose the bill reference";
+  if(x.alloc === "against") return "Against Bill: " + x.picked.map(function(b){ return b.bill; }).join(", ") + " \u00b7 " + scanBankWords(x);
+  if(x.alloc === "new") return "New Ref: " + x.ref + " \u00b7 " + scanBankWords(x);
+  if(x.alloc === "advance") return "Advance: " + x.ref + " \u00b7 " + scanBankWords(x);
+  return "On Account \u00b7 " + scanBankWords(x);
+}
+function scanRowBills(x){
+  const l = scanLedgerOf(x.party), amt = x.debit || x.credit || 0;
+  if(!l || !l.side) return [];
+  if(x.alloc === "against") return (x.picked||[]).map(function(b){ return {bill:b.bill, amount:Math.abs(b.amount), type:"Agst Ref"}; });
+  if(x.alloc === "new") return [{bill:x.ref.trim(), amount:amt, type:"New Ref"}];
+  if(x.alloc === "advance") return [{bill:x.ref.trim(), amount:amt, type:"Advance"}];
+  return [{bill:"", amount:amt, type:"On Account"}];
+}
+function scanDialog(){
+  let d = document.querySelector("#scanDlg");
+  if(!d){
+    d = document.createElement("dialog"); d.id = "scanDlg";
+    d.style.cssText = "position:fixed;top:0;right:0;bottom:0;left:auto;margin:0;box-sizing:border-box;width:min(580px,94vw);height:100%;max-height:100%;overflow:auto;border:0;border-left:1px solid var(--brd);padding:18px 20px;background:var(--bg);color:var(--txt)";
+    const st = document.createElement("style"); st.textContent = "#scanDlg::backdrop{background:rgba(0,0,0,.15)}"; document.head.appendChild(st);
+    document.body.appendChild(d);
+  }
+  return d;
+}
+// Popup band hote hi row apne aap tick (poori ho to) ya untick.
+function scanDone(i){
+  const x = SCAN_ROWS[i];
+  x.tick = scanRowReady(x);
+  scanDialog().close();
+  const pv = $("#scanPreview"); if(pv){ pv.classList.add("hide"); pv.innerHTML = ""; }
+  paintScan();
+}
+async function scanPickLedger(i){
+  const d = scanDialog(), x = SCAN_ROWS[i];
+  d.onclose = function(){ x.tick = scanRowReady(x) && (x.tick || d.dataset.changed === "1"); paintScan(); };
+  d.dataset.changed = "";
+  if(!SCAN_LED.list.length){
+    d.innerHTML = '<div class="muted">Reading ledgers from Tally...</div>'; d.showModal();
+    await scanLoadLedgers(); d.close();
+  }
+  d.showModal();
+  const l = x.party ? scanLedgerOf(x.party) : null;
+  if(l) scanRefView(i); else scanListView(i, "");
+}
+function scanHead(i){
+  const x = SCAN_ROWS[i];
+  return '<div style="display:flex;justify-content:space-between;gap:10px"><b>' + esc(x.date||"") + ' \u00b7 ' + (x.debit ? 'Payment ' : 'Receipt ') + esc(inr(x.debit||x.credit||0)) + '</b>'
+    + '<button type="button" class="btn ghost small" data-x>Close</button></div>'
+    + '<div class="muted" style="font-size:12px;margin:4px 0 10px">' + esc(x.narration||"") + '</div>';
+}
+function scanListView(i, q){
+  const d = scanDialog(), x = SCAN_ROWS[i];
+  d.innerHTML = scanHead(i)
+    + '<input class="input" data-q placeholder="Search ledger" autocomplete="off" style="width:100%">'
+    + (SCAN_LED.msg ? '<div style="color:#e0665c;font-size:12.5px;margin-top:6px">'+esc(SCAN_LED.msg)+'</div>' : '')
+    + '<div data-list style="margin-top:8px;max-height:calc(100vh - 260px);overflow:auto"></div>'
+    + '<div class="dlgfoot" style="display:flex;gap:8px;margin-top:10px"><button type="button" class="btn primary small" data-new>+ Create ledger</button>'
+    + (x.party ? '<button type="button" class="btn ghost small" data-clear>Remove ledger</button>' : '') + '</div>';
+  const inp = d.querySelector("[data-q]"), box = d.querySelector("[data-list]");
+  function fill(){
+    const s = inp.value.trim().toLowerCase();
+    const hits = SCAN_LED.list.filter(function(l){ return l.name.toLowerCase().indexOf(s) >= 0; });
+    box.innerHTML = hits.slice(0,100).map(function(l, k){
+      return '<div data-k="'+k+'" tabindex="0" style="display:flex;justify-content:space-between;gap:10px;padding:8px 4px;border-bottom:1px solid var(--brd);cursor:pointer"><b>'+esc(l.name)+'</b><span class="muted">'+esc(l.group||"")+'</span></div>';
+    }).join("") || '<div class="muted" style="padding:8px 4px">No ledger matches. Use + Create ledger.</div>';
+    if(hits.length > 100) box.innerHTML += '<div class="muted" style="padding:6px">'+(hits.length-100)+' more. Type to narrow.</div>';
+    box.querySelectorAll("[data-k]").forEach(function(row){
+      row.onclick = function(){
+        const l = hits[Number(row.dataset.k)];
+        if(x.party !== l.name){ x.party = l.name; scanBankGuess(x); x.alloc = ""; x.picked = []; x.ref = ""; d.dataset.changed = "1"; }
+        scanRefView(i);
+      };
+      row.onkeydown = function(e){ if(e.key === "Enter") row.onclick(); };
+    });
+  }
+  inp.value = q; inp.oninput = fill; fill(); inp.focus();
+  d.querySelector("[data-x]").onclick = function(){ d.close(); };
+  d.querySelector("[data-new]").onclick = function(){ scanNewView(i, inp.value.trim()); };
+  const c = d.querySelector("[data-clear]");
+  if(c) c.onclick = function(){ x.party = ""; x.alloc = ""; x.picked = []; x.ref = ""; scanDone(i); };
+}
+function scanRefView(i){
+  const d = scanDialog(), x = SCAN_ROWS[i], l = scanLedgerOf(x.party);
+  // Payment par creditor ke bill, receipt par debtor ke.
+  const sideOk = (x.debit ? "creditor" : "debtor") === l.side;
+  const bills = sideOk ? (l.bills||[]).filter(function(b){ return b.amount; }) : [];
+  x.picked = x.picked || [];
+  let h = scanHead(i) + '<div style="margin-bottom:8px"><b>'+esc(l.name)+'</b> <span class="muted">'+esc(l.group)+'</span></div>'
+    + (l.side ? '<div style="display:flex;gap:8px;flex-wrap:wrap">'
+    + SCAN_REFS.map(function(p){ return '<button type="button" class="btn small '+(x.alloc===p[0]?'primary':'ghost')+'" data-ref="'+p[0]+'">'+p[1]+'</button>'; }).join("")
+    + '</div>' : '');
+  if(l.side && (!x.alloc || x.alloc === "against")){
+    if(!bills.length) h += '<div class="muted" style="margin-top:10px">No open bill for this party on this side in the last sync. Choose another reference.</div>';
+    else h += '<div style="margin-top:12px;font-weight:600">Open bills</div>';
+    h += bills.map(function(b, k){
+      const on = x.picked.some(function(p){ return p.bill === b.bill; });
+      return '<label style="display:flex;gap:10px;padding:8px 4px;border-bottom:1px solid var(--brd)"><input type="checkbox" data-bill="'+k+'"'+(on?' checked':'')+'>'
+        + '<b style="flex:1">'+esc(b.bill||"(no number)")+'</b><span class="muted">'+esc(b.date||"")+'</span><span>'+esc(inr(Math.abs(b.amount)))+'</span></label>';
+    }).join("");
+    if(x.picked.length){
+      const sum = x.picked.reduce(function(a,b){ return a + Math.abs(b.amount); }, 0), amt = x.debit || x.credit;
+      h += '<div class="muted" style="margin-top:8px;font-size:12.5px">Ticked bills '+esc(inr(sum))+' against '+esc(inr(amt))+(amt > sum ? '. The balance goes On Account.' : '')+'</div>';
+    }
+  }
+  if(l.side && (x.alloc === "new" || x.alloc === "advance"))
+    h += '<input class="input" data-refname placeholder="Reference / bill number" value="'+esc(x.ref||"")+'" style="width:100%;margin-top:10px">';
+  h += '<div style="margin-top:14px;font-weight:600">Bank details</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">'
+    + '<select class="input" data-mode style="background:var(--bg);color:var(--txt)">' + SCAN_MODES.map(function(m){ return '<option'+(x.mode===m?' selected':'')+'>'+m+'</option>'; }).join("") + '</select>'
+    + '<input class="input" data-ino placeholder="Cheque / UTR number" value="'+esc(x.ino||"")+'" style="flex:1;min-width:160px">'
+    + '<input class="input" type="date" data-idate value="'+esc(x.idate||"")+'"></div>';
+  h += '<div class="dlgfoot" style="display:flex;gap:8px;margin-top:12px"><button type="button" class="btn primary small" data-ok'+(scanRowReady(x)?'':' disabled')+'>Done</button>'
+    + '<button type="button" class="btn ghost small" data-back>Change ledger</button></div>';
+  d.innerHTML = h;
+  d.querySelector("[data-x]").onclick = function(){ d.close(); };
+  d.querySelector("[data-back]").onclick = function(){ scanListView(i, ""); };
+  d.querySelector("[data-ok]").onclick = function(){ scanDone(i); };
+  [["mode","mode"],["ino","ino"],["idate","idate"]].forEach(function(p){
+    d.querySelector("[data-"+p[0]+"]").oninput = function(){ x[p[1]] = this.value; d.dataset.changed = "1"; };
+  });
+  d.querySelectorAll("[data-ref]").forEach(function(b){
+    b.onclick = function(){ x.alloc = b.dataset.ref; d.dataset.changed = "1"; scanRefView(i); };
+  });
+  d.querySelectorAll("[data-bill]").forEach(function(c){
+    c.onchange = function(){
+      const b = bills[Number(c.dataset.bill)];
+      x.picked = x.picked.filter(function(p){ return p.bill !== b.bill; });
+      if(c.checked){ x.picked.push(b); x.alloc = "against"; }
+      d.dataset.changed = "1"; scanRefView(i);
+    };
+  });
+  const rn = d.querySelector("[data-refname]");
+  if(rn){
+    rn.oninput = function(){ x.ref = rn.value; d.dataset.changed = "1"; d.querySelector("[data-ok]").disabled = !scanRowReady(x); };
+    rn.focus();
+  }
+}
+function scanNewView(i, name){
+  const d = scanDialog();
+  d.innerHTML = scanHead(i)
+    + '<b>Create ledger in Tally</b>'
+    + '<input class="input" data-name placeholder="Ledger name" value="'+esc(name)+'" style="width:100%;margin-top:10px">'
+    + '<select class="input" data-group style="width:100%;margin-top:10px;background:var(--bg);color:var(--txt)"><option value="">Under which group?</option>'
+    + SCAN_LED.groups.map(function(g){ return '<option>'+esc(g)+'</option>'; }).join("") + '</select>'
+    + '<div data-msg style="font-size:12.5px;margin-top:8px"></div>'
+    + '<div style="display:flex;gap:8px;margin-top:12px"><button type="button" class="btn primary small" data-make>Create</button>'
+    + '<button type="button" class="btn ghost small" data-back>Back</button></div>';
+  d.querySelector("[data-x]").onclick = function(){ d.close(); };
+  d.querySelector("[data-back]").onclick = function(){ scanListView(i, name); };
+  const mk = d.querySelector("[data-make]");
+  mk.onclick = async function(){
+    const msg = d.querySelector("[data-msg]");
+    mk.disabled = true; msg.textContent = "Creating in Tally...";
+    let r = null;
+    try{ r = await api("/api/scan/ledger-create", {name: d.querySelector("[data-name]").value, group: d.querySelector("[data-group]").value}); }
+    catch(e){ r = {ok:false, message:(e && e.message) || "The app did not answer."}; }
+    if(!(r && r.ok)){ mk.disabled = false; msg.style.color = "#e0665c"; msg.textContent = (r && r.message) || "No answer."; return; }
+    SCAN_LED.list.push(r.ledger);
+    const x = SCAN_ROWS[i];
+    x.party = r.ledger.name; scanBankGuess(x); x.alloc = ""; x.picked = []; x.ref = ""; d.dataset.changed = "1";
+    scanRefView(i);
+  };
 }
 function paintScan(){
   const table = $("#scanTable"), btn = $("#scanWrite");
@@ -11142,13 +11377,15 @@ function paintScan(){
     + '<th style="text-align:right">Credit</th><th style="text-align:right">Balance</th><th>Party ledger</th></tr></thead><tbody>';
   SCAN_ROWS.forEach(function(x, i){
     h += '<tr>'
-      + '<td><input type="checkbox" data-scantick="'+i+'"'+(x.tick?' checked':'')+'></td>'
+      + '<td><input type="checkbox" data-scantick="'+i+'"'+(x.tick?' checked':'')+(scanRowReady(x)?'':' disabled')+'></td>'
       + '<td>'+esc(x.date||"—")+'</td>'
       + '<td>'+esc(x.narration||"")+(x.problem?'<div class="muted" style="font-size:11.5px;color:#a5342a">'+esc(x.problem)+'</div>':'')+'</td>'
       + '<td style="text-align:right">'+(x.debit?esc(inr(x.debit)):'')+'</td>'
       + '<td style="text-align:right">'+(x.credit?esc(inr(x.credit)):'')+'</td>'
       + '<td style="text-align:right">'+(x.has_balance?esc(inr(x.balance)):'')+'</td>'
-      + '<td><input class="input" data-scanparty="'+i+'" value="'+esc(x.party||"")+'" placeholder="type the party ledger" style="width:210px"></td>'
+      + '<td><button type="button" class="input" data-scanparty="'+i+'" style="width:220px;text-align:left;cursor:pointer">'
+      + (x.party ? esc(x.party) : '<span class="muted">Select ledger</span>') + '</button>'
+      + (x.party ? '<div class="muted" style="font-size:11.5px;margin-top:4px'+(scanRowReady(x)?'':';color:#e0a030')+'">'+esc(scanRefWords(x))+'</div>' : '') + '</td>'
       + '</tr>';
   });
   h += '</tbody></table>';
@@ -11156,8 +11393,8 @@ function paintScan(){
   table.querySelectorAll("[data-scantick]").forEach(function(b){
     b.onclick = function(){ const i = Number(b.dataset.scantick); SCAN_ROWS[i].tick = b.checked; paintScanBtn(); };
   });
-  table.querySelectorAll("[data-scanparty]").forEach(function(inp){
-    inp.oninput = function(){ const i = Number(inp.dataset.scanparty); SCAN_ROWS[i].party = inp.value; paintScanBtn(); };
+  table.querySelectorAll("[data-scanparty]").forEach(function(btn){
+    btn.onclick = function(){ scanPickLedger(Number(btn.dataset.scanparty)); };
   });
   paintScanBtn();
 }
@@ -11195,7 +11432,7 @@ function paintScanBtn(){
   const ticked = SCAN_ROWS.filter(function(x){ return x.tick; });
   const ready = ticked.filter(function(x){ return (x.party||"").trim() && (x.debit || x.credit); }).length;
   btn.disabled = ready === 0;
-  if(msg) msg.textContent = ticked.length ? (ready + " of " + ticked.length + " ticked rows have a party and an amount.") : "No row ticked.";
+  if(msg) msg.textContent = ticked.length ? (ready + " of " + ticked.length + " ticked rows have a party and an amount.") : "No row ticked. Select a ledger and the row ticks itself.";
   paintScanTotals();
 }
 async function scanWriteRows(confirmed){
@@ -11203,7 +11440,7 @@ async function scanWriteRows(confirmed){
   const bank = (($("#scanBank")||{}).value || "").trim();
   const rows = SCAN_ROWS.filter(function(x){ return x.tick && (x.party||"").trim() && (x.debit || x.credit); })
     .map(function(x){ return {date:x.date, narration:x.narration, debit:x.debit||0, credit:x.credit||0,
-      balance:x.balance||0, has_balance:!!x.has_balance, occ:x.occ||0, party:(x.party||"").trim()}; });
+      balance:x.balance||0, has_balance:!!x.has_balance, occ:x.occ||0, party:(x.party||"").trim(), bills:scanRowBills(x), instrument:x.mode||"", instrument_ref:(x.ino||"").trim(), instrument_date:x.idate||""}; });
   if(!bank){ if(msg) msg.textContent = "Type the bank ledger from Tally first - the statement is the bank's side."; return; }
   if(!rows.length){ if(msg) msg.textContent = "Nothing to check: tick a row and give it a party."; return; }
   let stDr = 0, stCr = 0;

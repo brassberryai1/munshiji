@@ -25,6 +25,10 @@ type scanWriteRow struct {
 	HasBal    bool    `json:"has_balance"`
 	Occ       int     `json:"occ"` // isi statement me pehle aisi hi kitni lines
 	Party     string  `json:"party"`
+	Bills     []phoneBill `json:"bills,omitempty"`
+	Instrument     string `json:"instrument,omitempty"`
+	InstrumentRef  string `json:"instrument_ref,omitempty"`
+	InstrumentDate string `json:"instrument_date,omitempty"`
 }
 
 // scanWriteHandler: POST /api/scan/write {bank_ledger, rows:[...]}
@@ -124,9 +128,10 @@ func scanWriteHandler(w http.ResponseWriter, r *http.Request) {
 			From: "scan", TypedBy: "this PC", TypedAt: nowStamp(), ReceivedAt: nowStamp(),
 			Type: kind, TypeKey: strings.ToLower(kind), Date: row.Date, Party: party,
 			Amount: amount, Narration: row.Narration, Through: "bank", BankLedger: bank,
-			Source: "scan", How: "pc",
+			Source: "scan", How: "pc", Bills: row.Bills,
+			Instrument: row.Instrument, InstrumentRef: row.InstrumentRef, InstrumentDate: row.InstrumentDate,
 		}
-		if _, err := addPhoneEntry(e); err != nil {
+		if err := putScanEntry(e); err != nil {
 			out = append(out, map[string]interface{}{"ok": false, "message": "The row could not be saved: " + err.Error()})
 			failed++
 			continue
@@ -178,4 +183,26 @@ func absFloat(v float64) float64 {
 		return -v
 	}
 	return v
+}
+
+// putScanEntry: wahi statement line pehle refuse hui thi aur ab party ya
+// reference badla hai to purani (bina likhi) entry badal do - warna likhne
+// wala raasta "entry badal gayi" kehkar har baar mana karta.
+func putScanEntry(e phoneEntry) error {
+	phoneInboxMu.Lock()
+	in := loadPhoneInboxLocked()
+	for i, old := range in.Entries {
+		if old.ID == e.ID {
+			var err error
+			if old.WrittenVoucher == "" && old.WrittenAt == "" && !old.Done && !old.RemovedOnPC && !old.RemovedOnPhone {
+				in.Entries[i] = e
+				err = savePhoneInbox(in)
+			}
+			phoneInboxMu.Unlock()
+			return err
+		}
+	}
+	phoneInboxMu.Unlock()
+	_, err := addPhoneEntry(e)
+	return err
 }

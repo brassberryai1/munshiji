@@ -752,6 +752,19 @@ func writeVoucherXML(company string, e phoneEntry, vchType, contra, party string
 			msg = msg[:cut] + billAllocXML(e.Bills, e.Amount, sign) + msg[cut:]
 		}
 	}
+	// Scan ki entry: bank line par instrument (NEFT / cheque, number, date).
+	if e.From == "scan" && e.Instrument != "" {
+		a := a1
+		if !strings.EqualFold(vchType, "Receipt") {
+			a = a2
+		}
+		if at := strings.Index(msg, "<LEDGERNAME>"+xesc(contra)+"</LEDGERNAME>"); at >= 0 {
+			if end := strings.Index(msg[at:], "</AMOUNT>"); end >= 0 {
+				cut := at + end + len("</AMOUNT>")
+				msg = msg[:cut] + bankAllocXML(e, vchType, party, d, a) + msg[cut:]
+			}
+		}
+	}
 	sv := ""
 	if company != "" {
 		sv = "<STATICVARIABLES><SVCURRENTCOMPANY>" + xesc(company) + "</SVCURRENTCOMPANY></STATICVARIABLES>"
@@ -1563,3 +1576,26 @@ func writeProbeHandler(w http.ResponseWriter, r *http.Request) {
 // four call sites keep compiling, and it does nothing - a path that only exists
 // behind a build tag is still a path, so the path itself is gone.
 func autoWriteEntry(e phoneEntry) {}
+
+// bankAllocXML: Tally ki bank allocation - transaction type, number, date.
+func bankAllocXML(e phoneEntry, vchType, party, day string, amt float64) string {
+	kind := "Others"
+	switch e.Instrument {
+	case "Cheque":
+		kind = "Cheque"
+	case "Card":
+		kind = "Card"
+	case "NEFT", "RTGS", "IMPS":
+		if strings.EqualFold(vchType, "Receipt") {
+			kind = "Inter Bank Transfer"
+		} else {
+			kind = "e-Fund Transfer"
+		}
+	}
+	idate := day
+	if x := ymd(e.InstrumentDate); len(x) == 8 {
+		idate = x
+	}
+	return fmt.Sprintf("<BANKALLOCATIONS.LIST><DATE>%s</DATE><INSTRUMENTDATE>%s</INSTRUMENTDATE><TRANSACTIONTYPE>%s</TRANSACTIONTYPE><INSTRUMENTNUMBER>%s</INSTRUMENTNUMBER><PAYMENTFAVOURING>%s</PAYMENTFAVOURING><AMOUNT>%.2f</AMOUNT></BANKALLOCATIONS.LIST>",
+		day, idate, kind, xesc(e.InstrumentRef), xesc(party), amt)
+}
