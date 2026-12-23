@@ -244,10 +244,19 @@ func recentVouchers(vs []VoucherFull) []map[string]interface{} {
 	n := len(vs)
 	for i := n - 1; i >= 0 && len(out) < 8; i-- {
 		v := vs[i]
-		out = append(out, map[string]interface{}{
-			"date": v.Date, "type": v.Type, "no": v.No,
+		// 1.302: the same shape the live snapshot sends - date_iso and the
+		// voucher's own lines - so the demo page proves what the real one does.
+		row := map[string]interface{}{
+			"date": v.Date, "date_iso": v.DateISO, "type": v.Type, "no": v.No,
 			"party": v.Party, "amount": v.Amount,
-		})
+		}
+		if len(v.Ledgers) > 0 {
+			row["ledgers"] = v.Ledgers
+		}
+		if len(v.Items) > 0 {
+			row["items"] = v.Items
+		}
+		out = append(out, row)
 	}
 	return out
 }

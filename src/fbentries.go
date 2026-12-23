@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 )
@@ -82,38 +83,63 @@ func fbDocID(name string) string {
 }
 
 // fbListPending: cloud me jo entries abhi bhi "pending" hain.
+//
+// 1.317: pehle ye ek hi request thi - pageSize=100, koi order, koi agla
+// page nahi. Firestore documents ko naam ke kram me deta hai aur 100 par rok
+// deta hai, isliye ek baar collection 100 se badh gayi to nayi entries us
+// window se bahar reh jaati thin - PC ki nazar "kuch nahi mila" kehti thi
+// jabki entry cloud me thi. Ab poora collection page-dar-page padha jaata
+// hai, aur jitne documents dekhe wo ginti bhi wapas aati hai.
 func fbListPending(tok, project string) ([]fbDoc, error) {
-	u := "https://firestore.googleapis.com/v1/projects/" + project +
-		"/databases/(default)/documents/entries?pageSize=100"
-	req, err := http.NewRequest("GET", u, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Authorization", "Bearer "+tok)
-	resp, err := (&http.Client{Timeout: 30 * time.Second}).Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("the cloud could not be reached: %v", err)
-	}
-	defer resp.Body.Close()
-	b, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
-	if resp.StatusCode == 404 {
-		return nil, nil // abhi koi entry nahi
-	}
-	if resp.StatusCode/100 != 2 {
-		return nil, fmt.Errorf("the cloud refused the list: %s", strings.TrimSpace(string(b)))
-	}
-	var out struct {
-		Documents []fbDoc `json:"documents"`
-	}
-	if err := json.Unmarshal(b, &out); err != nil {
-		return nil, fmt.Errorf("the cloud sent something unexpected")
-	}
 	keep := []fbDoc{}
-	for _, d := range out.Documents {
-		if fbFieldStr(d, "status") == "pending" {
-			keep = append(keep, d)
+	token := ""
+	seen := 0
+	for page := 0; page < 12; page++ {
+		u := "https://firestore.googleapis.com/v1/projects/" + project +
+			"/databases/(default)/documents/entries?pageSize=300"
+		if token != "" {
+			u += "&pageToken=" + url.QueryEscape(token)
+		}
+		req, err := http.NewRequest("GET", u, nil)
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("Authorization", "Bearer "+tok)
+		resp, err := (&http.Client{Timeout: 30 * time.Second}).Do(req)
+		if err != nil {
+			return nil, fmt.Errorf("the cloud could not be reached: %v", err)
+		}
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+		resp.Body.Close()
+		if resp.StatusCode == 404 {
+			rxSeenSet(seen)
+			return keep, nil // abhi koi entry nahi
+		}
+		if resp.StatusCode/100 != 2 {
+			return nil, fmt.Errorf("the cloud refused the list: %s", strings.TrimSpace(string(b)))
+		}
+		var out struct {
+			Documents     []fbDoc `json:"documents"`
+			NextPageToken string  `json:"nextPageToken"`
+		}
+		if err := json.Unmarshal(b, &out); err != nil {
+			return nil, fmt.Errorf("the cloud sent something unexpected")
+		}
+		for _, d := range out.Documents {
+			seen++
+			switch fbFieldStr(d, "status") {
+			case "pending", "edit_pending", "delete_pending":
+				// 1.260: phone se aaya edit ya delete bhi isi raaste aata hai -
+				// dukaan ke bahar se bhi, WiFi ki zaroorat nahi.
+				keep = append(keep, d)
+			}
+		}
+		token = out.NextPageToken
+		if token == "" || len(out.Documents) == 0 {
+			break
 		}
 	}
+	rxSeenSet(seen)
 	return keep, nil
 }
 
@@ -170,9 +196,47 @@ func fbPullEntries() (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	// 1.316: har look par ginti naye sire se - jo abhi khol nahi paaye, wahi
+	// screen par dikhein.
+	rxUnopenedReset()
 	n := 0
 	for _, d := range docs {
 		id := fbDocID(d.Name)
+		// 1.260: phone ne edit ya delete bheja hai (band lifafe me).
+		if st := fbFieldStr(d, "status"); st == "edit_pending" || st == "delete_pending" {
+			blob := fbFieldStr(d, "blob")
+			if blob == "" {
+				fbPatchEntry(tok, k.ProjectID, id, map[string]string{"status": "applied_" + st, "note": "the phone sent no sealed change"})
+				continue
+			}
+			plain, derr := decryptPairBlob(blob)
+			if derr != nil {
+				logSync("Cloud change " + id + ": " + derr.Error())
+				rxUnopenedAdd(derr.Error())
+				continue
+			}
+			var m map[string]interface{}
+			if json.Unmarshal(plain, &m) != nil {
+				logSync("Cloud change " + id + ": the opened envelope was not readable")
+				continue
+			}
+			target := "fb-" + str(m["entry_id"])
+			out := applyPhoneChange(st, target, m)
+			note := ""
+			if out != nil {
+				if b, _ := out["message"].(string); b != "" {
+					note = b
+				}
+			}
+			fbPatchEntry(tok, k.ProjectID, id, map[string]string{
+				"status": "applied_" + st, "pc_at": nowStamp(), "note": note,
+			})
+			if okv, _ := out["ok"].(bool); okv {
+				n++
+				say("Phone change applied from the cloud:", st, note)
+			}
+			continue
+		}
 		var lines []phoneLine
 		if raw := fbFieldStr(d, "lines"); raw != "" {
 			json.Unmarshal([]byte(raw), &lines)
@@ -183,6 +247,7 @@ func fbPullEntries() (int, error) {
 			plain, derr := decryptPairBlob(blob)
 			if derr != nil {
 				logSync("Cloud entry " + id + ": " + derr.Error())
+				rxUnopenedAdd(derr.Error())
 				continue
 			}
 			var m map[string]interface{}

@@ -364,6 +364,11 @@ func fbPush() error {
 		"ledgers":   strconv.Itoa(len(meta.TrialBalance)),
 		"synced_at": stamp,
 		"version":   AppVersion,
+		// 1.231: kaun-kaun se hisse is snapshot me hain, aur poora hai ya
+		// nahi. Phone inhi par faisla karta hai ki naya generation le ya
+		// pichhla poora hi dikhaye.
+		"sections":  fbSectionsOf(raw),
+		"complete":  "1",
 	}
 	if len(chunks) == 0 {
 		fields["json"] = string(raw)
@@ -388,6 +393,24 @@ func fbPush() error {
 	return nil
 }
 
+// fbSectionsOf: snapshot me kaun-kaun se hisse hain, comma se. Phone isi
+// list se "ye hissa is copy me nahi hai" likhta hai - chhupata nahi.
+func fbSectionsOf(raw []byte) string {
+	var m map[string]interface{}
+	if json.Unmarshal(raw, &m) != nil {
+		return ""
+	}
+	want := []string{"dash", "trial_balance", "ledger_openings", "vouchers", "recent_vouchers",
+		"balance_sheet", "pnl", "cash_bank", "cash_bank_open_close", "parties", "stock"}
+	var have []string
+	for _, k := range want {
+		if v, ok := m[k]; ok && v != nil {
+			have = append(have, k)
+		}
+	}
+	return strings.Join(have, ",")
+}
+
 func fbNote(ok bool, msg string) {
 	st.mu.Lock()
 	st.settings.FBLastOK = ok
@@ -402,8 +425,11 @@ func fbNote(ok bool, msg string) {
 func fbPushAsync() {
 	st.mu.Lock()
 	on := st.settings.FBOn
+	hold := st.settings.FBHold
 	st.mu.Unlock()
-	if !on {
+	// 1.231: sync ke baad bhejna pehle jaisa chalta rahega. Sirf tab rukta hai
+	// jab woh khud roke (fb_hold). Snapshot wala bhejna isse alag hai.
+	if !on || hold {
 		return
 	}
 	go func() {
@@ -421,6 +447,7 @@ func fbHandler(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			Action     string `json:"action"`
 			On         bool   `json:"on"`
+			Hold       bool   `json:"hold"`
 			Project    string `json:"project"`
 			APIKey     string `json:"api_key"`
 			AuthDomain string `json:"auth_domain"`
@@ -433,6 +460,7 @@ func fbHandler(w http.ResponseWriter, r *http.Request) {
 		case "save":
 			st.mu.Lock()
 			s := st.settings
+			s.FBHold = in.Hold
 			s.FBProject = strings.TrimSpace(in.Project)
 			s.FBApiKey = strings.TrimSpace(in.APIKey)
 			s.FBAuthDomain = strings.TrimSpace(in.AuthDomain)
@@ -505,10 +533,16 @@ func fbHandler(w http.ResponseWriter, r *http.Request) {
 		keyThere = true
 	}
 	eff, fromDefaults := fbEffective()
+	// 1.241: PC kis naam se cloud me likhta hai - wahi email screen par, taaki
+	// phone ke account se milaya ja sake bina kisi fail hone ka intezaar.
+	keyEmail := ""
+	if k, err := fbLoadKey(); err == nil {
+		keyEmail = k.ClientEmail
+	}
 	writeJSON(w, map[string]interface{}{
 		"on": s.FBOn, "project": eff["projectId"], "api_key": eff["apiKey"],
 		"auth_domain": eff["authDomain"], "app_id": eff["appId"], "sender_id": eff["messagingSenderId"],
-		"key_path": fbKeyPath(), "key_there": keyThere, "from_defaults": fromDefaults,
+		"key_path": fbKeyPath(), "key_there": keyThere, "key_email": keyEmail, "from_defaults": fromDefaults,
 		"last_at": s.FBLastAt, "last_ok": s.FBLastOK, "last_msg": s.FBLastMsg,
 	})
 }

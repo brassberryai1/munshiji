@@ -50,6 +50,24 @@ func daybookOnDayXML(day string) string {
 </ENVELOPE>`, sv)
 }
 
+// daybookPlainXML: wahi Day Book, bina EXPLODEFLAG ke. Isse pata chalta hai
+// ki item lines kisme aati hain - explode wale jawab me ya saade me.
+func daybookPlainXML(day string) string {
+	sv := "<STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT>"
+	if CUR_COMPANY != "" {
+		sv += "<SVCURRENTCOMPANY>" + xesc(CUR_COMPANY) + "</SVCURRENTCOMPANY>"
+	}
+	d := xesc(tallyDate(day))
+	sv += `<SVCURRENTDATE TYPE="Date">` + d + `</SVCURRENTDATE>`
+	sv += `<SVFROMDATE TYPE="Date">` + d + `</SVFROMDATE>`
+	sv += `<SVTODATE TYPE="Date">` + d + `</SVTODATE>`
+	sv += "</STATICVARIABLES>"
+	return fmt.Sprintf(`<ENVELOPE>
+<HEADER><VERSION>1</VERSION><TALLYREQUEST>Export</TALLYREQUEST><TYPE>Data</TYPE><ID>DayBook</ID></HEADER>
+<BODY><DESC>%s</DESC></BODY>
+</ENVELOPE>`, sv)
+}
+
 // dayBookRangeXML: poora period, ek hi request me - SVCURRENTDATE ke bina.
 // 1.139: jab Tally apni date range nahi maanta (probe me us din ke bahar ke
 // voucher aa jaate hain), din-dar-din chalna bekaar hai: har request poora

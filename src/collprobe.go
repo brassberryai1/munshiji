@@ -33,9 +33,9 @@ func voucherCollectionXML(fromDay, toDay string) string {
 <TDL><TDLMESSAGE>
 <COLLECTION NAME="MunshiVouchers" ISMODIFY="No">
 <TYPE>Voucher</TYPE>
-<FETCH>Date,VoucherTypeName,VoucherNumber,PartyLedgerName,Amount,Narration,Reference,ReferenceDate,PartyGSTIN,DispatchThrough,Destination,EwayBillNo,LRNo,DueDate</FETCH>
+<FETCH>Date,VoucherTypeName,VoucherNumber,PartyLedgerName,Amount,Narration,Reference,PartyGSTIN,DispatchThrough,Destination,EwayBillNo,LRNo,DueDate</FETCH>
 <FETCH>AllLedgerEntries.LedgerName,AllLedgerEntries.Amount,AllLedgerEntries.IsDeemedPositive</FETCH>
-<FETCH>AllInventoryEntries.StockItemName,AllInventoryEntries.BilledQty,AllInventoryEntries.Rate,AllInventoryEntries.Amount,AllInventoryEntries.HSNCode</FETCH>
+<FETCH>AllInventoryEntries.StockItemName,AllInventoryEntries.BilledQty,AllInventoryEntries.Rate,AllInventoryEntries.Amount,AllInventoryEntries.HSNCode,AllInventoryEntries.ActualQty,AllInventoryEntries.BatchAllocations.GodownName</FETCH>
 </COLLECTION>
 </TDLMESSAGE></TDL></DESC></BODY></ENVELOPE>`
 }

@@ -16,6 +16,19 @@ import "strings"
 
 var VCH_DEDUP int
 
+// voucherIdentity: Tally ki apni pehchaan, agar usne bheji ho. GUID pehle
+// (naam badalne par bhi wahi rehta hai), phir ALTERID. Na ho to khaali - aur
+// tab date|number|type hi pehchan hai.
+func voucherIdentity(r map[string]string) string {
+	if g := strings.TrimSpace(pick(r, "guid", "voucherguid")); g != "" {
+		return "guid:" + strings.ToLower(g)
+	}
+	if a := strings.TrimSpace(pick(r, "alterid", "voucheralterid")); a != "" && a != "0" {
+		return "alter:" + a
+	}
+	return ""
+}
+
 func dedupDayBook(rows []map[string]string) ([]map[string]string, int) {
 	before := len(rows)
 	rows = dedupVouchers(rows)
@@ -27,6 +40,19 @@ func dedupDayBook(rows []map[string]string) ([]map[string]string, int) {
 	dropped := 0
 	for _, r := range rows {
 		no := strings.TrimSpace(pick(r, "vouchernumber", "voucher_number", "vno"))
+		// 1.228: jahan Tally ne apni pehchaan (GUID / ALTERID) bheji ho, wahi
+		// pehchan hai - date, number aur type ka jod do voucher ko ek maan
+		// sakta hai jabki wo do hain (ek hi din, ek hi number).
+		if id := voucherIdentity(r); id != "" {
+			key := "id|" + id
+			if seen[key] {
+				dropped++
+				continue
+			}
+			seen[key] = true
+			out = append(out, r)
+			continue
+		}
 		if no == "" {
 			out = append(out, r)
 			continue

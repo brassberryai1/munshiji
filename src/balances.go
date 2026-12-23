@@ -16,9 +16,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -149,14 +151,17 @@ func numOf(s string) (float64, bool) {
 func parseLedgerBalances(xml string) []ledgerBal {
 	var out []ledgerBal
 	seen := map[string]bool{}
-	add := func(name, group string, amount float64, dr bool) {
+	// 1.230: opening bhi isi block se - pehle sirf closing padhi jaati thi aur
+	// struct ka Opening khaali rehta tha, isliye opening kisi screen tak
+	// pahunch hi nahi sakti thi.
+	add := func(name, group, opening string, amount float64, dr bool) {
 		name = strings.TrimSpace(unescapeXML(name))
 		group = strings.TrimSpace(unescapeXML(group))
 		if name == "" || seen[strings.ToLower(name)] {
 			return
 		}
 		seen[strings.ToLower(name)] = true
-		out = append(out, ledgerBal{Name: name, Group: strings.TrimSpace(group), Balance: amount, Dr: dr})
+		out = append(out, ledgerBal{Name: name, Group: strings.TrimSpace(group), Balance: amount, Dr: dr, Opening: strings.TrimSpace(unescapeXML(opening))})
 	}
 
 	// (1) LEDGER blocks
@@ -170,8 +175,12 @@ func parseLedgerBalances(xml string) []ledgerBal {
 		}
 		group := tagVal(blk, "PARENT")
 		cb := tagVal(blk, "CLOSINGBALANCE")
+		ob := tagVal(blk, "OPENINGBALANCE")
+		if strings.TrimSpace(ob) == "" {
+			ob = tagVal(blk, "OPENINGBAL")
+		}
 		if amt, ok := numOf(cb); ok {
-			add(name, group, amt, sideOfAmount(cb, amt))
+			add(name, group, ob, amt, sideOfAmount(cb, amt))
 		}
 	}
 	if len(out) > 0 {
@@ -189,12 +198,12 @@ func parseLedgerBalances(xml string) []ledgerBal {
 			}
 			if a := tagVal(blk, "DSPCLAMT"); a != "" {
 				if v, ok := numOf(a); ok {
-					add(n, "", v, sideOfAmount(a, v))
+					add(n, "", "", v, sideOfAmount(a, v))
 					continue
 				}
 			}
 			if i < len(amts) && amts[i].ok {
-				add(n, "", amts[i].v, amts[i].dr)
+				add(n, "", "", amts[i].v, amts[i].dr)
 			}
 		}
 		if len(out) > 0 {
@@ -204,7 +213,7 @@ func parseLedgerBalances(xml string) []ledgerBal {
 	names := dspNames(xml)
 	for i := 0; i < len(names) && i < len(amts); i++ {
 		if amts[i].ok {
-			add(names[i], "", amts[i].v, amts[i].dr)
+			add(names[i], "", "", amts[i].v, amts[i].dr)
 		}
 	}
 	return out
@@ -380,48 +389,347 @@ func saveBalState(st balState) {
 	}
 }
 
-
 // LEDGER_OPENINGS: Tally ke apne opening, naam ke chhote roop par. 1.205:
 // sawaal wahi ek shakal, jawab jahan bhi mile - dump hamesha.
 var LEDGER_OPENINGS = map[string]string{}
 
+// 1.224: ledger ki Tally pehchaan (MasterID) - naam se zyada bharosa isi par.
+var LEDGER_IDS = map[string]string{}
+
+// 1.227: har ledger ka closing aur uske opening ka source.
+var LEDGER_CLOSINGS = map[string]string{}
+var LEDGER_SRC = map[string]string{}
+
+// 1.219: naam ka ek hi roop - chhote akshar, ek se zyada space ek, shuru ka
+// "M/s" hata, aakhir ke space/dot hata. Isi roop par opening milti hai, taaki
+// sirf spacing ke farak se opening chhup na jaye.
+func openingKey(name string) string {
+	s := strings.ToLower(strings.TrimSpace(name))
+	s = strings.Join(strings.Fields(s), " ")
+	s = strings.TrimSpace(strings.TrimPrefix(s, "m/s"))
+	s = strings.TrimRight(s, ". ")
+	return s
+}
+
+// 1.219: agar is sync me Tally ne opening nahi di, purani copy bachi rahe -
+// achhi copy ko found=false se kabhi nahi badalte.
+var OPENINGS_CARRIED = 0
+
+// 1.228: ek ledger ka opening do jagah se aa sakta hai - uske apne row ke
+// "openingbalance" field se, ya opening wali alag read se (jo naam ke ek hi
+// roop par rakhi jaati hai). Dono jagah na mile to opening bheja hi nahi gaya
+// - aur wo baat screen par likhni chahiye, 0 dikhana galat hai.
+func openingForRow(r map[string]string) (string, bool) {
+	if t := strings.TrimSpace(pick(r, "openingbalance", "opening_balance", "openingbal")); t != "" {
+		return t, true
+	}
+	if k := openingKey(pick(r, "name", "ledgername")); k != "" {
+		if t, ok := LEDGER_OPENINGS[k]; ok && strings.TrimSpace(t) != "" {
+			return strings.TrimSpace(t), true
+		}
+	}
+	return "", false
+}
+
 // fetchLedgerOpenings: opening naam se maango (TDL FETCH, phir NATIVEMETHOD),
 // jawab debug folder me dump karo, aur jo mile wo map me rakho. Return: kitne.
-func fetchLedgerOpenings() int {
-	LEDGER_OPENINGS = map[string]string{}
-	// DHYAN: ledgerCollRequest() sirf CLOSINGBALANCE maangta hai. Opening
-	// naam se maangna padta hai, warna Tally bhejta hi nahi - yahi galti thi.
-	reqs := []string{
-		collExport("HisabLedgerBalances", "Ledger", "NAME,PARENT,OPENINGBALANCE,CLOSINGBALANCE"),
-		collExportNative("HisabLedgerBalances", "Ledger", []string{"Name", "Parent", "OpeningBalance", "ClosingBalance"}),
-	}
-	for i, rq := range reqs {
-		r2, e2 := tallyPostQuiet(rq, "text/xml", 12*time.Second)
-		dumpLedgerRangeReply(20+i, rq, r2)
-		if e2 != nil || strings.TrimSpace(r2) == "" {
+// parseLedgerReply: jawab se naam, opening, closing aur MasterID.
+func parseLedgerReply(resp string) (open, close map[string]string, ids map[string]string) {
+	open, close, ids = map[string]string{}, map[string]string{}, map[string]string{}
+	c2, _ := sanitizeXML(resp)
+	for _, blk := range tagBlocks(c2, "LEDGER") {
+		n := strings.TrimSpace(unescapeXML(attrVal(blk, "NAME")))
+		if n == "" {
+			n = strings.TrimSpace(unescapeXML(tagVal(blk, "NAME")))
+		}
+		if n == "" {
 			continue
 		}
-		c2, _ := sanitizeXML(r2)
-		for _, blk := range tagBlocks(c2, "LEDGER") {
-			n := strings.TrimSpace(unescapeXML(attrVal(blk, "NAME")))
-			if n == "" {
-				n = strings.TrimSpace(unescapeXML(tagVal(blk, "NAME")))
-			}
-			if n == "" {
-				continue
-			}
-			if ob := strings.TrimSpace(unescapeXML(tagVal(blk, "OPENINGBALANCE"))); ob != "" {
-				LEDGER_OPENINGS[strings.ToLower(n)] = ob
-			}
+		k := openingKey(n)
+		LEDGER_DISPLAY_NAME[k] = n
+		// 1.228: kuch Tally build field ko OPENINGBAL kehte hain. Doosre
+		// parser me ye pehle se chalta tha; isi raaste me nahi, aur opening
+		// isi raaste se aati hai.
+		if ob := strings.TrimSpace(unescapeXML(tagVal(blk, "OPENINGBALANCE"))); ob != "" {
+			open[k] = ob
+		} else if ob := strings.TrimSpace(unescapeXML(tagVal(blk, "OPENINGBAL"))); ob != "" {
+			open[k] = ob
 		}
-		if len(LEDGER_OPENINGS) > 0 {
-			logSync(fmt.Sprintf("Balances: Tally sent an opening for %d ledgers", len(LEDGER_OPENINGS)))
-			return len(LEDGER_OPENINGS)
+		if cb := strings.TrimSpace(unescapeXML(tagVal(blk, "CLOSINGBALANCE"))); cb != "" {
+			close[k] = cb
+		}
+		if mid := strings.TrimSpace(unescapeXML(tagVal(blk, "MASTERID"))); mid != "" {
+			ids[k] = mid
 		}
 	}
-	logSync("Balances: Tally sent no opening for any ledger (both request shapes tried, replies dumped)")
-	return 0
+	return
 }
+
+// fetchLedgerOpenings: 1.227 - do pass.
+//
+//	Pass A: bina date (ledger master ka books-beginning opening).
+//	Pass B: period ki date ke saath (period opening aur closing).
+//
+// Period opening mile to wahi, warna master wali - aur har ledger ke saath
+// likha jaata hai ki figure kahan se aaya. Kuch bhi ulta nahi palta jaata:
+// side Tally ke apne "Dr"/"Cr" suffix se, warna ISDEEMEDPOSITIVE se, warna
+// "side not sent".
+// OPENING_ATTEMPTS: har opening read ne kya kaha - screen isi ko apne shabdon
+// me likhti hai, taaki "no opening" ka matlab pata chale.
+var OPENING_ATTEMPTS []string
+
+func fetchLedgerOpenings() int {
+	OPENING_ATTEMPTS = nil
+	LEDGER_OPENINGS = map[string]string{}
+	LEDGER_IDS = map[string]string{}
+	LEDGER_CLOSINGS = map[string]string{}
+	LEDGER_SRC = map[string]string{}
+
+	ask := func(label, req string) (map[string]string, map[string]string, map[string]string, bool) {
+		r2, e2 := tallyPostQuiet(req, "text/xml; charset=utf-8", 25*time.Second)
+		if e2 != nil || strings.TrimSpace(r2) == "" {
+			if e2 != nil {
+				logSync("Openings: " + label + " - no answer (" + firstChars(e2.Error(), 100) + ")")
+				OPENING_ATTEMPTS = append(OPENING_ATTEMPTS, label+" did not answer ("+firstChars(e2.Error(), 60)+")")
+			} else {
+				logSync("Openings: " + label + " - empty answer")
+				OPENING_ATTEMPTS = append(OPENING_ATTEMPTS, label+" answered with nothing")
+			}
+			return nil, nil, nil, false
+		}
+		o, c, i := parseLedgerReply(r2)
+		if len(o) == 0 && len(c) == 0 {
+			if n := parseLedgerJSONOpenings(r2); n > 0 {
+				o = map[string]string{}
+				for k, v := range LEDGER_OPENINGS {
+					o[k] = v
+				}
+				for k, v := range LEDGER_IDS {
+					i[k] = v
+				}
+			}
+		}
+		logSync(fmt.Sprintf("Openings: %s - %d ledgers with an opening, %d with a closing", label, len(o), len(c)))
+		return o, c, i, true
+	}
+
+	// Pass A - master opening, koi date nahi.
+	masterOpen, _, masterIDs, masterOK := ask("master opening (no dates)", ledgerNoDateRequest())
+
+	// Pass B - period opening/closing, date ke saath.
+	periodOpen, periodClose, periodIDs, periodOK := ask("period opening and closing (with dates)",
+		collExportDoc("Ledgers", "Ledger", []string{"Name", "Parent", "OpeningBalance", "ClosingBalance", "MasterID", "AlterID"}))
+
+	// Agar dono khaali rahe to baaki shakal bhi aazmao.
+	if (!masterOK || len(masterOpen) == 0) && (!periodOK || len(periodOpen) == 0) {
+		for _, alt := range []struct{ label, req string }{
+			{"collection + FETCH", collExport("HisabLedgerBalances", "Ledger", "NAME,PARENT,OPENINGBALANCE,CLOSINGBALANCE")},
+			{"collection + NATIVEMETHOD", collExportNative("HisabLedgerBalances", "Ledger", []string{"Name", "Parent", "OpeningBalance", "ClosingBalance", "MasterID", "AlterID"})},
+			{"FETCHLIST object export", ledgerFetchListRequest()},
+			{"JSON reply", ledgerJsonRequest()},
+		} {
+			o, c, i, ok := ask(alt.label, alt.req)
+			if ok && (len(o) > 0 || len(c) > 0) {
+				if periodOpen == nil {
+					periodOpen = o
+				}
+				if periodClose == nil {
+					periodClose = c
+				}
+				if periodIDs == nil {
+					periodIDs = i
+				}
+				break
+			}
+		}
+	}
+
+	// Period opening pehle, phir master. Source har ledger ke saath.
+	for k, v := range masterOpen {
+		LEDGER_OPENINGS[k] = v
+		LEDGER_SRC[k] = "master (no dates)"
+	}
+	for k, v := range periodOpen {
+		LEDGER_OPENINGS[k] = v
+		LEDGER_SRC[k] = "period (with dates)"
+	}
+	for k, v := range periodClose {
+		LEDGER_CLOSINGS[k] = v
+	}
+	for k, v := range masterIDs {
+		LEDGER_IDS[k] = v
+	}
+	for k, v := range periodIDs {
+		LEDGER_IDS[k] = v
+	}
+	best := "none answered"
+	switch {
+	case len(periodOpen) > 0:
+		best = "the dated read"
+	case len(masterOpen) > 0:
+		best = "the no-date master read"
+	}
+	if n := len(LEDGER_OPENINGS); n > 0 {
+		logSync(fmt.Sprintf("Openings: %d ledgers have an opening - %s carried it", n, best))
+	}
+	return len(LEDGER_OPENINGS)
+}
+
+// carryOpeningsFromSaved: is sync me opening nahi mili to pichhli saved copy
+// ki openings wapas laao. Sirf wahi rows jinka opening Tally ne diya tha.
+func carryOpeningsFromSaved() int {
+	raw, err := os.ReadFile(filepath.Join(BASE_DIR, PRIVATE_DIR, OUT_FILE))
+	if err != nil {
+		return 0
+	}
+	var doc struct {
+		Openings []OpeningRow `json:"ledger_openings"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return 0
+	}
+	n := 0
+	for _, r := range doc.Openings {
+		if !r.Found || strings.TrimSpace(r.Name) == "" {
+			continue
+		}
+		v := math.Abs(r.Opening)
+		if strings.EqualFold(strings.TrimSpace(r.Side), "Cr") {
+			v = -v
+		}
+		k := openingKey(r.Name)
+		if _, ok := LEDGER_OPENINGS[k]; ok {
+			continue
+		}
+		LEDGER_OPENINGS[k] = strconv.FormatFloat(v, 'f', 2, 64)
+		LEDGER_DISPLAY_NAME[k] = r.Name
+		if strings.TrimSpace(r.ID) != "" {
+			LEDGER_IDS[k] = r.ID
+		}
+		n++
+	}
+	OPENINGS_CARRIED = n
+	return n
+}
+
+// ledgerOpeningRows: har ledger ka opening. Pehle wo ledgers jo balances wali
+// read me aaye (group ke saath), phir koi ledger jo sirf opening wali read me
+// aaya ho - wo bhi chhootna nahi chahiye.
+func ledgerOpeningRows(rows []map[string]string) []OpeningRow {
+	out := make([]OpeningRow, 0, len(rows)+8)
+	seen := map[string]bool{}
+	for _, r := range rows {
+		rname := strings.TrimSpace(r["name"])
+		key := openingKey(rname)
+		if key == "" || seen[key] {
+			continue
+		}
+		seen[key] = true
+		// 1.230: balance wali rows group ko "parent" me rakhti hain, opening
+		// wali "group" me - dono dekhe jaate hain.
+		grp := strings.TrimSpace(pick(r, "group", "parent", "parentgroup", "primarygroup"))
+		if grp == "" {
+			if g, ok := LEDGER_PARENT[key]; ok {
+				grp = strings.TrimSpace(g)
+			}
+		}
+		or := OpeningRow{Name: rname, Group: grp, ID: LEDGER_IDS[key], Source: "not fetched from Tally"}
+		// 10:50pm: opening do jagah se aa sakta hai - ledger row ke apne
+		// "openingbalance" field se, ya opening wali alag read se. Pehle row.
+		if raw := strings.TrimSpace(r["openingbalance"]); raw != "" {
+			if v, side, explicit, ok := parseOpeningEx(raw); ok {
+				or.Found, or.Opening, or.Side = true, math.Abs(v), side
+				or.SideFrom = sideFromWord(explicit)
+				or.Source = "Tally's own opening balance"
+			}
+		}
+		if raw, ok := LEDGER_OPENINGS[key]; ok && !or.Found {
+			// 1.230: yahan bhi wahi suffix-wala parser - "439000.00 Dr" bhi
+			// padha jaaye, plain number bhi.
+			if v, side, explicit, ok := parseOpeningEx(raw); ok {
+				or.Found = true
+				or.Opening = math.Abs(v)
+				or.Side = side
+				or.SideFrom = sideFromWord(explicit)
+				or.Source = "Tally's own opening balance"
+			}
+		}
+		if or.Found && OPENINGS_CARRIED > 0 && LEDGER_OPENINGS[key] != "" {
+			or.Source = "Tally's own opening balance, kept from the last sync that fetched it"
+		}
+		out = append(out, or)
+	}
+	for k, raw := range LEDGER_OPENINGS {
+		if seen[k] {
+			continue
+		}
+		// 1.227: Tally "439000.00 Dr" bhejta hai - suffix parseOpening padhta
+		// hai. Pehle yahan seedha ParseFloat tha, isliye suffix wali opening
+		// chup-chaap chhoot jaati thi.
+		v, side, ok := parseOpening(raw)
+		if !ok {
+			continue
+		}
+		name := k
+		if n, ok := LEDGER_DISPLAY_NAME[k]; ok && n != "" {
+			name = n
+		}
+		out = append(out, OpeningRow{
+			Name: name, Group: strings.TrimSpace(LEDGER_PARENT[k]),
+			Opening: math.Abs(v), Side: side, Found: true,
+			Source: "Tally's own opening balance",
+		})
+	}
+	sort.Slice(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })
+	return out
+}
+
+// parseOpening: Tally ka opening "1234.56 Dr" ya "-1234.56" dono shakal me
+// aata hai. Side shabd me, ank bina nishan ke - screen par minus nahi.
+func parseOpening(raw string) (float64, string, bool) {
+	v, side, _, ok := parseOpeningEx(raw)
+	return v, side, ok
+}
+
+// parseOpeningEx: wahi, par ye bhi batata hai ki side Tally ne khud likhi thi
+// (suffix) ya sirf number ke nishan se nikli thi. 1.232: ye farq zaroori hai -
+// suffix Tally ka apna shabd hai, use haath nahi lagta; nishan se nikli side
+// usi convention me hoti hai jisme poora jawab hai, isliye wo book ke faisle
+// ke saath badalti hai.
+func parseOpeningEx(raw string) (float64, string, bool, bool) {
+	t := strings.TrimSpace(raw)
+	if t == "" {
+		return 0, "", false, false
+	}
+	side := ""
+	low := strings.ToLower(t)
+	if strings.HasSuffix(low, "dr") {
+		side = "Dr"
+		t = strings.TrimSpace(t[:len(t)-2])
+	} else if strings.HasSuffix(low, "cr") {
+		side = "Cr"
+		t = strings.TrimSpace(t[:len(t)-2])
+	}
+	t = strings.ReplaceAll(t, ",", "")
+	v, err := strconv.ParseFloat(t, 64)
+	if err != nil {
+		return 0, "", false, false
+	}
+	explicit := side != ""
+	if side == "" {
+		if v < 0 {
+			side = "Cr"
+		} else {
+			side = "Dr"
+		}
+	}
+	return v, side, explicit, true
+}
+
+// LEDGER_DISPLAY_NAME: opening wali read chhote naam par key karti hai; screen
+// par Tally ka apna naam dikhna chahiye.
+var LEDGER_DISPLAY_NAME = map[string]string{}
+
 func probeBalances() ([]ledgerBal, string) {
 	if isOffline() {
 		// 1.205: khaamoshi se lautna sabse mehnga hai - kyun, wo log me.
@@ -546,12 +854,18 @@ func balancesAsLedgerRows(rows []ledgerBal) []map[string]string {
 		if amt < 0 {
 			amt = -amt
 		}
-		out = append(out, map[string]string{
+		row := map[string]string{
 			"name":           r.Name,
 			"parent":         r.Group,
 			"closingbalance": fmt.Sprintf("%.2f %s", amt, side),
 			"_shape":         "balance",
-		})
+		}
+		// 1.230: Tally ne opening bheja ho to wo row par jaata hai - khaali
+		// chhoda jaata hai jab nahi bheja, 0 nahi.
+		if strings.TrimSpace(r.Opening) != "" {
+			row["openingbalance"] = strings.TrimSpace(r.Opening)
+		}
+		out = append(out, row)
 	}
 	return out
 }
@@ -624,3 +938,10 @@ func dropGroupRows(rows []ledgerBal) []ledgerBal {
 	}
 	return out
 }
+
+// 1.235: opening ke haal ke teen aankde - screen inhi ko likhti hai.
+var (
+	OPENINGS_SENT  int
+	OPENINGS_TOTAL int
+	OPENINGS_NOTE  string
+)
