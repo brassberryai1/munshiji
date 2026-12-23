@@ -903,6 +903,41 @@ body.th-dark #tabbar button{color:#9A94B6!important}
 body.th-dark #tabbar button.on{color:#F9CDD0!important;background:rgba(249,205,208,.10)!important}
 body.th-dark .tot-row td{background:rgba(255,255,255,.05)!important;color:#F5F3FB!important}
 </style>
+<style>
+.longbox{overflow:auto!important;max-height:65vh!important;scrollbar-width:auto!important;scrollbar-color:#9079E9 rgba(144,121,233,.18);overscroll-behavior:auto}
+.longbox::-webkit-scrollbar{width:10px;height:10px}
+.longbox::-webkit-scrollbar-thumb{background:#9079E9;border-radius:8px}
+.longbox::-webkit-scrollbar-track{background:rgba(144,121,233,.18)}
+.longbox thead th{position:sticky;top:0;z-index:2;background-color:var(--card2,var(--bg,#fff))}
+.longbox tfoot td,.longbox tfoot th{position:sticky;bottom:0;z-index:2;background-color:var(--card2,var(--bg,#fff))}
+@media print{.longbox{max-height:none!important;overflow:visible!important}}
+</style>
+<script>
+/* lambi list / table: apna scroll bar, heading aur total ki line hamesha dikhe */
+(function(){
+  var t=0;
+  function boxed(e){ for(var p=e;p&&p!==document.body;p=p.parentElement){ if(p.classList.contains("longbox")||p.id==="scanTable"||p.tagName==="DIALOG") return true; var o=getComputedStyle(p).overflowY; if((o==="auto"||o==="scroll")&&p.scrollHeight>p.clientHeight+4) return true; } return false; }
+  function run(){
+    t=0; var lim=window.innerHeight*0.65;
+    document.querySelectorAll("table").forEach(function(tb){
+      if(tb.offsetHeight<=lim||boxed(tb)) return;
+      var p=tb.parentElement;
+      if(p.children.length===1&&p!==document.body&&!p.classList.contains("card")){ p.classList.add("longbox"); return; }
+      var w=document.createElement("div"); w.className="longbox"; p.insertBefore(w,tb); w.appendChild(tb);
+    });
+    document.querySelectorAll("div,ul,ol").forEach(function(e){
+      if(e.children.length<15||e.offsetHeight<=lim) return;
+      var c=e.children[0].className; if(!c||typeof c!=="string") return;
+      var n=0; for(var i=0;i<e.children.length;i++) if(e.children[i].className===c) n++;
+      if(n<e.children.length*0.8||boxed(e)) return;
+      e.classList.add("longbox");
+    });
+  }
+  function later(){ if(!t) t=setTimeout(run,150); }
+  document.addEventListener("DOMContentLoaded",function(){ new MutationObserver(later).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["class","style"]}); later(); });
+  window.addEventListener("resize",later);
+})();
+</script>
 </head>
 <body>
 <script>
@@ -930,7 +965,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.322 -->
+<!-- BUILD:1.323 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1306,7 +1341,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.322";                       // is page ka apna build
+var BUILD = "1.323";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -12853,7 +12888,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.322</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.323</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
