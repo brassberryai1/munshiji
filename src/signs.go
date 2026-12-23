@@ -75,15 +75,17 @@ func signDecide(votes []signVote) (string, int, int, string) {
 		return signUnknown, agreeAll, totalAll,
 			fmt.Sprintf("only %d balances in %d of Tally's own group families could be placed, which is too few to tell which side the sign means", totalAll, fams)
 	}
-	// har family ulti, aur poore book me 80% se zyada ulti
-	allOpposite := true
+	// 1.321: zyada-tar family ulti, aur poore book me 80% se zyada balance ulte.
+	// Pehle HAR family ka ulta hona zaroori tha. Spice House me Indirect
+	// Expenses ke khaate (Round Off, Labour, Packing) sach me Credit par hain -
+	// us ek family ne faisla rok diya aur poori book ulti rah gayi.
+	opposite := 0
 	for _, c := range perFamily {
-		if c[1] > 0 && c[0]*5 > c[1] {
-			allOpposite = false
-			break
+		if c[0]*2 < c[1] {
+			opposite++
 		}
 	}
-	if allOpposite && agreeAll*5 <= totalAll {
+	if opposite*2 > fams && agreeAll*5 <= totalAll {
 		return signCrPositive, agreeAll, totalAll,
 			"every one of Tally's own group families (sales, purchase, debtors, creditors) sits on the side opposite to the one its account closes on"
 	}
@@ -239,7 +241,10 @@ func flipTallyLines(groups []TallyLine) (bool, string) {
 	// screens ke apne (5 ledger / 3 family), isliye ek palat sakta tha aur
 	// doosra nahi - aur tab Trial Balance / BS / P&L ek taraf dikhati thin aur
 	// ledger screens doosri taraf.
-	conv, agree, total, why := bookSign(reportSignVotes(groups))
+	// 1.321: report ke Dr/Cr alag column hain, ledger ka balance nishaan wala.
+	// Dono ka matlab alag hai, isliye report ka saboot ledger ka faisla tay
+	// nahi karta - aur ulta bhi nahi.
+	conv, agree, total, why := signDecide(reportSignVotes(groups))
 	if conv != signCrPositive {
 		if conv == signUnknown {
 			return false, fmt.Sprintf("Sign: %s. Tally's report lines are shown exactly as Tally sent them - no side guessed.", why)

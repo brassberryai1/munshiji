@@ -1318,6 +1318,14 @@ func exportData(encrypted bool, password string) error {
 	if len(entryRows) == 0 {
 		dashNote += " Bank receipts and payments are counted by voucher type; no report gave voucher ledger entries, so the bank ledger is not confirmed."
 	}
+	// 1.321: sign ka faisla dashboard se PEHLE. Pehle buildDash kaccha balance
+	// padh leta tha, isliye Balance Sheet aur Schedule III me Cash/Debtors ulti
+	// taraf aate the aur screen par use dobara palatna padta tha.
+	if flip, sgnNote := applySignConvention(ledgers); true {
+		BALANCE_SIGN_FIXED = flip
+		BALANCE_SIGN_NOTE = sgnNote
+		logSync(sgnNote)
+	}
 	dash := buildDash(vchRows, ledgers, entryRows, dashNote)
 	if len(GROUP_PARENTS) > 0 {
 		dash["group_parents"] = GROUP_PARENTS
@@ -1361,20 +1369,6 @@ func exportData(encrypted bool, password string) error {
 	}
 
 	// ---- ledgers ----
-	// 1.172: sign ka matlab pehle, phir koi bhi screen. Rajiv ke book par har
-	// ledger ulti taraf dikha tha (Sales Debit, Purchase Credit, Debtors
-	// Credit) - poora book ek hi convention par galat padha ja raha tha.
-	// Yahan ek hi jagah theek hota hai, taaki Trial Balance, Ledger, Party,
-	// Balance Sheet aur P&L sab ek hi baat kahein.
-	// 1.172/1.230: sign ka faisla yahan - dashboard ke baad, taaki har ledger
-	// screen ek hi convention par ho. (Dashboard isse pehle banta hai; uske
-	// apne figures ka mel balance sheet ke saath 1.231 me dekha jayega - 1.230
-	// me use pehle karke dekha gaya to balance sheet ulti ho gayi thi.)
-	if flip, sgnNote := applySignConvention(ledgers); true {
-		BALANCE_SIGN_FIXED = flip
-		BALANCE_SIGN_NOTE = sgnNote
-		logSync(sgnNote)
-	}
 	var tb []TBRow
 	var cashBank, salesLed, purchLed, incomeLines []NameAmt
 	var debtorsFB, creditorsFB []Party
@@ -1564,6 +1558,9 @@ func exportData(encrypted bool, password string) error {
 	// 1.175: dono taraf wahi group niyam.
 	debtors = keepOutstandingGroup(debtors, "sundry debtors")
 	creditors = keepOutstandingGroup(creditors, "sundry creditors")
+	// 1.321: party ka baaki Tally ke ledger closing se; bill sirf umar batate hain.
+	debtors = matchLedgerBalances(debtors, ledgers, "sundry debtors", true, today)
+	creditors = matchLedgerBalances(creditors, ledgers, "sundry creditors", false, today)
 
 	// 1.320: screen par Tally ka apna total saath dikhaya jaata hai - jod aur
 	// Tally ke closing total ka farak, aur us farak me credit-balance parties

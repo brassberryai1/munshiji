@@ -232,7 +232,6 @@ func attachChildren(groups []TallyLine, detailed []tbLine) ([]TallyLine, bool) {
 	return groups, any
 }
 
-
 // readReportNow: 1.321. Report screen se seedha Tally se report padhna, sync ka
 // intezaar kiye bina. Pehle report sirf sync ke andar banti thi (TALLY_REPORT),
 // isliye jis PC ne sync nahi kiya - ya jiska sync stock padhne se pehle ruk gaya -
@@ -466,6 +465,8 @@ func parseStockFromPL(xml string) (open, close float64, okOpen, okClose bool) {
 	parts := strings.Split(xml, "<DSPACCNAME>")
 	for _, p := range parts[1:] {
 		name := strings.ToLower(strings.TrimSpace(tagVal(p, "DSPDISPNAME")))
+		// 1.321: Tally ka P&L "Less: Closing Stock" / "Add: ..." likhta hai.
+		name = strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(name, "less:"), "add:"))
 		if name != "opening stock" && name != "closing stock" {
 			continue
 		}
@@ -532,6 +533,9 @@ func readTallyReport(groupParents map[string]string) TallyReport {
 		resp, err := tallyPostQuiet(plReportRequest(), "text/xml", 2*time.Minute)
 		if err == nil && !reportLooksRefused(resp) {
 			o, c, okO, okC := parseStockFromPL(resp)
+			if okO && !okC {
+				notes = append(notes, "Tally's Profit & Loss export gave no Closing Stock line, so closing stock is not included here.")
+			}
 			if okO || okC {
 				open, close, stockRead, from = o, c, true, "Tally's own Profit & Loss"
 			}

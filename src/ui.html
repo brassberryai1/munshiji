@@ -2280,14 +2280,18 @@ body{background:
   var(--ink)!important;}
 h1{font-size:26px!important;font-weight:500!important;letter-spacing:-0.01em!important;line-height:1.1!important;color:var(--text)!important}
 .cap,.sub,.pagehead .cap{font-size:12.5px!important;color:var(--muted)!important;margin-top:6px!important}
-.card,.dcard,.railcard{
+/* 1.322: ye dark surface pehle har mode me lag raha tha - light mode me
+   FROM THE PHONE card navy par grey labels ban jaata tha (Auto sync, Sync
+   every, Last sync padhe hi nahi jaate the). Ab ye sirf dark mode ka hai. */
+html[data-mode="dark"] .card,html[data-mode="dark"] .dcard,html[data-mode="dark"] .railcard{
   background:linear-gradient(180deg,var(--surface-top) 0%,var(--surface) 62%)!important;
   border:1px solid var(--line-soft)!important;
   border-radius:var(--r-card)!important;
   box-shadow:var(--shadow-card)!important;
   color:var(--text-2);
 }
-.card h2,.dcard h2,.railcard h2{font-size:12.5px!important;font-weight:500!important;color:var(--muted)!important;letter-spacing:0!important;text-transform:none}
+html[data-mode="dark"] .card h2,html[data-mode="dark"] .dcard h2,html[data-mode="dark"] .railcard h2{font-size:12.5px!important;font-weight:500!important;color:var(--muted)!important;letter-spacing:0!important;text-transform:none}
+.card h2,.dcard h2,.railcard h2{font-size:12.5px!important;font-weight:500!important;letter-spacing:0!important;text-transform:none}
 .card .muted,.muted{color:var(--muted)!important}
 table th{font-size:11px!important;font-weight:600!important;letter-spacing:.07em!important;text-transform:uppercase;color:var(--muted-2)!important;border-bottom:1px solid var(--line)!important}
 table td{font-size:12.5px!important;color:var(--text-2)!important;border-bottom:1px solid var(--line-soft)!important}
@@ -4744,11 +4748,11 @@ function mdBankBandHTML(v){
 function mdTallyRep(){
   const r = DASH && DASH.tally_report;
   if(r && r.ok && r.groups && r.groups.length) return r;
-  // 1.321: sync na hua ho to report screen seedha Tally se padh sakti hai.
+  // 1.322: sync na hua ho to report screen seedha Tally se padh sakti hai.
   const l = window.LIVE_REP;
   return (l && l.ok && l.groups && l.groups.length) ? l : null;
 }
-/* 1.321: "Tally se abhi padho" - report screen par hi. Jo PC sync nahi hua,
+/* 1.322: "Read it from Tally now" - report screen par hi. Jo PC sync nahi hua,
    uski report me Closing Stock nahi aata tha; ab wahi screen Tally se padh
    leti hai, aur nateeja usi jagah likha jaata hai. */
 function readReportFromTally(btn){
@@ -4762,7 +4766,6 @@ function readReportFromTally(btn){
       if(msg) msg.textContent = "Read from Tally just now: " + ((r.report.groups||[]).length) + " primary groups"
         + (r.report.stock_read ? ", closing stock " + inr(r.report.closing_stock) : ", but Tally sent no stock figure");
       try{ if(typeof mdPaintBs === "function") mdPaintBs(""); }catch(e){}
-      try{ if(typeof loadRx === "function"){} }catch(e){}
       try{ const t=(document.getElementById("mdTitle")||{}).textContent||""; if(/Profit/.test(t) && typeof mdPaintTallyPnl === "function") mdPaintTallyPnl(r.report, ""); }catch(e){}
     } else {
       if(msg) msg.textContent = "Tally did not give the report: " + ((r && r.error) || "no answer") + ". Nothing is shown rather than a zero.";
@@ -5279,7 +5282,7 @@ function mdPaintBs(q){
   $("#mdTitle").textContent = "Balance Sheet";
   if(!rows.length){
     $("#mdCount").textContent = "";
-    // 1.321: report sync se pehle bhi Tally se padhi ja sakti hai.
+    // 1.322: report sync se pehle bhi Tally se padhi ja sakti hai.
     if(typeof reportLiveBar === "function"){ $("#mdRows").innerHTML = reportLiveBar(); }
     else
     $("#mdRows").innerHTML = '<div class="empty">Tally sent no ledger balances in this sync, so there is no balance sheet to show. That is not a zero - nothing was read.</div>';
@@ -5390,7 +5393,7 @@ function mdPaintPnl(q){
   { const R = mdTallyRep(); if(R) return mdPaintTallyPnl(R, q); }
   const t = MD_TB;
   if(!t){ $("#mdTitle").textContent = "Profit & Loss"; $("#mdCount").textContent = "";
-    // 1.321: koi report nahi - Tally se abhi padhne ka rasta screen par.
+    // 1.322: koi report nahi - Tally se abhi padhne ka rasta screen par.
     $("#mdRows").innerHTML = (typeof reportLiveBar === "function") ? reportLiveBar() : '<div class="mdfoot">Reading the balances Tally sent...</div>'; return; }
   const p = mdPnlRows();
   const row = function(g, kind){
@@ -5415,8 +5418,8 @@ function mdPaintPnl(q){
   }
   $("#mdTitle").textContent = "Profit & Loss";
   $("#mdCount").textContent = "\u00b7 " + (p.income.length + p.expense.length);
-  // 1.321: Tally ka apna report nahi hai (sync se pehle) - us par stock aur
-  // group totals nahi hote. Screen par hi Tally se padhne ka rasta deta hai.
+  // 1.322: Tally ka apna report nahi hai to stock aur group totals usme nahi -
+  // screen par hi Tally se padhne ka rasta.
   $("#mdRows").innerHTML = ((typeof mdTallyRep === "function" && !mdTallyRep() && typeof reportLiveBar === "function") ? reportLiveBar() : "") + html;
   const has = p.income.length || p.expense.length;
   let ft = has ? ("Income " + inr(p.incomeTotal) + " \u00b7 Expenses " + inr(p.expenseTotal) + " \u00b7 " + (p.net >= 0 ? "profit " : "loss ") + inr(Math.abs(p.net))) : "";
@@ -8011,6 +8014,14 @@ function mdBs3Rows(){
     }
     out.push({name:p.name, amt:amt, dr:isDr, s3:s3, has:p.has_balance});
   });
+  // 1.321: Closing Stock ledger nahi hota, isliye upar ki list me aata hi
+  // nahi. Tally ka apna figure (P&L se) Inventories me - par tabhi jab koi
+  // Stock-in-Hand ledger khud balance na laya ho, warna do baar ginta.
+  const R = DASH && DASH.tally_report;
+  if(R && R.stock_read && R.closing_stock && !out.some(function(r){ return /inventor/i.test(r.s3.head||""); })){
+    out.push({name:"Closing Stock", amt:Math.abs(R.closing_stock), dr:true, has:true,
+      s3:{side:"A", head:"Current assets - Inventories", order:4, via:"Stock-in-Hand", chain:true}});
+  }
   return out;
 }
 function mdPaintBs3(q){
@@ -14881,7 +14892,7 @@ document.head.insertAdjacentHTML('beforeend','<style>@media (min-width:761px){.b
 })();
 </script>
 <script>
-document.head.insertAdjacentHTML('beforeend','<style>html body #mdDetail#mdDetail:not(:has(table,.billpanel)){position:static!important;width:auto!important;height:auto!important;z-index:auto!important}.pl2{display:grid;grid-template-columns:1fr 1fr}.pl2>div{padding:0 10px;display:flex;flex-direction:column;min-width:0}.pl2>div:first-child{border-right:1px solid rgba(160,150,200,.35)}.pl2 .ttot{margin-top:auto!important}</style>');
+document.head.insertAdjacentHTML('beforeend','<style>html body #mdDetail#mdDetail:not(:has(table,.billpanel)){position:static!important;width:auto!important;height:auto!important;z-index:auto!important;align-self:start!important}.pl2{display:grid;grid-template-columns:1fr 1fr}.pl2>div{padding:0 10px;display:flex;flex-direction:column;min-width:0}.pl2>div:first-child{border-right:1px solid rgba(160,150,200,.35)}.pl2 .ttot{margin-top:auto!important}</style>');
 (function(){
   var box=document.getElementById('mdRows');
   function split(){
@@ -14903,37 +14914,6 @@ document.head.insertAdjacentHTML('beforeend','<style>html body #mdDetail#mdDetai
   }
   new MutationObserver(split).observe(box,{childList:true});
   split();
-})();
-</script>
-<script>
-(function(){
-  if(window.__drcr) return; window.__drcr=1;
-  var old=window.mdBsLedgerRows;
-  window.mdBsLedgerRows=function(){
-    var rows=old();
-    var check=rows.filter(function(r){return /^(sundry debtors|fixed assets|cash-in-hand|cash in hand)$/i.test(r.group);});
-    var wrong=check.filter(function(r){return !r.dr;}).length > check.length/2;
-    if(wrong) rows.forEach(function(r){r.dr=!r.dr;});
-    return rows;
-  };
-})();
-</script>
-<script>
-(function(){
-  if(window.__drcr3) return; window.__drcr3=1;
-  document.head.insertAdjacentHTML('beforeend','<style>html body #mdDetail#mdDetail:not(:has(table,.billpanel)){position:static!important;width:auto!important;height:auto!important;align-self:start!important}</style>');
-  var rows=window.mdBs3Rows, set=window.mdLedgerSet;
-  window.mdBs3Rows=function(){
-    var first=rows();
-    var check=first.filter(function(r){return /sundry debtors|fixed assets|cash-in-hand/i.test(r.s3.via||'');});
-    if(!(check.filter(function(r){return !r.dr;}).length > check.length/2)) return first;
-    window.mdLedgerSet=function(){
-      return set().map(function(p){
-        return Object.assign({},p,{dr:p.cr,cr:p.dr,computed_dr:p.computed_cr,computed_cr:p.computed_dr});
-      });
-    };
-    try{ return rows(); } finally { window.mdLedgerSet=set; }
-  };
 })();
 </script>
 <script>
