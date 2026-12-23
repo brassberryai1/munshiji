@@ -22,7 +22,12 @@ func TestPhonePageDeploymentShell(t *testing.T) {
 		{"project munshiji-f20b6", `"projectId":"munshiji-f20b6"`},
 		{"footer", `id="phFoot"`},
 		{"build number footer me", `id="phBuild"`},
-		{"service worker registration", `serviceWorker.register("sw.js")`},
+		{"service worker registration", `serviceWorker.register("sw.js"`},
+		// 5:30pm: page khud update ho - har open par update(), aur naya
+		// worker control le to ek reload. Chip akela kaafi nahi.
+		{"service worker update call", `reg.update()`},
+		{"controllerchange reload", `addEventListener("controllerchange"`},
+		{"reload loop guard", `sessionStorage.setItem(SW_RELOADED`},
 		{"manifest cache-busting", `manifest.webmanifest?v=`},
 		{"data.js cache-busting", `data.js?v=`},
 		{"drive.js cache-busting", `drive.js?v=`},

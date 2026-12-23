@@ -8,6 +8,7 @@ package main
 // padha ja raha tha.
 
 import (
+	"math"
 	"strings"
 	"testing"
 )
@@ -38,6 +39,7 @@ func fmtFloat(v float64) string {
 }
 
 func TestSignConventionLeavesACorrectBookAlone(t *testing.T) {
+	resetBookSign()
 	rows := bookWith(1)
 	flip, note := applySignConvention(rows)
 	if flip {
@@ -48,33 +50,32 @@ func TestSignConventionLeavesACorrectBookAlone(t *testing.T) {
 	}
 }
 
-// 3:17pm, Rajiv ka faisla: jo side Tally ne bheja hai wahi dikhta hai. Ek
-// credit-plus book ab PALTI nahi jaati - uske figures waise hi rehte hain
-// jaise Tally ne bheje, aur screen par side ka label lagta hai. Guessing se
-// behtar hai dash ya saaf label.
-func TestSignConventionLeavesTheBookAsTallySentIt(t *testing.T) {
-	SIGN_LINE_DOC, SIGN_LINE_INV = 0, 0 // doosre test ke line counts yahan na aayein
-
+// 4:50pm: side Tally ke apne group rules se. Credit-plus book palat jaati hai,
+// magnitude wahi rehta hai.
+func TestSignConventionTurnsACreditPlusBookAround(t *testing.T) {
+	resetBookSign()
+	SIGN_LINE_DOC, SIGN_LINE_INV = 0, 0
 	rows := bookWith(-1)
 	before := make([]float64, len(rows))
 	for i := range rows {
 		before[i] = num(rows[i]["closingbalance"])
 	}
 	flip, note := applySignConvention(rows)
-	if flip {
-		t.Fatalf("the book was flipped even though the rule is to show Tally's own side: %s", note)
+	if !flip {
+		t.Fatalf("a book with every group on the wrong side was not corrected: %s", note)
 	}
 	for i := range rows {
-		if got := num(rows[i]["closingbalance"]); got != before[i] {
-			t.Fatalf("row %d changed from %v to %v - nothing may be flipped", i, before[i], got)
+		if got := num(rows[i]["closingbalance"]); math.Abs(got+before[i]) > 0.001 {
+			t.Fatalf("row %d: magnitude changed, %v became %v", i, before[i], got)
 		}
 	}
-	if !strings.Contains(note, "Tally sent it") {
-		t.Fatalf("the note does not say the side is Tally's own: %q", note)
+	if !strings.Contains(note, "credit-positive") {
+		t.Fatalf("the note does not say what it found: %q", note)
 	}
 }
 
 func TestSignConventionSaysNothingWhenItCannotTell(t *testing.T) {
+	resetBookSign()
 	rows := []map[string]string{
 		{"name": "Sales A", "parent": "Sales Accounts", "closingbalance": "100.00"},
 		{"name": "Sales B", "parent": "Sales Accounts", "closingbalance": "200.00"},
