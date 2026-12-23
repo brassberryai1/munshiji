@@ -27,6 +27,7 @@ package main
 //   - Profit and Loss export - sirf Opening Stock aur Closing Stock ke figure.
 
 import (
+	"fmt"
 	"math"
 	"regexp"
 	"strings"
@@ -229,6 +230,50 @@ func attachChildren(groups []TallyLine, detailed []tbLine) ([]TallyLine, bool) {
 		}
 	}
 	return groups, any
+}
+
+
+// readReportNow: 1.321. Report screen se seedha Tally se report padhna, sync ka
+// intezaar kiye bina. Pehle report sirf sync ke andar banti thi (TALLY_REPORT),
+// isliye jis PC ne sync nahi kiya - ya jiska sync stock padhne se pehle ruk gaya -
+// uski Balance Sheet aur P&L me Closing Stock hi nahi aata tha, jabki Tally khud
+// wo report dikha raha hota tha.
+func readReportNow() (TallyReport, error) {
+	if isOffline() {
+		return TallyReport{}, fmt.Errorf("this copy is offline, so Tally cannot be read from here")
+	}
+	// Group list sync me nahi aayi to abhi padh lo - warna Trial Balance ko
+	// group summary pehchana hi nahi jaata.
+	if len(GROUP_PARENTS) == 0 {
+		if g, n, note := readLedgerParentsOnce(); n > 0 {
+			for k, v := range g {
+				GROUP_PARENTS[k] = v
+			}
+		} else if note != "" {
+			logSync("Reports: group list not read before the live report - " + note)
+		}
+	}
+	resp, err := tallyPostQuiet(trialBalanceRequest(), "text/xml", 2*time.Minute)
+	if err != nil {
+		return TallyReport{}, fmt.Errorf("Tally did not answer the Trial Balance: %s", firstChars(err.Error(), 140))
+	}
+	if strings.TrimSpace(resp) == "" {
+		return TallyReport{}, fmt.Errorf("Tally sent an empty Trial Balance")
+	}
+	if reportLooksRefused(resp) {
+		return TallyReport{}, fmt.Errorf("Tally refused the Trial Balance: %s", firstChars(strings.Join(strings.Fields(stripTags(resp)), " "), 160))
+	}
+	TB_RAW = resp
+	rep := readTallyReport(GROUP_PARENTS)
+	TALLY_REPORT = rep
+	if !rep.OK {
+		msg := "Tally's Trial Balance did not come as a group summary, so the report cannot be laid out"
+		if len(rep.Notes) > 0 {
+			msg = rep.Notes[0]
+		}
+		return rep, fmt.Errorf("%s", msg)
+	}
+	return rep, nil
 }
 
 // buildTallyReport: primary groups (Tally order) + stock -> teeno report.

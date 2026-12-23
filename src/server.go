@@ -1924,6 +1924,8 @@ func startServer() (string, error) {
 	mux.HandleFunc("/api/party/info", partyInfoHandler)
 	// 1.204: phone par ek baar likhne wala code.
 	mux.HandleFunc("/api/phone/paircode", pairCodeHandler)
+	// 1.321: report screen se seedha Tally se report padhna.
+	mux.HandleFunc("/api/report/read", reportReadHandler)
 	mux.HandleFunc("/api/spice/asset", spiceAssetHandler)
 
 	mux.HandleFunc("/api/phone/info", phoneInfoHandler)

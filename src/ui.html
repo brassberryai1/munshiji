@@ -4743,7 +4743,41 @@ function mdBankBandHTML(v){
 // Account Dr hai, to Tally bhi use Assets ki taraf dikhata hai).
 function mdTallyRep(){
   const r = DASH && DASH.tally_report;
-  return (r && r.ok && r.groups && r.groups.length) ? r : null;
+  if(r && r.ok && r.groups && r.groups.length) return r;
+  // 1.321: sync na hua ho to report screen seedha Tally se padh sakti hai.
+  const l = window.LIVE_REP;
+  return (l && l.ok && l.groups && l.groups.length) ? l : null;
+}
+/* 1.321: "Tally se abhi padho" - report screen par hi. Jo PC sync nahi hua,
+   uski report me Closing Stock nahi aata tha; ab wahi screen Tally se padh
+   leti hai, aur nateeja usi jagah likha jaata hai. */
+function readReportFromTally(btn){
+  const msg = document.getElementById("repLiveMsg");
+  if(btn){ btn.disabled = true; btn.textContent = "Reading from Tally..."; }
+  if(msg) msg.textContent = "";
+  api("/api/report/read").then(function(r){
+    if(btn){ btn.disabled = false; btn.textContent = "Read it from Tally now"; }
+    if(r && r.ok && r.report){
+      window.LIVE_REP = r.report;
+      if(msg) msg.textContent = "Read from Tally just now: " + ((r.report.groups||[]).length) + " primary groups"
+        + (r.report.stock_read ? ", closing stock " + inr(r.report.closing_stock) : ", but Tally sent no stock figure");
+      try{ if(typeof mdPaintBs === "function") mdPaintBs(""); }catch(e){}
+      try{ if(typeof loadRx === "function"){} }catch(e){}
+      try{ const t=(document.getElementById("mdTitle")||{}).textContent||""; if(/Profit/.test(t) && typeof mdPaintTallyPnl === "function") mdPaintTallyPnl(r.report, ""); }catch(e){}
+    } else {
+      if(msg) msg.textContent = "Tally did not give the report: " + ((r && r.error) || "no answer") + ". Nothing is shown rather than a zero.";
+    }
+  }).catch(function(e){
+    if(btn){ btn.disabled = false; btn.textContent = "Read it from Tally now"; }
+    if(msg) msg.textContent = "The read did not get through: " + ((e && e.message) || e) + ".";
+  });
+}
+function reportLiveBar(){
+  return '<div class="glass" style="padding:12px 14px;margin:0 0 10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">'
+    + '<div style="font-size:12.5px;line-height:1.5">This copy has no report from a sync yet, so stock and the group totals are not in it. '
+    + 'Tally is open - read the report straight from it.</div>'
+    + '<button class="btn small" onclick="readReportFromTally(this)">Read it from Tally now</button>'
+    + '<div class="muted" id="repLiveMsg" style="font-size:12.5px"></div></div>';
 }
 function tinr(v){ v = Number(v)||0; return v < 0 ? "(-)" + inr(-v).replace("-","") : inr(v); }
 function mdTallyIsGroup(name){
@@ -5245,6 +5279,9 @@ function mdPaintBs(q){
   $("#mdTitle").textContent = "Balance Sheet";
   if(!rows.length){
     $("#mdCount").textContent = "";
+    // 1.321: report sync se pehle bhi Tally se padhi ja sakti hai.
+    if(typeof reportLiveBar === "function"){ $("#mdRows").innerHTML = reportLiveBar(); }
+    else
     $("#mdRows").innerHTML = '<div class="empty">Tally sent no ledger balances in this sync, so there is no balance sheet to show. That is not a zero - nothing was read.</div>';
     return;
   }
@@ -5353,7 +5390,8 @@ function mdPaintPnl(q){
   { const R = mdTallyRep(); if(R) return mdPaintTallyPnl(R, q); }
   const t = MD_TB;
   if(!t){ $("#mdTitle").textContent = "Profit & Loss"; $("#mdCount").textContent = "";
-    $("#mdRows").innerHTML = '<div class="mdfoot">Reading the balances Tally sent...</div>'; return; }
+    // 1.321: koi report nahi - Tally se abhi padhne ka rasta screen par.
+    $("#mdRows").innerHTML = (typeof reportLiveBar === "function") ? reportLiveBar() : '<div class="mdfoot">Reading the balances Tally sent...</div>'; return; }
   const p = mdPnlRows();
   const row = function(g, kind){
     const net = kind === "income" ? (g.cr - g.dr) : (g.dr - g.cr);
@@ -5377,7 +5415,9 @@ function mdPaintPnl(q){
   }
   $("#mdTitle").textContent = "Profit & Loss";
   $("#mdCount").textContent = "\u00b7 " + (p.income.length + p.expense.length);
-  $("#mdRows").innerHTML = html;
+  // 1.321: Tally ka apna report nahi hai (sync se pehle) - us par stock aur
+  // group totals nahi hote. Screen par hi Tally se padhne ka rasta deta hai.
+  $("#mdRows").innerHTML = ((typeof mdTallyRep === "function" && !mdTallyRep() && typeof reportLiveBar === "function") ? reportLiveBar() : "") + html;
   const has = p.income.length || p.expense.length;
   let ft = has ? ("Income " + inr(p.incomeTotal) + " \u00b7 Expenses " + inr(p.expenseTotal) + " \u00b7 " + (p.net >= 0 ? "profit " : "loss ") + inr(Math.abs(p.net))) : "";
   if(has) ft += " \u00b7 net of GST: the income here is the Sales ledger\u2019s own balance, not bill totals \u00b7 worked out on this PC from Tally\u2019s own closing balances, group by group; Tally\u2019s own Profit & Loss report was not read";
