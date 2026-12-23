@@ -930,7 +930,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.315 -->
+<!-- BUILD:1.316 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1306,7 +1306,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.315";                       // is page ka apna build
+var BUILD = "1.316";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -2059,7 +2059,8 @@ function fbStatuses(){
       var id = String(d.name || "").split("/").pop();
       var f = d.fields || {};
       var get = function(k){ return (f[k] && f[k].stringValue) || ""; };
-      var next = {status: get("status"), note: get("review_note"), written: get("written_voucher")};
+      var next = {status: get("status"), note: get("review_note"), written: get("written_voucher"),
+                  pc_at: get("pc_at"), at: get("created_at")};
       // PC ki inbox id "fb-<doc>" hoti hai; dono naam se rakh do taaki
       // entry screen ko farak na pade.
       ["fb-" + id, id].forEach(function(k){
@@ -3024,7 +3025,17 @@ function takenByPC(e){
 function takenCount(){
   return QUEUE.filter(takenByPC).length;
 }
-function syncPendingCount(){ return QUEUE.filter(function(e){ return !e.sent; }).length; }
+/* 1.316: ek entry "bhej di gayi" sirf isliye nahi maani jaati ki is phone ne
+   ek baar bhej diya tha. Cloud aur PC jo kehte hain wahi chalta hai - warna jo
+   entry pahunch chuki hai wo bhi hamesha "waiting" padti rehti hai. */
+function entryReachedPC(e){
+  var st = (e.sync_id && ENTRY_STATUS[e.sync_id]) || (e.id && ENTRY_STATUS[e.id]) || null;
+  var k = st ? String(st.status || "") : "";
+  if(k === "in_pc" || k === "written" || k === "corrected" ||
+     k === "removed_pc" || k === "removed_phone" || k === "rejected") return true;
+  return !!e.sent;
+}
+function syncPendingCount(){ return QUEUE.filter(function(e){ return !entryReachedPC(e); }).length; }
 
 /* Chabi pairing ke waqt milti hai. Ek hi baar. */
 function fetchSyncKey(){
@@ -4309,10 +4320,12 @@ function openEntries(){
     if(!entryCryptoAvailable()){
       h += '<div class="glass" style="padding:14px 16px">'+
         '<div class="route-tag">Entries stay on this phone</div>'+
+        '<div class="note" style="font-weight:700">Cloud sending is off on the phone. Entries can only come over the same WiFi as this PC until it is turned on.</div>'+
         '<div class="note">This WiFi address can show your Tally books, but Chrome cannot send entries or make an encrypted file from it. No entries will be sent. To transfer new entries, use the secure Drive or file page if you already have it set up. Entries saved at this address stay here. Read them below and type them in Tally yourself.</div></div>';
     } else if(fbOn() && FBC.user && !cloudEntriesAllowed() && !(PC && PC.code) && !(window.MunshiDrive && MunshiDrive.connected())){
       h += '<div class="glass" style="padding:14px 16px">'+
         '<div class="route-tag">Sending is off</div>'+
+        '<div class="note" style="font-weight:700">Cloud sending is off on the phone. Entries can only come over the same WiFi as this PC until it is turned on.</div>'+
         '<div class="note">Entries stay on this phone. Your PC can pick them up through your own Google account, but that route carries the party name and the amount without a lock - only your account can read it, which is not the same as encrypted. Turn it on only if that is all right with you.</div>'+
         '<div class="actions"><button class="btn" id="cloudEntOn">Turn on cloud sending</button></div></div>';
       h += '<div class="actions"><button class="btn primary" id="newEntBtn">+ New entry</button><button class="btn ghost" id="trkBtn">Entry tracker</button></div>';
@@ -4345,6 +4358,7 @@ function openEntries(){
            (pending? '<button class="btn" id="sendNowBtn">Send to PC now</button>' : '') + '</div>';
     } else {
       h += '<div class="glass" style="padding:14px 16px">';
+      h += '<div class="note" style="font-weight:700">Cloud sending is off on the phone. Entries can only come over the same WiFi as this PC until it is turned on.</div>';
       h += '<div style="font-size:.9rem;line-height:1.6">Entries made here go to the Tally PC and wait there for your YES. Only after you approve one on the PC does it get written into Tally, and the state beside each entry below says exactly where it has reached.</div>';
       h += '</div>';
       h += '<div class="actions"><button class="btn primary" id="newEntBtn">+ New entry</button><button class="btn ghost" id="trkBtn">Entry tracker</button></div>';
@@ -4367,7 +4381,8 @@ function openEntries(){
         if(e.sent){
           pill = "Reached the PC";
           if(st){
-            if(st.status === "in_pc" || st.status === "") pill = "With the PC - waiting for your YES";
+            if(st.status === "in_pc") pill = "Reached the PC" + (st.pc_at ? " on " + st.pc_at : "") + " - waiting for your YES";
+            else if(st.status === "") pill = "With the PC - waiting for your YES";
             else if(st.status === "rejected"){ pill = "Sent back"; pillCls = "rej"; reason = st.note || "You sent this entry back on the PC."; }
             else if(st.status === "corrected") pill = "Corrected on the PC";
             else if(st.status === "written") pill = "Written into Tally" + (st.written ? " " + st.written : "");
@@ -4429,10 +4444,14 @@ function trackLine(e){
   var k = st ? String(st.status||"") : "";
   if(k === "rejected") return {t:"Sent back by the PC: " + (st.note || "no reason was given"), bad:true};
   if(k === "removed_phone") return {t:"Deleted on this phone", bad:true};
-  if(k === "removed_pc") return {t:"Deleted on the PC", bad:true};
+  // 1.316: PC par hati entry ka sach - phone par bhi wahi, taaki wo "waiting"
+  // padhi na rahe.
+  if(k === "removed_pc") return {t:"Deleted on the PC" + (st.pc_at ? " on " + st.pc_at : "") + ". It was never sent to Tally.", bad:true};
   if(k === "written") return {t:"Written into Tally" + (st.written ? " as " + st.written : ""), bad:false};
   if(k === "corrected") return {t:"Corrected on the PC", bad:false};
-  if(k === "in_pc") return {t:"With the PC, waiting for your YES", bad:false};
+  // 1.316: "pahunch gayi" saaf shabdon me, kab pahunchi iske saath - pehle
+  // yahi row "abhi bheji nahi" jaisi padhti thi.
+  if(k === "in_pc") return {t:"Reached the PC" + (st.pc_at ? " on " + st.pc_at : "") + " - waiting for your YES there", bad:false};
   if(e.sent) return {t:"Sent, the PC has not opened it yet", bad:false};
   if(e.exported) return {t:"Saved in a file for the PC", bad:false};
   return {t:"On this phone, not sent yet", bad:false};
@@ -12834,7 +12853,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.315</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.316</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
