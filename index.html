@@ -965,7 +965,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.349 -->
+<!-- BUILD:1.350 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1341,7 +1341,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.349";                       // is page ka apna build
+var BUILD = "1.350";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -2220,7 +2220,7 @@ function fbStatuses(){
     var gone = 0;
     QUEUE.slice().forEach(function(e){
       var st = (e.sync_id && ENTRY_STATUS[e.sync_id]) || (e.id && ENTRY_STATUS[e.id]) || null;
-      if(st && (st.status === "removed_pc" || st.status === "removed_phone" || st.status === "in_pc" || st.status === "written")){
+      if(st && (st.status === "removed_pc" || st.status === "removed_phone" || st.status === "in_pc" || st.status === "written" || st.status === "typed")){
         var i = QUEUE.indexOf(e);
         if(i >= 0){ QUEUE.splice(i,1); gone++; }
       }
@@ -3164,7 +3164,7 @@ function refreshEntryStatus(){
 function takenByPC(e){
   var st = (e.sync_id && ENTRY_STATUS[e.sync_id]) || (e.id && ENTRY_STATUS[e.id]) || null;
   if(!st) return false;
-  return st.status === "in_pc" || st.status === "written" || st.status === "corrected";
+  return st.status === "in_pc" || st.status === "written" || st.status === "corrected" || st.status === "typed";
 }
 function takenCount(){
   return QUEUE.filter(takenByPC).length;
@@ -3175,7 +3175,7 @@ function takenCount(){
 function entryReachedPC(e){
   var st = (e.sync_id && ENTRY_STATUS[e.sync_id]) || (e.id && ENTRY_STATUS[e.id]) || null;
   var k = st ? String(st.status || "") : "";
-  if(k === "in_pc" || k === "written" || k === "corrected" ||
+  if(k === "in_pc" || k === "written" || k === "corrected" || k === "typed" ||
      k === "removed_pc" || k === "removed_phone" || k === "rejected") return true;
   return !!e.sent;
 }
@@ -4536,11 +4536,12 @@ function openEntries(){
             else if(st.status === "") pill = "With the PC - waiting for your YES";
             else if(st.status === "rejected"){ pill = "Sent back"; pillCls = "rej"; reason = st.note || "You sent this entry back on the PC."; }
             else if(st.status === "corrected") pill = "Corrected on the PC";
-            else if(st.status === "written") pill = "Written into Tally" + (st.written ? " " + st.written : "");
+            else if(st.status === "written") pill = "Written into Tally" + (st.written ? " - Voucher No. " + st.written : "");
+            else if(st.status === "typed") pill = "Typed into Tally on the PC";
           } else { pill = "Reached the PC - not opened yet"; }
         }
         var goneSide = st && (st.status === "removed_phone" || st.status === "removed_pc") ? st.status : "";
-        var locked = st && st.status === "written";
+        var locked = st && (st.status === "written" || st.status === "typed");
         var rowBtns = "";
         if(locked){
           rowBtns = '<span class="status-pill sent">In Tally</span>';
@@ -4551,7 +4552,7 @@ function openEntries(){
         }
         h += '<div class="ent-row'+(doneRow?' ent-done':'')+'" data-ent="'+idx+'">'+
           '<span class="vch-type">'+esc(TYPE_NAMES[e.type]||e.type)+'</span>'+
-          '<div class="inf"><div class="p">'+esc(e.party)+'</div><div class="n">'+esc(e.date)+(e.narration? ' | '+esc(e.narration):'')+'</div></div>'+
+          '<div class="inf"><div class="p">'+esc(e.party)+'</div><div class="n">'+((st && st.written) ? 'Tally No. '+esc(st.written) : esc(tempNo(e.sync_id||e.id)))+' | '+esc(e.date)+(e.narration? ' | '+esc(e.narration):'')+'</div></div>'+
           '<div class="a">'+esc(inr(e.amount))+'</div>'+
           rowBtns+
           '</div>'+
@@ -4586,10 +4587,12 @@ function trackStateOf(e){
   var st = (e.sync_id && ENTRY_STATUS[e.sync_id]) || (e.id && ENTRY_STATUS[e.id]) || null;
   var k = st ? String(st.status||"") : "";
   if(k === "rejected" || k === "removed_phone" || k === "removed_pc") return "action";
-  if(k === "written" || k === "corrected") return "synced";
+  if(k === "written" || k === "corrected" || k === "typed") return "synced";
   if(e.sent || k === "in_pc") return "pending";
   return "drafts";
 }
+// Tally me jaane se pehle ka kaam-chalau number; PC aur phone par ek hi.
+function tempNo(id){ var s = String(id||"").replace(/^fb-/,"").replace(/[^A-Za-z0-9]/g,""); return s ? "TEMP-" + s.slice(-6).toUpperCase() : ""; }
 function trackLine(e){
   var st = (e.sync_id && ENTRY_STATUS[e.sync_id]) || (e.id && ENTRY_STATUS[e.id]) || null;
   var k = st ? String(st.status||"") : "";
@@ -4598,7 +4601,8 @@ function trackLine(e){
   // 1.316: PC par hati entry ka sach - phone par bhi wahi, taaki wo "waiting"
   // padhi na rahe.
   if(k === "removed_pc") return {t:"Deleted on the PC" + (st.pc_at ? " on " + st.pc_at : "") + ". It was never sent to Tally.", bad:true};
-  if(k === "written") return {t:"Written into Tally" + (st.written ? " as " + st.written : ""), bad:false};
+  if(k === "written") return {t:"Written into Tally" + (st.written ? " - Tally voucher No. " + st.written : ""), bad:false};
+  if(k === "typed") return {t:"Typed into Tally by hand on the PC", bad:false};
   if(k === "corrected") return {t:"Corrected on the PC", bad:false};
   // 1.316: "pahunch gayi" saaf shabdon me, kab pahunchi iske saath - pehle
   // yahi row "abhi bheji nahi" jaisi padhti thi.
@@ -8610,7 +8614,8 @@ function openEntryDetail(idx){
         if(st.status === "in_pc" || st.status === "") state = "With the PC - waiting for your YES there";
         else if(st.status === "rejected"){ state = "Sent back by you"; note = st.note || ""; }
         else if(st.status === "corrected"){ state = "Corrected on the PC"; note = st.note || ""; }
-        else if(st.status === "written") state = "Written into Tally" + (st.written ? " as " + st.written : "");
+        else if(st.status === "written") state = "Written into Tally" + (st.written ? " - Tally voucher No. " + st.written : "");
+        else if(st.status === "typed") state = "Typed into Tally by hand on the PC";
       } else { state = "Reached the PC - the PC has not opened it yet"; }
     }
     var h = '<div class="glass" style="padding:14px 16px">';
@@ -13012,7 +13017,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.349</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.350</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
