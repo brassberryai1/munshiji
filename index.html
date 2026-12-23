@@ -924,7 +924,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.308 -->
+<!-- BUILD:1.309 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1300,7 +1300,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.308";                       // is page ka apna build
+var BUILD = "1.309";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -12828,7 +12828,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.308</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.309</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
@@ -13493,8 +13493,15 @@ function openScanPdf(){
     if(r) r.onclick = function(){
       var inp = document.getElementById("phScanFile");
       /* koi file nahi chuni: button khud chooser kholta hai */
-      if(!(inp && inp.files && inp.files[0])){ try{ inp.click(); }catch(e){} 
+      if(!(inp && inp.files && inp.files[0])){
         var m = document.getElementById("phScanMsg");
+        /* 1.309: pehle hi padha hua hai to "file chuno" nahi kehna - wo uske
+           ulta hai jo screen par hai. */
+        if(SCAN_PH.has){
+          if(m) m.textContent = "The rows below are from " + (SCAN_PH.name || "the statement you read") + ". Choose a file to read another one.";
+          return;
+        }
+        try{ inp.click(); }catch(e){}
         if(m) m.textContent = "Choose the statement PDF first - the phone will read it as soon as you pick it.";
         return; }
       phScanReadFile();
@@ -13505,9 +13512,22 @@ function openScanPdf(){
   }, 60);
 }
 function scanTotalsLine(){
-  return "Munimji's own addition of all " + SCAN_PH.rows.length + " rows read: debit " + inr2(SCAN_PH.dr)
+  var t = "Munimji's own addition of all " + SCAN_PH.rows.length + " rows read: debit " + inr2(SCAN_PH.dr)
     + ", credit " + inr2(SCAN_PH.cr) + ". The statement's own opening and closing balances: "
     + inr2(SCAN_PH.opening) + " to " + inr2(SCAN_PH.closing) + ".";
+  var c = SCAN_PH.check;
+  if(c){
+    if(!c.breaks.length && !c.no_bal && c.closing_ok){
+      t += " Every row's balance agrees with the row above it, and the last balance is the statement's own closing figure.";
+    } else {
+      var bits = [];
+      if(c.breaks.length) bits.push(c.breaks.length + (c.breaks.length === 1 ? " row does" : " rows do") + " not add up from the row above (lines " + c.breaks.slice(0,6).join(", ") + (c.breaks.length>6 ? "..." : "") + ")");
+      if(c.no_bal) bits.push(c.no_bal + " row" + (c.no_bal===1?"":"s") + " came without a balance");
+      if(!c.closing_ok) bits.push("the last balance is " + inr2(c.last) + ", which is not the statement's closing figure");
+      t += " Check this before you use the rows: " + bits.join("; ") + ".";
+    }
+  }
+  return t;
 }
 function inr2(v){
   var neg = v<0; v = Math.abs(Number(v)||0);
@@ -13538,6 +13558,24 @@ function phScanReadFile(){
       var r = out.res;
       SCAN_PH = {rows:r.rows.map(function(x){ x.tick = false; x.party = ""; return x; }),
                  opening:r.opening, closing:r.closing, dr:r.total_debit, cr:r.total_credit, has:true, name:file.name};
+      /* 1.309: the reader's own check, said plainly. Every row's balance has to
+         agree with the row above it, and the last balance has to be the figure
+         the statement itself prints as closing. If either fails, the screen
+         says so instead of the totals looking fine. */
+      (function(){
+        var rows = SCAN_PH.rows, prev = null, breaks = [], noBal = 0;
+        rows.forEach(function(x){
+          if(!x.has_balance){ noBal++; return; }
+          if(prev !== null){
+            var exp = Math.round((prev + (Number(x.credit)||0) - (Number(x.debit)||0)) * 100) / 100;
+            if(Math.abs(exp - Number(x.balance)) > 0.01){ breaks.push(x.line); x.problem = x.problem || "Does not add up from the row above"; }
+          }
+          prev = Number(x.balance);
+        });
+        var last = rows.length ? Number(rows[rows.length-1].balance) : 0;
+        SCAN_PH.check = {rows:rows.length, breaks:breaks, no_bal:noBal,
+                         closing_ok: Math.abs(last - Number(SCAN_PH.closing)) < 0.01, last:last};
+      })();
       if(msg) msg.textContent = "";
       window.PH_INTERNAL.pop(); openScanPdf();
     }catch(e){
