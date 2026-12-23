@@ -1,10 +1,10 @@
 {
-  "name": "MUNIMजी",
-  "short_name": "MUNIMजी",
+  "name": "MunimJi",
+  "short_name": "MunimJi",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#f5f3ea",
-  "theme_color": "#f5f3ea",
+  "background_color": "#17142A",
+  "theme_color": "#17142A",
   "icons": [
     {
       "src": "icon-192.png",
