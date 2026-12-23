@@ -431,7 +431,11 @@ func lastWriteMapping() []mapRow {
 func writeStateHandler(w http.ResponseWriter, r *http.Request) {
 	button, auto := writeSwitches()
 	led, err := loadWriteLedger()
-	tested := err == nil && led.tested()
+	// 1.335: "tested" ka matlab ab dono raaste hain - purana test-company voucher,
+	// ya usi company me Rs 1 ka asli voucher jo Tally ke Day Book me dikh chuka.
+	// Warna ek safal Rs 1 ke baad bhi screen "No Rs 1 voucher has gone into Tally
+	// yet" likhti rehti thi - wahi ulti baat jo usne screenshot me pakdi.
+	tested := err == nil && (led.tested() || led.realProven(savedCompanyName()))
 	// 1.326: jo PC pehle hi Rs 1 proof kar chuka hai (Day Book me dikha hua),
 	// uske per-entry buttons bina Settings chhue dikhne chahiye. Switch band
 	// mila par proof maujood hai to yahin on kar dete hain - automatic switch

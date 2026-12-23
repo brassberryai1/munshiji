@@ -75,3 +75,34 @@ func TestPairCodeIsStableAndReadable(t *testing.T) {
 		}
 	}
 }
+
+// 1.333: agar phone ne entry purane 4 ank wale code se band ki thi, to PC use bhi
+// aazmaata hai - aur jo code chal jaaye use yaad rakhta hai.
+func TestPairBlobOpensWithAnOlderCodeThePCHasHeld(t *testing.T) {
+	pairCodeOverride = "ZZZZZZZZZZ"
+	defer func() { pairCodeOverride = "" }()
+	st.mu.Lock()
+	oldCode, oldList := st.settings.PairCode, st.settings.PairCodes
+	st.settings.PairCode = "ABCDEFGHJK" // wahi code jisse upar wala lifafa band hai
+	st.settings.PairCodes = nil
+	st.mu.Unlock()
+	defer func() {
+		st.mu.Lock()
+		st.settings.PairCode, st.settings.PairCodes = oldCode, oldList
+		st.mu.Unlock()
+	}()
+	const blob = "xaUDPmpRrwUl93Rj15CcjbxVAP/QyZiBm86jiwY2ntq9bxNhGQ7488U7dO/ZzmbQV4ncrSV//Z/cImEWnshgirTdFRarZY59Dm6Bp785pieD68XTzMpS3bCMdI9t0J3TTWe6vVE96U95pXL3dgG9p4vadLO6V5VydMI5cRoUYoEGj/Ez1l/R/0bLDZlOtQAsF4GzZq3+Z+V+D2YE5el7MtcQyr1vEOUv0UKImIGK2lD+CcQvTMIy4ate0cNJpPdSJ8iZURIJR0IoJ8ufOG/JjRRC+/4iMLUsb+C2wXVlWoE7DNacMHXZVxqKD7t8H7c4qH5vp2JXpczGitPDV826JP2eDai9fcJ/FG7lEIuSycNf2ROD4+9JiFHkgf9U+rUVoBuW/OxFbqB+Qcle8aCeSv+fnSAGtGwAHPeR56Pc3ApUNYyT4Y/1cetIGN/JBXlh+cimfd4="
+	plain, err := decryptPairBlob(blob)
+	if err != nil {
+		t.Fatalf("purane code se band lifafa nahi khula: %v", err)
+	}
+	if len(plain) == 0 {
+		t.Fatal("lifafa khula par khaali")
+	}
+	st.mu.Lock()
+	kept := len(st.settings.PairCodes)
+	st.mu.Unlock()
+	if kept == 0 {
+		t.Error("jo code chal gaya wo yaad nahi rakha gaya")
+	}
+}

@@ -11057,9 +11057,10 @@ document.addEventListener("DOMContentLoaded", function(){
         try{
           const c = await api("/api/write/testcompany", {name: ""});
           if(c && c.saved){
-            cleared = "Cleared the Test company box (it was holding your own company's name) and wrote the receipt. ";
+            cleared = "Cleared the Test company box - it was holding your own company's name. ";
             try{ r = await api("/api/write/real", {party: party, confirm: "ONE"}); }
             catch(e){ r = {ok:false, unknown:true, message:"The PC did not answer after clearing the box. Check today's Day Book in Tally before pressing again."}; }
+            if(r && r.ok){ cleared = "Cleared the Test company box - it was holding your own company's name - and wrote the receipt. "; }
           } else if(c && c.message && msg){
             msg.textContent = "The Test company box could not be cleared: " + c.message;
           }
@@ -11072,7 +11073,14 @@ document.addEventListener("DOMContentLoaded", function(){
         msg.classList.toggle("bad", failed);
         if(failed && r && !r.refused){ msg.textContent = cleared + "Nothing was created. " + ((r && r.message) || ""); }
       }
-      if(r && r.ok){ loadRxReport(true); }
+      /* 1.335: Rs 1 likh gaya to poora screen ek saath taaza ho - write bar on, "no Rs 1
+         voucher yet" line hat jaaye, card apna voucher dikhaye. Teen ulti lines nahi. */
+      if(r && r.ok){
+        try{ await loadWriteState(); }catch(e){}
+        try{ await loadRx(); }catch(e){}
+        try{ await loadRxWritten(); }catch(e){}
+        loadRxReport(true);
+      }
     };
     loadRx();
     loadRxReport(false);

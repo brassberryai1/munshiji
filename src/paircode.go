@@ -134,6 +134,12 @@ func rememberPairCode(code string) {
 
 // pairCodeHandler: phone par likhne ke liye code. Sirf isi PC par dikhta hai.
 func pairCodeHandler(w http.ResponseWriter, r *http.Request) {
+	// 1.336: phone apne page se (GitHub Pages wali copy) isi PC se apna abhi ka
+	// code poochh sakta hai - isliye CORS khula, jaisa /api/phone/data par hai.
+	corsOpen(w)
+	if r.Method == "OPTIONS" {
+		return
+	}
 	writeJSON(w, map[string]interface{}{
 		"code": pairCode(),
 		"note": "Type this code on the phone once. After that the phone locks every entry with it and this PC opens them by itself.",
