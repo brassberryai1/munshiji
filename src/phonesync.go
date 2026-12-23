@@ -230,6 +230,10 @@ type phoneEntry struct {
 	// 1.186: cash ya bank (ledger Tally ka), instrument aur uska number.
 	Through        string `json:"through,omitempty"`
 	BankLedger     string `json:"bank_ledger,omitempty"`
+	// 1.347: entry kis statement se aayi, uska bank - jaise "Kotak Mahindra Bank".
+	// Jab Tally me theek ek ledger mile to BankLedger khud bhar jaata hai; do ya
+	// zyada mile to yahi naam screen par dikhta hai, taaki poora list na dekhna pade.
+	BankHint       string `json:"bank_hint,omitempty"`
 	Instrument     string `json:"instrument,omitempty"`
 	InstrumentRef  string `json:"instrument_ref,omitempty"`
 	InstrumentDate string `json:"instrument_date,omitempty"`

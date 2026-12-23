@@ -174,6 +174,33 @@ func fbPatchEntry(tok, project, id string, fields map[string]string) error {
 	return nil
 }
 
+// 1.338: ek hi entry cloud me do baar padi ho - ek purane code se band (jo
+// khulti nahi), ek naye code se (jo khul gayi). Purana document usi entry ka
+// bacha hua tukda hai. Use "superseded" likh kar chhod diya jaata hai, warna
+// screen hamesha kehti rehti hai ki kuch khula nahi, jabki wo entry inbox me
+// padi hoti hai. Pehchan: entry ka likhne ka waqt aur device - dono documents
+// me ek hi hote hain, kyunki wo entry ke apne field hain, envelope ke nahi.
+func phoneEntryKey(typedAt, device string) string {
+	t := strings.TrimSpace(typedAt)
+	if t == "" {
+		return ""
+	}
+	return t + "|" + strings.TrimSpace(device)
+}
+
+func inboxEntryKeys() map[string]bool {
+	out := map[string]bool{}
+	phoneInboxMu.Lock()
+	in := loadPhoneInboxLocked()
+	phoneInboxMu.Unlock()
+	for _, e := range in.Entries {
+		if k := phoneEntryKey(e.TypedAt, e.Device); k != "" {
+			out[k] = true
+		}
+	}
+	return out
+}
+
 // fbPullEntries: pending entries inbox me. Jitni aayi, utni batata hai.
 func fbPullEntries() (int, error) {
 	st.mu.Lock()
@@ -197,6 +224,9 @@ func fbPullEntries() (int, error) {
 	// 1.316: har look par ginti naye sire se - jo abhi khol nahi paaye, wahi
 	// screen par dikhein.
 	rxUnopenedReset()
+	taken := inboxEntryKeys()
+	type stuckDoc struct{ id, typedAt, device, reason string }
+	stuck := []stuckDoc{}
 	n := 0
 	for _, d := range docs {
 		id := fbDocID(d.Name)
@@ -210,7 +240,7 @@ func fbPullEntries() (int, error) {
 			plain, derr := decryptPairBlob(blob)
 			if derr != nil {
 				logSync("Cloud change " + id + ": " + derr.Error())
-				rxUnopenedAdd(derr.Error())
+				stuck = append(stuck, stuckDoc{id: id, typedAt: fbFieldStr(d, "created_at"), device: fbFieldStr(d, "device"), reason: derr.Error()})
 				continue
 			}
 			var m map[string]interface{}
@@ -245,7 +275,7 @@ func fbPullEntries() (int, error) {
 			plain, derr := decryptPairBlob(blob)
 			if derr != nil {
 				logSync("Cloud entry " + id + ": " + derr.Error())
-				rxUnopenedAdd(derr.Error())
+				stuck = append(stuck, stuckDoc{id: id, typedAt: fbFieldStr(d, "created_at"), device: fbFieldStr(d, "device"), reason: derr.Error()})
 				continue
 			}
 			var m map[string]interface{}
@@ -254,6 +284,9 @@ func fbPullEntries() (int, error) {
 				continue
 			}
 			pe := phoneEntryFromPairMap(m)
+			if k := phoneEntryKey(pe.TypedAt, pe.Device); k != "" {
+				taken[k] = true
+			}
 			pe.ID = "fb-" + id
 			pe.From = "phone"
 			pe.ReceivedAt = nowStamp()
@@ -277,6 +310,9 @@ func fbPullEntries() (int, error) {
 		typedAt := fbFieldStr(d, "created_at")
 		if typedAt == "" {
 			typedAt = nowStamp()
+		}
+		if k := phoneEntryKey(fbFieldStr(d, "created_at"), fbFieldStr(d, "device")); k != "" {
+			taken[k] = true
 		}
 		e := phoneEntry{
 			ID: "fb-" + id, From: "phone", TypedBy: fbFieldStr(d, "typed_by"),
@@ -318,6 +354,20 @@ func fbPullEntries() (int, error) {
 			say("Phone entry from the cloud:", e.Type, e.Party)
 			autoWriteEntry(e)
 		}
+	}
+	// Jo khul nahi paaye: agar wahi entry (likhne ka waqt + device) is PC par
+	// pahunch chuki hai, to ye purana tukda hai - cloud par nishaan lagta hai
+	// aur ginti me nahi aata. Warna wahi ginti screen par jaati hai.
+	for _, s := range stuck {
+		if key := phoneEntryKey(s.typedAt, s.device); key != "" && taken[key] {
+			fbPatchEntry(tok, k.ProjectID, s.id, map[string]string{
+				"status": "superseded", "pc_at": nowStamp(),
+				"note": "the same entry is already on this PC; this older copy was left behind",
+			})
+			logSync("Cloud entry " + s.id + ": the same entry is already on this PC - the older copy was marked superseded")
+			continue
+		}
+		rxUnopenedAdd(s.reason)
 	}
 	if n > 0 {
 		fbNote(true, fmt.Sprintf("took %d phone %s from the cloud", n, plural2(n, "entry", "entries")))

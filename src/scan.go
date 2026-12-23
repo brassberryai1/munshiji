@@ -305,6 +305,71 @@ func scanHandler(w http.ResponseWriter, r *http.Request) {
 
 // scanAcceptHandler: owner ne draft theek karke khud kaha - ab queue me.
 // Yahin se Tally me kuch nahi jaata; wo alag confirm hai.
+// 1.347: statement ka bank Tally ke ledger se milao. Poora naam kabhi ek jaisa
+// nahi hota ("Kotak Mahindra Bank A/c XX1234" badla "Kotak Mahindra Bank"), isliye
+// shabd milaye jaate hain - aur sirf Bank ya Cash group ki ledgers me.
+func scanBankLedgerNames() []string {
+	names, err := tallyNamesForScan()
+	if err != nil || names == nil {
+		return nil
+	}
+	groups := map[string]string{}
+	for k, g := range savedLedgerGroups() {
+		groups[strings.ToLower(k)] = g
+	}
+	for k, g := range LEDGER_PARENT {
+		if groups[strings.ToLower(k)] == "" {
+			groups[strings.ToLower(k)] = g
+		}
+	}
+	out := []string{}
+	for n := range names {
+		g := strings.ToLower(groups[strings.ToLower(n)])
+		if strings.Contains(g, "bank") || strings.Contains(g, "cash") {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// resolveStatementBank: ek match mila to wahi; warna jo candidate us bank ke
+// lagte hain. Kuch bhi na mile to khaali - tab poora Bank/Cash list dikhta hai.
+func resolveStatementBank(hint string, ledgers []string) (string, []string) {
+	words := func(s string) []string {
+		f := strings.FieldsFunc(strings.ToLower(s), func(r rune) bool {
+			return !(r >= 'a' && r <= 'z') && !(r >= '0' && r <= '9')
+		})
+		out := []string{}
+		for _, w := range f {
+			if len(w) >= 3 && w != "bank" && w != "ltd" && w != "limited" && w != "account" && w != "the" {
+				out = append(out, w)
+			}
+		}
+		return out
+	}
+	hw := words(hint)
+	if len(hw) == 0 {
+		return "", nil
+	}
+	hits := []string{}
+	for _, l := range ledgers {
+		lw := words(l)
+		for _, a := range hw {
+			for _, b := range lw {
+				if a == b {
+					hits = append(hits, l)
+					goto next
+				}
+			}
+		}
+	next:
+	}
+	if len(hits) == 1 {
+		return hits[0], hits
+	}
+	return "", hits
+}
+
 func scanAcceptHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
 		w.WriteHeader(http.StatusMethodNotAllowed)
@@ -313,6 +378,7 @@ func scanAcceptHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	var in struct {
 		Source  string `json:"source"` // scan_photo | scan_pdf
+		Bank    string `json:"bank"`   // statement ka bank, jaise "Kotak Mahindra Bank A/c ..."
 		Entries []struct {
 			Type      string  `json:"type"`
 			Date      string  `json:"date"`
@@ -344,6 +410,17 @@ func scanAcceptHandler(w http.ResponseWriter, r *http.Request) {
 			Type: strings.TrimSpace(e.Type), Date: strings.TrimSpace(e.Date),
 			Party: party, Amount: e.Amount, Narration: strings.TrimSpace(e.Narration),
 			Lines: []phoneLine{{Label: "Party name", Value: party}},
+		}
+		// 1.347: statement se aayi entry apna bank jaanti hai. Tally me theek ek
+		// ledger mile to wahin bhar do; do ya zyada mile to poochho - par sirf
+		// unhi me se, aur naam bata kar.
+		if b := strings.TrimSpace(in.Bank); b != "" {
+			match, _ := resolveStatementBank(b, scanBankLedgerNames())
+			pe.BankHint = b
+			if match != "" {
+				pe.Through = "bank"
+				pe.BankLedger = match
+			}
 		}
 		if _, err := addPhoneEntry(pe); err != nil {
 			writeJSON(w, map[string]interface{}{"ok": false, "error": "The PC could not save it."})

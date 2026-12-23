@@ -1156,6 +1156,19 @@ func writePhoneEntry(e phoneEntry, how string) writeOutcome {
 	}
 	// 1.186: paisa bank se aaya to doosri side wahi bank ledger hai, Cash nahi.
 	// Naam phone ne Tally ke apne ledger list se chuna hota hai.
+	// 1.341: receipt/payment par "cash ya bank" ka faisla Munimji nahi karta.
+	// Pehle khaali bank ledger chupchaap Cash ban jaata tha - yaani uske paise
+	// galat ledger me. Ab rukta hai aur row par chunne ko kehta hai.
+	isMoneyIn := strings.EqualFold(vchType, "Receipt") || strings.EqualFold(vchType, "Payment")
+	thru := strings.ToLower(strings.TrimSpace(e.Through))
+	if isMoneyIn {
+		if thru != "bank" && thru != "cash" && thru != "credit" {
+			return refuse("This " + strings.ToLower(vchType) + " does not say whether it is cash or bank, so nothing was written. Choose cash or bank on this row, then press Write to Tally.")
+		}
+		if thru == "bank" && strings.TrimSpace(e.BankLedger) == "" {
+			return refuse("This " + strings.ToLower(vchType) + " goes through the bank but has no bank ledger, so nothing was written. Choose the bank ledger on this row, then press Write to Tally. Munimji will not pick one for you.")
+		}
+	}
 	contraReal, ok := "", false
 	wantContra := ""
 	if strings.EqualFold(strings.TrimSpace(e.Through), "bank") {
@@ -1255,6 +1268,10 @@ func writePhoneEntry(e phoneEntry, how string) writeOutcome {
 			saveWriteLedger(led)
 			return refuse(why)
 		}
+		// 1.339: jo screen se aaya aur jo inbox me hai - dono me insaan ka likha
+		// kuch bhi alag nahi. To voucher inbox wali taaza copy se banta hai,
+		// taaki re-seal ya status badalne se taareekh/shakal ka farq andar na aaye.
+		e = cur
 	}
 	resp, perr := sendWriteOnce(req)
 	// 1.247: har write ka poora sawaal aur poora jawab ek file me - bina iske
@@ -1281,6 +1298,14 @@ func writePhoneEntry(e phoneEntry, how string) writeOutcome {
 			}
 			rec.At = nowStamp()
 			led.Entries[i] = rec
+			/* 1.346: likhne ka natija phone tak wapas. Phone apni entry ke
+			   document me hi dekhta hai - status "written" aur voucher ka
+			   number. Bina iske phone hamesha "Pending" dikhata rehta hai. */
+			if e.CloudDoc != "" {
+				fbPushEntryState(e.CloudDoc, map[string]string{
+					"status": "written", "written_voucher": rec.VoucherNo, "written_at": rec.At,
+				})
+			}
 			if err := saveWriteLedger(led); err != nil {
 				return writeOutcome{Unknown: true, Message: "Outcome unknown. Check this entry in Tally's Day Book before trying again."}
 			}

@@ -10499,6 +10499,65 @@ async function loadInbox(){
 // hai, khulti hai, aur usi row par "I typed it in Tally" hai. Kuch bhi Tally
 // me nahi likha jaata: ye build sirf padhta hai.
 let RX_ROWS = [];
+/* 1.341: receipt/payment ko cash ya bank ka faisla chahiye - aur bank ledger
+   Tally ke apne naam se. Munimji koi ledger khud nahi chunta. */
+let RX_LEDGERS = null;
+function rxLoadLedgers(cb){
+  if(RX_LEDGERS){ if(cb) cb(); return; }
+  api("/api/scan/ledgers").then(function(r){
+    const list = (r && (r.ledgers || r.rows)) || [];
+    RX_LEDGERS = list.map(function(l){
+      return {name:String(l.name || l.ledger || l || ""), group:String(l.group || ""), side:String(l.side || "")};
+    }).filter(function(l){ return l.name; }).sort(function(a,b){ return a.name.localeCompare(b.name); });
+    if(cb) cb();
+  }).catch(function(){ RX_LEDGERS = []; if(cb) cb(); });
+}
+/* 1.344: receipt ya payment ke doosri taraf sirf Bank ya Cash ho sakta hai.
+   Pehle poori ledger list dikhti thi - usme se ek party chuni gayi aur voucher
+   ka doosra hissa party ban gaya. Ab sirf Bank/Cash group wali ledgers. */
+function rxIsBankCash(l){
+  const g = String((l && l.group) || "").toLowerCase();
+  const s = String((l && l.side) || "").toLowerCase();
+  if(s === "bank" || s === "cash") return true;
+  return /bank/.test(g) || /cash/.test(g);
+}
+function rxBankCashLedgers(){
+  return (RX_LEDGERS || []).filter(rxIsBankCash);
+}
+function rxNeedsLedger(e, st, removedPc){
+  if(st.done || removedPc) return "";
+  const t = String(e.type || "");
+  if(t !== "Receipt" && t !== "Payment") return "";
+  const thru = String(e.through || "").toLowerCase();
+  if(thru === "credit") return "";
+  if(thru !== "bank" && thru !== "cash") return "cashorbank";
+  if(thru === "bank" && !String(e.bank_ledger || "").trim()) return "bank";
+  return "";
+}
+/* 1.347: statement se aayi entry apna bank batati hai. Tab sirf wahi ledgers
+   dikhte hain jo us bank se milte hain - poora list nahi. */
+function rxHintCandidates(e){
+  const hint = String((e && e.bank_hint) || "").toLowerCase();
+  if(!hint) return null;
+  const words = hint.split(/[^a-z0-9]+/).filter(function(w){ return w.length >= 3 && ["bank","ltd","limited","account","a\/c"].indexOf(w) < 0; });
+  if(!words.length) return null;
+  return rxBankCashLedgers().filter(function(l){
+    const n = l.name.toLowerCase();
+    return words.some(function(w){ return n.indexOf(w) >= 0; });
+  });
+}
+function rxLedgerOptions(e, need){
+  const cand = rxHintCandidates(e);
+  const want = (cand && cand.length) ? cand : rxBankCashLedgers();
+  if(!want.length) return '<option value="">Tally has no Bank or Cash ledger - add one in Tally first</option>';
+  let h = '<option value="">Choose a Bank or Cash ledger</option>';
+  if(need === "cashorbank") h += '<option value="__cash">Cash</option>';
+  for(const l of want){
+    const tag = l.group ? (" - " + l.group) : "";
+    h += '<option value="' + esc(l.name) + '"' + (String(e.bank_ledger||"") === l.name ? " selected" : "") + '>' + esc(l.name + tag) + '</option>';
+  }
+  return h;
+}
 let RX_TIMER = null;
 let RX_TICK = {};      // id -> true, jo tick hui hain
 let RX_BUSY = false;
@@ -10702,7 +10761,10 @@ async function rxWriteTicked(){
     }
   }
   RX_TICK = {};
+  /* 1.345: likhne ke baad dono screen ek saath taaza - Received from phone aur
+     Confirm Queue. Pehle ek screen purani reh jaati thi. */
   await loadRx();
+  try{ if(typeof loadQueue === "function") await loadQueue(); }catch(e){}
 }
 function rxRepDateInputs(){
   const f = document.querySelector("#rxRepFrom"), t = document.querySelector("#rxRepTo");
@@ -10759,6 +10821,7 @@ async function loadRx(){
   let r = null;
   try{ r = await api("/api/phone/inbox?all=1"); }
   catch(e){ r = {entries:[], error:(e && e.message) || "no answer"}; }
+  if(RX_LEDGERS === null) rxLoadLedgers(function(){ try{ loadRx(); }catch(e){} });
   RX_ROWS = ((r && r.entries) || []).slice().sort(function(a,b){
     return String(b.received_at||b.typed_at||"").localeCompare(String(a.received_at||a.typed_at||""));
   });
@@ -10818,6 +10881,19 @@ async function loadRx(){
       + (e.write_status === "removed" ? '<button class="btn ghost small" data-rxagain="' + esc(e.id) + '">Write it again</button>' : '')
       + '</span>'
       + '</div>'
+      + (function(){
+          const need = rxNeedsLedger(e, st, removedPc);
+          if(!need) return "";
+          const hint = String(e.bank_hint || "").trim();
+          const words = hint
+            ? ("This one came from your statement at " + hint + ". Choose the Tally ledger that is this bank:")
+            : (need === "bank"
+                ? "This one goes through the bank but no bank ledger is chosen, so it cannot be written yet."
+                : "This one does not say cash or bank yet, so it cannot be written yet.");
+          return '<div class="rxwhy" style="color:#a1260d">' + words + ' '
+            + 'Choose here and it saves by itself: '
+            + '<select class="input" data-rxneed="' + esc(e.id) + '" style="max-width:280px;display:inline-block">' + rxLedgerOptions(e, need) + '</select></div>';
+        })()
       + (!st.done && e.review_note ? '<div class="rxwhy">' + esc(e.review_note) + '</div>' : '')
       + (e.edited_on_pc ? '<div class="rxwhy" style="color:#8a5a00">Edited on this PC: ' + esc(editWords(e)) + '</div>' : '')
       + '<div class="rxbody hide" id="rxb-' + esc(e.id) + '">'
@@ -10832,7 +10908,10 @@ async function loadRx(){
       +   '<option value="cash"' + ((e.through === "bank") ? '' : ' selected') + '>Cash</option>'
       +   '<option value="bank"' + ((e.through === "bank") ? ' selected' : '') + '>Bank</option>'
       + '</select>'
-      + '<input class="input" data-rxef="bank_ledger" value="' + esc(e.bank_ledger || "") + '" placeholder="bank ledger" style="width:180px">'
+      + '<select class="input" data-rxef="bank_ledger" style="width:230px">'
+      +   '<option value="">' + (String(e.through||"").toLowerCase() === "bank" ? "choose the bank ledger" : "cash ledger, if any") + '</option>'
+      +   rxBankCashLedgers().map(function(l){ return '<option value="' + esc(l.name) + '"' + (String(e.bank_ledger||"") === l.name ? ' selected' : '') + '>' + esc(l.name + (l.group ? " - " + l.group : "")) + '</option>'; }).join("")
+      + '</select>'
       + '<input class="input" data-rxef="narration" value="' + esc(e.narration || "") + '" placeholder="narration" style="width:240px">'
       + '<button class="btn primary small" data-rxesave="' + esc(e.id) + '">Save the change</button>'
       + '</div></div>'
@@ -10895,8 +10974,19 @@ async function loadRx(){
   list.querySelectorAll("[data-rxedit]").forEach(function(b){
     b.onclick = function(ev){
       ev.stopPropagation();
-      const box = document.querySelector("#rxe-" + b.dataset.rxedit);
-      if(box){ box.style.display = (box.style.display === "none" || !box.style.display) ? "block" : "none"; }
+      const id = b.dataset.rxedit;
+      const box = document.querySelector("#rxe-" + id);
+      const wrap = document.querySelector("#rxb-" + id);
+      /* 1.342: form ek band lifafe ke andar tha - use kholne par bhi kuch
+         dikhta nahi tha, isliye "Edit kaam nahi karta" lagta tha. Ab lifafa
+         bhi khulta hai. */
+      if(wrap) wrap.classList.remove("hide");
+      if(box){
+        const open = (box.style.display === "none" || !box.style.display);
+        if(open){ box.classList.remove("hide"); } else { box.classList.add("hide"); }
+        box.style.display = open ? "block" : "none";
+        if(open){ try{ box.scrollIntoView({block:"nearest"}); }catch(e){} }
+      }
     };
   });
   list.querySelectorAll("[data-rxesave]").forEach(function(b){
@@ -10913,6 +11003,26 @@ async function loadRx(){
       }catch(err){ r = {ok:false, message:(err && err.message) || "The PC did not answer."}; }
       b.disabled = false; b.textContent = "Save the change";
       if(!(r && r.ok)){ alert((r && r.message) || "The change was not saved."); }
+      await loadRx();
+    };
+  });
+  list.querySelectorAll("[data-rxneed]").forEach(function(sel){
+    sel.onclick = function(ev){ ev.stopPropagation(); };
+    sel.onchange = async function(ev){
+      ev.stopPropagation();
+      const id = sel.dataset.rxneed;
+      const row = RX_ROWS.filter(function(x){ return x.id === id; })[0] || {};
+      const name = sel.value;
+      if(!name) return;
+      sel.disabled = true;
+      let r = null;
+      try{
+        const isCash = (name === "__cash");
+        r = await api("/api/write/edit", {entry_id:id, party:row.party || "", date:row.date || "",
+          amount:Number(row.amount || 0), through:(isCash ? "cash" : "bank"),
+          bank_ledger:(isCash ? "" : name), narration:row.narration || ""});
+      }catch(err){ r = {ok:false, message:(err && err.message) || "The PC did not answer."}; }
+      if(!(r && r.ok)){ alert((r && r.message) || "The ledger was not saved."); sel.disabled = false; return; }
       await loadRx();
     };
   });
@@ -11090,13 +11200,26 @@ document.addEventListener("DOMContentLoaded", function(){
 
 
 // 1.256: row par saaf shabdon me - phone ne kya bheja tha, PC par kya badla.
+/* 1.345: ye line dukaan wale ke liye hai, developer ke liye nahi. "mode map(through)
+   to bank" jaisa kuch screen par nahi jaata. */
 function editWords(e){
   const ed = e.edits || [];
   if(!ed.length) return "changed on this PC";
-  return ed.map(function(x){
-    const f = x.field === "bank_ledger" ? "bank ledger" : x.field;
-    return f + " " + x.from + " to " + x.to;
-  }).join("; ");
+  const nice = function(x){
+    const f = String(x.field || "");
+    const to = String(x.to == null ? "" : x.to);
+    const from = String(x.from == null ? "" : x.from);
+    if(f === "date"){
+      return "Date set to " + rxDate(to) + ".";
+    }
+    if(f === "bank_ledger") return to ? ("Bank ledger set to " + to + ".") : "Bank ledger cleared.";
+    if(f === "party") return "Party set to " + to + ".";
+    if(f === "amount") return "Amount set to " + inr(Number(to) || 0) + ".";
+    if(f === "narration") return "Narration set to " + (to || "empty") + ".";
+    if(f === "through") return to === "bank" ? "Money moved through the bank." : (to === "cash" ? "Money moved in cash." : "Credit, so no cash or bank side.");
+    return "Changed: " + (to || from) + ".";
+  };
+  return ed.map(nice).join(" ");
 }
 // 1.255: jo voucher Munimji ne khud likha aur Tally me abhi bhi hai - sirf
 // wahi yahan dikhte hain, apne number ke saath, aur wahi delete ho sakte hain.
@@ -11201,12 +11324,28 @@ async function scanReadFile(){
 // ---------- scan: ledger popup ----------
 let SCAN_LED = {list:[], groups:[], msg:""};
 const SCAN_REFS = [["against","Against Bill"],["new","New Ref"],["advance","Advance"],["onaccount","On Account"]];
-async function scanLoadLedgers(){
+/* 1.348: ek hi list, ek hi baar. Pehle har keystroke par Tally se list maangi
+   jaati thi, Tally ne port band kar diya, aur screen Tally ki settings ka
+   message dikhane lagi - jabki wahi list Rs 1 card aur bank picker me chal rahi
+   thi. Ab: ek hi call (single-flight), 20 second tak yaad, aur fail hone par
+   "humari galti" wali line - Tally ki settings me nahi bhejte. */
+let SCAN_LED_BUSY = null, SCAN_LED_AT = 0;
+function scanLoadLedgers(force){
+  const now = Date.now();
+  if(!force && SCAN_LED.list.length && (now - SCAN_LED_AT) < 20000) return Promise.resolve();
+  if(SCAN_LED_BUSY) return SCAN_LED_BUSY;
   SCAN_LED.msg = "Reading ledgers from Tally...";
-  let r = null;
-  try{ r = await api("/api/scan/ledgers"); }catch(e){ r = {ok:false, message:(e && e.message) || "The app did not answer."}; }
-  if(r && r.ok){ SCAN_LED = {list:r.ledgers||[], groups:r.groups||[], msg:""}; }
-  else SCAN_LED.msg = (r && r.message) || "The ledger list could not be read.";
+  SCAN_LED_BUSY = api("/api/scan/ledgers").then(function(r){
+    if(r && r.ok){
+      SCAN_LED = {list:r.ledgers||[], groups:r.groups||[], msg:""};
+      SCAN_LED_AT = Date.now();
+    } else {
+      SCAN_LED.msg = "Munimji could not read Tally's ledger list just now. That is our fault, not a Tally setting - press Try again. Your Tally is fine: the Rs 1 card is reading the same list.";
+    }
+  }).catch(function(){
+    SCAN_LED.msg = "Munimji could not read Tally's ledger list just now. That is our fault, not a Tally setting - press Try again. Your Tally is fine: the Rs 1 card is reading the same list.";
+  }).then(function(){ SCAN_LED_BUSY = null; });
+  return SCAN_LED_BUSY;
 }
 function scanLedgerOf(name){ return SCAN_LED.list.find(function(l){ return l.name === name; }) || null; }
 const SCAN_MODES = ["NEFT","RTGS","IMPS","UPI","Cheque","Card","Other"];
@@ -11894,6 +12033,17 @@ async function loadWriteState(){
   if(b) b.checked = !!WRITE.button;
   if(a){ a.checked = !!WRITE.auto; a.disabled = !WRITE.tested; }
   const step = $("#writeTestStep"); if(step) step.textContent = WRITE.tested ? "The Rs 1 test is done for this company and the Day Book shows the voucher." : "Locked until the Rs 1 test below passes.";
+  /* 1.343: Confirm Queue ka footer ek fix likha hua vaakya tha - Rs 1 test
+     paas hone ke baad bhi wahi purani line padti rehti thi. Ab wahi sach jo
+     Rs 1 card padhta hai. */
+  const qw = $("#qWhy");
+  if(qw){
+    qw.textContent = WRITE.tested
+      ? (WRITE.button
+          ? "Write-back is on for this PC. The Rs 1 test has passed and the Day Book shows the voucher."
+          : "The Rs 1 test has passed on this PC. The Write to Tally button is switched off in Settings - turn it on there to write from here.")
+      : "Write-back is off until the Rs 1 test has passed on this PC.";
+  }
 }
 async function saveWriteState(){
   const b = $("#writeBtnOn"), a = $("#writeAutoOn"), m = $("#writeMsg");
@@ -14081,11 +14231,13 @@ function renderScanDraft(j){
     esc(d.problem || "")+'<div class="muted" style="margin-top:6px">Nothing was added.</div></div></div>';
   return h;
 }
-async function scanAccept(entries, source){
+async function scanAccept(entries, source, bank){
   const msg = $("#scanAddMsg");
   if(msg) msg.textContent = "Adding...";
   try{
-    const j = await api("/api/scan/accept", {source: source, entries: entries});
+    /* 1.347: statement apna bank batata hai - usi ko saath bhejte hain, taaki
+       PC Tally ke ledger se mila kar khud bhar de. */
+    const j = await api("/api/scan/accept", {source: source, bank: (bank||""), entries: entries});
     if(!j || !j.ok){ const why = (j && (j.error || j.message)) || "Could not add it."; if(msg){ msg.textContent = why; msg.style.color = "#B42318"; msg.style.fontWeight = "600"; } return; }
     $("#scanOut").innerHTML = '<div class="phdraft"><b>Added '+j.added+' to the phone entries list.</b> '+
       (j.skipped? j.skipped+' row(s) had no party or no amount and were left out. ' : '')+
@@ -14123,7 +14275,7 @@ if($("#scanRead")) $("#scanRead").onclick = function(){
           narration: $("#scanNarr").value.trim()
         };
         if(!e.party || !(e.amount > 0)){ $("#scanAddMsg").textContent = "A party name and an amount are needed."; return; }
-        scanAccept([e], mime === "application/pdf" ? "scan_pdf" : "scan_photo");
+        scanAccept([e], mime === "application/pdf" ? "scan_pdf" : "scan_photo", ((j.draft && j.draft.account) || ""));
       };
       const addRows = $("#scanAddRows");
       if(addRows) addRows.onclick = function(){
@@ -14142,7 +14294,7 @@ if($("#scanRead")) $("#scanRead").onclick = function(){
           });
         });
         if(!pick.length){ $("#scanAddMsg").textContent = "Tick at least one row first."; return; }
-        scanAccept(pick, mime === "application/pdf" ? "scan_pdf" : "scan_photo");
+        scanAccept(pick, mime === "application/pdf" ? "scan_pdf" : "scan_photo", ((j.draft && j.draft.account) || ""));
       };
     }catch(e){ msg.textContent = (e && e.message) || "It could not be read."; }
   };
@@ -14656,10 +14808,14 @@ function qStatusOf(r){ return r.status === "rejected" ? "Rejected" : r.status ==
 function qDot(r){ return r.status === "written" ? "done" : (r.fail_count || r.status === "rejected") ? "fail" : r.warn_count ? "warn" : ""; }
 function loadQueue(){
   var list = document.getElementById("qList"); if(!list) return;
+  if(RX_LEDGERS === null) rxLoadLedgers(function(){ try{ paintQueue(); }catch(e){} });
   fetch("/api/queue").then(function(r){ return r.json(); }).then(function(j){
     QROWS = (j && j.rows) || [];
+    /* 1.345: badge wahi ginta hai jo rows dikhati hain - likhe ja chuke entries
+       badge me nahi aate. Pehle teen likhe jaane ke baad bhi laal 3 chipka raha. */
+    var openRows = QROWS.filter(function(r){ return !(r.write_status === "written" || r.write_status === "removed" || r.status === "rejected"); });
     var badge = document.getElementById("qRailBadge");
-    if(badge){ badge.textContent = String(QROWS.length); badge.classList.toggle("hide", !QROWS.length); }
+    if(badge){ badge.textContent = String(openRows.length); badge.classList.toggle("hide", !openRows.length); }
     paintQueue();
   }).catch(function(e){
     list.innerHTML = '<div class="muted">The queue could not be read from this PC (' + qEsc(e && e.message || e) + '). Nothing is shown rather than an empty list that looks like "no entries".</div>';
@@ -14699,6 +14855,7 @@ function paintQueue(){
   if(!QSEL && rows.length) QSEL = rows[0].id;
   paintQueueCenter();
   paintQueueRight();
+  try{ qPaintBank(); }catch(e){}
 }
 function qSel(){ for(var i=0;i<QROWS.length;i++){ if(QROWS[i].id === QSEL) return QROWS[i]; } return null; }
 function paintQueueCenter(){
@@ -14731,6 +14888,56 @@ function paintQueueRight(){
   host.innerHTML = (r.checks||[]).map(function(c){
     return '<div class="qchk '+c.status+'"><span class="qi">'+(icon[c.status]||"?")+'</span><span><div class="qct">'+c.n+'. '+qEsc(c.title)+'</div><div class="qcd">'+qEsc(c.detail)+'</div></span></div>';
   }).join("");
+}
+/* 1.344: Confirm Queue par hi bank/cash chunne ki jagah - warna Dr=Cr laal
+   rehta hai aur Approve band, aur uske paas isi screen se koi raasta nahi hota.
+   List sirf Bank aur Cash group ki ledgers se aati hai. */
+function qNeedsBank(r){
+  if(!r) return false;
+  var t = String(r.type||"");
+  if(t !== "Receipt" && t !== "Payment") return false;
+  var thru = String(r.through||"").toLowerCase();
+  if(thru === "credit") return false;
+  if(thru !== "bank" && thru !== "cash") return true;
+  return thru === "bank" && !String(r.bank_ledger||"").trim();
+}
+function qPaintBank(){
+  var host = document.getElementById("qBank");
+  if(host) host.remove();
+  var r = qSel(); if(!r || !qNeedsBank(r)) return;
+  var bar = document.querySelector(".qbar"); if(!bar) return;
+  var box = document.createElement("div");
+  box.id = "qBank";
+  box.className = "card";
+  box.style.cssText = "margin:10px 0;padding:10px 12px";
+  var opts = rxBankCashLedgers().map(function(l){
+    return '<option value="'+qEsc(l.name)+'"'+(String(r.bank_ledger||"")===l.name?' selected':'')+'>'+qEsc(l.name+(l.group?" - "+l.group:""))+'</option>';
+  }).join("");
+  box.innerHTML = '<div class="muted" style="font-size:12.5px;margin-bottom:6px">'
+    + (String(r.through||"").toLowerCase() === "bank"
+        ? "This one goes through the bank. Choose the Bank ledger it went through - the other side of the voucher."
+        : "This one does not say cash or bank. Choose here.")
+    + ' Only Bank and Cash ledgers are listed.</div>'
+    + '<select class="input" id="qBankSel" style="max-width:360px">'
+    + '<option value="">' + (rxBankCashLedgers().length ? "Choose a Bank or Cash ledger" : "Tally has no Bank or Cash ledger - add one in Tally first") + '</option>'
+    + opts + '</select>';
+  bar.parentNode.insertBefore(box, bar);
+  var sel = document.getElementById("qBankSel");
+  if(sel) sel.onchange = function(){
+    var name = sel.value; if(!name) return;
+    sel.disabled = true;
+    fetch("/api/write/edit", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({entry_id:r.id, party:r.party||"", date:r.date||"", amount:Number(r.amount||0),
+        through:"bank", bank_ledger:name, narration:r.narration||""})})
+      .then(function(x){ return x.json(); })
+      .then(function(j){
+        var w = document.getElementById("qWhy");
+        if(j && j.ok){ if(w) w.textContent = "Saved: " + name + " is now the other side of this voucher."; }
+        else if(w){ w.textContent = (j && j.message) || "The ledger was not saved."; }
+        if(typeof loadQueue === "function") loadQueue();
+      })
+      .catch(function(e){ var w2 = document.getElementById("qWhy"); if(w2) w2.textContent = "The ledger was not saved: " + (e && e.message || e); sel.disabled = false; });
+  };
 }
 window.loadQueue = loadQueue; window.paintQueue = paintQueue;
 (function(){

@@ -4,9 +4,12 @@ package main
 // Sirf padhta hai.
 
 import (
+	"encoding/json"
 	"net/http"
 	"sort"
 	"strings"
+	"sync"
+	"time"
 )
 
 type scanLedger struct {
@@ -35,7 +38,29 @@ func scanSideOf(group string, parents map[string]string) string {
 	return ""
 }
 
+// 1.348: ek hi list baar-baar Tally se nahi maangi jaati. Har call teen Tally
+// requests karti hai; screen ke kai hisse poochhte hain, aur Tally tab port band
+// kar deta hai - jisse screen "Tally ki settings" ka message dikhane lagti thi.
+var scanLedCache struct {
+	mu   sync.Mutex
+	at   time.Time
+	body []byte
+}
+
 func scanLedgersHandler(w http.ResponseWriter, r *http.Request) {
+	scanLedCache.mu.Lock()
+	if len(scanLedCache.body) > 0 && time.Since(scanLedCache.at) < 20*time.Second {
+		b := scanLedCache.body
+		scanLedCache.mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		w.Write(b)
+		return
+	}
+	scanLedCache.mu.Unlock()
+	scanLedgersHandlerUncached(w, r)
+}
+
+func scanLedgersHandlerUncached(w http.ResponseWriter, r *http.Request) {
 	names, err := tallyNamesForScan()
 	if err != nil {
 		writeJSON(w, map[string]interface{}{"ok": false, "message": err.Error()})
@@ -96,5 +121,11 @@ func scanLedgersHandler(w http.ResponseWriter, r *http.Request) {
 		groups = append(groups, g)
 	}
 	sort.Strings(groups)
-	writeJSON(w, map[string]interface{}{"ok": true, "ledgers": out, "groups": groups, "note": note})
+	payload, _ := json.Marshal(map[string]interface{}{"ok": true, "ledgers": out, "groups": groups, "note": note})
+	scanLedCache.mu.Lock()
+	scanLedCache.body = payload
+	scanLedCache.at = time.Now()
+	scanLedCache.mu.Unlock()
+	w.Header().Set("Content-Type", "application/json")
+	w.Write(payload)
 }

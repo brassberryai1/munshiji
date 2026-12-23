@@ -411,20 +411,90 @@ func phoneEntryByID(id string) (phoneEntry, bool) {
 	return phoneEntry{}, false
 }
 
+// 1.339: guard sirf us par hai jo insaan ne likha hai - party, taareekh, rakam,
+// zariya, bank, narration, bill. Document ka version, EditedAt, device, cloud ka
+// nishaan - in sab par nahi. Wajah: phone jab entry dobara band karke bhejta hai
+// (1.337 ka re-lock), to document badal jaata hai par entry wahi rehti hai -
+// pehle us par bhi write ruk jaata tha, aur wo ek jaal ban gaya tha.
+func sameDayStr(a, b string) bool {
+	x, y := strings.TrimSpace(a), strings.TrimSpace(b)
+	if x == y {
+		return true
+	}
+	shapes := []string{"2006-01-02", "02 Jan 2006", "2 Jan 2006", "02-Jan-2006", "2-Jan-2006",
+		"02-01-2006", "2-1-2006", "02/01/2006", "2/1/2006", "2006/01/02", "01/02/2006"}
+	pick := func(v string) (time.Time, bool) {
+		for _, sh := range shapes {
+			if t, err := time.Parse(sh, v); err == nil {
+				return t, true
+			}
+		}
+		return time.Time{}, false
+	}
+	t1, ok1 := pick(x)
+	t2, ok2 := pick(y)
+	if ok1 && ok2 {
+		return t1.Year() == t2.Year() && t1.Month() == t2.Month() && t1.Day() == t2.Day()
+	}
+	return false
+}
+
+// sameText: khaali aur khaali barabar hain, warna trim + case chhod kar.
+func sameText(a, b string) bool {
+	return strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(b))
+}
+
+func sameMoney(a, b float64) bool {
+	d := a - b
+	if d < 0 {
+		d = -d
+	}
+	return d < 0.005
+}
+
+// entryFieldDiff: kaun sa field badla, insaan ki bhasha me. Khaali matlab kuch
+// bhi nahi badla.
+func entryFieldDiff(read, now phoneEntry) string {
+	if !sameText(now.Type, read.Type) && !sameText(now.TypeKey, read.TypeKey) {
+		return "the voucher type is now " + strings.TrimSpace(now.Type) + "."
+	}
+	if !sameDayStr(now.Date, read.Date) {
+		return "the date is now " + strings.TrimSpace(now.Date) + "."
+	}
+	if !sameName(now.Party, read.Party) {
+		return "the party is now " + strings.TrimSpace(now.Party) + "."
+	}
+	if !sameMoney(now.Amount, read.Amount) {
+		return fmt.Sprintf("the amount is now %.2f.", now.Amount)
+	}
+	if !strings.EqualFold(strings.TrimSpace(now.Through), strings.TrimSpace(read.Through)) {
+		return "it now goes through " + strings.TrimSpace(now.Through) + "."
+	}
+	if !sameName(now.BankLedger, read.BankLedger) {
+		return "the bank ledger is now " + strings.TrimSpace(now.BankLedger) + "."
+	}
+	if !strings.EqualFold(strings.TrimSpace(now.Instrument), strings.TrimSpace(read.Instrument)) ||
+		!strings.EqualFold(strings.TrimSpace(now.InstrumentRef), strings.TrimSpace(read.InstrumentRef)) {
+		return "the instrument details changed."
+	}
+	if strings.TrimSpace(now.Narration) != strings.TrimSpace(read.Narration) {
+		return "the narration is now " + strings.TrimSpace(now.Narration) + "."
+	}
+	if len(now.Lines) != len(read.Lines) || len(now.Bills) != len(read.Bills) {
+		return "the bill split changed."
+	}
+	return ""
+}
+
 // entryChangedSince: jo entry padhi thi aur jo ab inbox me hai - koi farq?
 // Khaali jawab matlab kuch nahi badla. Har jawab ek poora vaakya hai jo screen
-// par ja sakta hai.
+// par ja sakta hai, aur usme wahi field naam se hota hai jo badla hai.
 func entryChangedSince(read, now phoneEntry) string {
 	if now.RemovedOnPC {
 		return "This entry was deleted on this PC while it was being written, so nothing was sent to Tally."
 	}
-	if now.EditedAt != read.EditedAt {
-		return "This entry was changed on this PC while it was being written, so nothing was sent. Check it and press Write to Tally again."
-	}
-	if !sameName(now.Party, read.Party) || now.Date != read.Date || now.Amount != read.Amount ||
-		!strings.EqualFold(strings.TrimSpace(now.Through), strings.TrimSpace(read.Through)) ||
-		!sameName(now.BankLedger, read.BankLedger) {
-		return "This entry changed while it was being written, so nothing was sent. Check it and press Write to Tally again."
+	if d := entryFieldDiff(read, now); d != "" {
+		return "This entry changed while it was being written: " + d + " Nothing was sent to Tally. The row on screen now shows the current values - press Write to Tally once more and it will go."
 	}
 	return ""
 }
