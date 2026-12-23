@@ -11048,12 +11048,29 @@ document.addEventListener("DOMContentLoaded", function(){
       let r = null;
       try{ r = await api("/api/write/real", {party: party, confirm: "ONE"}); }
       catch(e){ r = {ok:false, unknown:true, message:"The PC did not answer. Check today's Day Book in Tally before pressing again."}; }
+      /* 1.333: Test company box ne rok diya - wo box isi press par khaali kar do aur
+         ek hi baar phir likho. Uska press hi uski manzoori hai, aur card yahi kehta hai
+         ki usne wo box khaali kiya. Chupchaap kuch nahi hota. */
+      let cleared = "";
+      if(r && !r.ok && /Test company box/i.test(String(r.message||""))){
+        if(msg) msg.textContent = "Clearing the Test company box in Settings - it was holding your own company's name - then writing the receipt.";
+        try{
+          const c = await api("/api/write/testcompany", {name: ""});
+          if(c && c.saved){
+            cleared = "Cleared the Test company box (it was holding your own company's name) and wrote the receipt. ";
+            try{ r = await api("/api/write/real", {party: party, confirm: "ONE"}); }
+            catch(e){ r = {ok:false, unknown:true, message:"The PC did not answer after clearing the box. Check today's Day Book in Tally before pressing again."}; }
+          } else if(c && c.message && msg){
+            msg.textContent = "The Test company box could not be cleared: " + c.message;
+          }
+        }catch(e){ if(msg) msg.textContent = "The Test company box could not be cleared: " + (e && e.message ? e.message : "no answer"); }
+      }
       rg.disabled = false; rg.textContent = "Write one Rs 1 receipt";
       const failed = !(r && r.ok);
       if(msg){
-        msg.textContent = (r && r.message) || "No confirmation from Tally.";
+        msg.textContent = cleared + ((r && r.message) || "No confirmation from Tally.");
         msg.classList.toggle("bad", failed);
-        if(failed && r && !r.refused){ msg.textContent = "Nothing was created. " + msg.textContent; }
+        if(failed && r && !r.refused){ msg.textContent = cleared + "Nothing was created. " + ((r && r.message) || ""); }
       }
       if(r && r.ok){ loadRxReport(true); }
     };

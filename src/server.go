@@ -106,6 +106,10 @@ type settings struct {
 	// jisme ek Rs 1 voucher pehle jaata hai. Uske bina live company me kuch
 	// nahi likha jaata - Tally import ko wapas karna aasan nahi hota.
 	TestCompany string `json:"test_company"`
+	// 1.333: jin pairing codes se is PC ne ek cloud entry kholi hai. Phone purane
+	// code se band karta hai to PC inhe bhi aazmaata hai, taaki entry apne aap
+	// andar aa jaaye - use dobara pair karne ki zaroorat na pade.
+	PairCodes []string `json:"pair_codes,omitempty"`
 	// Colourway: A, B ya C. App ke rang, hisaab wahi.
 	Theme string `json:"theme"`
 	// Mode: "light" ya "dark". Dark me bill ka block phir bhi safed kaagaz par.

@@ -60,19 +60,76 @@ func decryptPairBlob(b64 string) ([]byte, error) {
 	if len(raw) < 12+16 {
 		return nil, fmt.Errorf("the locked envelope is too short")
 	}
-	block, err := aes.NewCipher(pairKeyFromCode(pairCode()))
-	if err != nil {
-		return nil, err
+	// 1.333: entry kis code se band hui thi, ye PC ko pata nahi hota. To wo har
+	// apna jaana-maana code aazmaata hai: apna abhi ka code, PC par dikhaya gaya
+	// 4 ank ka code, aur wo codes jo pehle kisi entry ko khol chuke. Jo chale,
+	// wahi aage ke liye yaad rakh liya jaata hai.
+	for _, code := range pairCodeCandidates() {
+		block, err := aes.NewCipher(pairKeyFromCode(code))
+		if err != nil {
+			continue
+		}
+		g, err := cipher.NewGCM(block)
+		if err != nil {
+			continue
+		}
+		plain, err := g.Open(nil, raw[:12], raw[12:], nil)
+		if err == nil {
+			rememberPairCode(code)
+			return plain, nil
+		}
 	}
-	g, err := cipher.NewGCM(block)
-	if err != nil {
-		return nil, err
+	return nil, fmt.Errorf("this entry was locked with a code this PC has not held - pair the phone again once")
+}
+
+// pairCodeCandidates: wo codes jo PC aazma sakta hai - bina kisi se poochhe.
+func pairCodeCandidates() []string {
+	out := []string{}
+	seen := map[string]bool{}
+	add := func(c string) {
+		c = strings.ToUpper(strings.Join(strings.Fields(c), ""))
+		if c == "" || seen[c] {
+			return
+		}
+		seen[c] = true
+		out = append(out, c)
 	}
-	plain, err := g.Open(nil, raw[:12], raw[12:], nil)
-	if err != nil {
-		return nil, fmt.Errorf("this entry was locked with a different code - pair the phone again")
+	add(pairCode())
+	st.mu.Lock()
+	add(st.settings.PairCode)
+	for _, c := range st.settings.PairCodes {
+		add(c)
 	}
-	return plain, nil
+	st.mu.Unlock()
+	return out
+}
+
+// rememberPairCode: jo code kisi entry ko khol chuka, use settings me yaad rakho.
+func rememberPairCode(code string) {
+	code = strings.ToUpper(strings.Join(strings.Fields(code), ""))
+	if code == "" {
+		return
+	}
+	st.mu.Lock()
+	for _, c := range st.settings.PairCodes {
+		if strings.EqualFold(c, code) {
+			st.mu.Unlock()
+			return
+		}
+	}
+	next := st.settings
+	next.PairCodes = append(append([]string{}, next.PairCodes...), code)
+	if len(next.PairCodes) > 6 {
+		next.PairCodes = next.PairCodes[len(next.PairCodes)-6:]
+	}
+	contents, err := json.MarshalIndent(next, "", "  ")
+	if err == nil {
+		err = writeFileAtomic(settingsPath(), contents)
+	}
+	if err == nil {
+		st.settings = next
+	}
+	st.mu.Unlock()
 }
 
 // pairCodeHandler: phone par likhne ke liye code. Sirf isi PC par dikhta hai.
