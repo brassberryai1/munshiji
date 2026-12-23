@@ -469,10 +469,27 @@ type BillEntry struct {
 	Due     int    `json:"due"`
 	DueDate string `json:"due_date,omitempty"` // 1.112: Tally ne di ho to
 }
+
+// debtorsFallbackParty: jab Tally bill-wise report nahi deta, tab har debtor
+// ledger se ek party row. Closing ka SIGN wahi rehta hai jo Tally ne bheja -
+// credit par baithi party receivables se GHATATI hai, judti nahi. 1.320 se
+// pehle yahan absolute value jaati thi aur wahi 76.52 lakh ko 1.13 crore bana
+// raha tha.
+func debtorsFallbackParty(name string, closing float64) Party {
+	return Party{Name: name, Dr: closing > 0, Total: ir(closing), B030: ir(closing), Bills: []BillEntry{}}
+}
+
 type Outstanding struct {
 	Total   int            `json:"total"`
 	Ageing  map[string]int `json:"ageing"`
 	Parties []Party        `json:"parties"`
+	// 1.320: Tally ka apna Sundry Debtors closing total, aur us jod me se kitna
+	// credit-balance parties ka hai. Screen dono ek saath dikhati hai taaki
+	// "1.13 crore" aur "76.52 lakh" ka farak usi screen par dikhe.
+	TallyTotal  int    `json:"tally_total"`
+	CreditCount int    `json:"credit_count"`
+	CreditTotal int    `json:"credit_total"`
+	Basis       string `json:"basis"`
 }
 
 // 1.175: Outstanding aur ageing sirf Tally ke apne group se party hain -
@@ -1397,6 +1414,7 @@ func exportData(encrypted bool, password string) error {
 	unplaced := 0
 	unplacedGroups := []string{}
 	bsTrace := []string{}
+	debtorsTallyTotal, debtorsCreditCount, debtorsCreditTotal := 0, 0, 0
 	for _, r := range ledgers {
 		name := pick(r, "name", "ledgername")
 		parent := pick(r, "parent", "parentgroup", "primarygroup")
@@ -1438,6 +1456,16 @@ func exportData(encrypted bool, password string) error {
 				partyPlace[name] = pp
 			}
 		}
+		// 1.320: Sundry Debtors ke neeche har ledger ka SIGNED closing - yahi
+		// Tally ka apna total hai. Credit par baithi party isme se ghatati hai,
+		// jud nahi jaati.
+		if inGroupChain(parent, "sundry debtors") {
+			debtorsTallyTotal += ir(closing)
+			if closing < 0 {
+				debtorsCreditCount++
+				debtorsCreditTotal += -ir(closing)
+			}
+		}
 		abs := ir(closing)
 		if abs < 0 {
 			abs = -abs
@@ -1475,7 +1503,11 @@ func exportData(encrypted bool, password string) error {
 		// Rajiv ke yahan party uske apne sub-group ke neeche baithti hai.
 		// Ab poori chain dekhi jaati hai, wahi tarah jisse cash/bank.
 		case inGroupChain(parent, "sundry debtors") && len(recRows) == 0:
-			debtorsFB = append(debtorsFB, Party{Name: name, Dr: true, Total: abs, B030: abs, Bills: []BillEntry{}})
+			// 1.320: pehle yahan ABSOLUTE value jaati thi, isliye credit par
+			// baithi party (advance, ya ulta balance) receivables me JUD jaati
+			// thi. Rajiv ke book par yahi 76.52 lakh ko 1.13 crore bana raha
+			// tha. Ab wahi signed figure jaata hai jo Tally ne bheja.
+			debtorsFB = append(debtorsFB, debtorsFallbackParty(name, closing))
 		case inGroupChain(parent, "sundry creditors") && len(payRows) == 0:
 			creditorsFB = append(creditorsFB, Party{Name: name, Dr: false, Total: abs, B030: abs, Bills: []BillEntry{}})
 		// 1.159: group ka naam bilkul Tally ka primary group hona zaroori nahi.
@@ -1511,6 +1543,7 @@ func exportData(encrypted bool, password string) error {
 	var debtors, creditors Outstanding
 	if len(recRows) > 0 {
 		debtors = buildOutstanding(recRows, today)
+		debtors.Basis = "bills"
 	} else {
 		debtors = Outstanding{Ageing: map[string]int{"b0_30": 0, "b31_60": 0, "b61_90": 0, "b90p": 0}, Parties: debtorsFB}
 		for _, p := range debtorsFB {
@@ -1531,6 +1564,13 @@ func exportData(encrypted bool, password string) error {
 	// 1.175: dono taraf wahi group niyam.
 	debtors = keepOutstandingGroup(debtors, "sundry debtors")
 	creditors = keepOutstandingGroup(creditors, "sundry creditors")
+
+	// 1.320: screen par Tally ka apna total saath dikhaya jaata hai - jod aur
+	// Tally ke closing total ka farak, aur us farak me credit-balance parties
+	// ka hissa. Isse "1.13 crore" aur "76.52 lakh" wahi screen par samjhate hain.
+	debtors.TallyTotal = debtorsTallyTotal
+	debtors.CreditCount = debtorsCreditCount
+	debtors.CreditTotal = debtorsCreditTotal
 
 	// 1.162: Outstanding ke bill-wise rows desktop screen tak pahunchte hain.
 	// Pehle ye rows banti thin aur screen unhe padhti hi nahi thi - wo apna

@@ -1594,12 +1594,6 @@ body > .bgtex{display:none!important}
 .rail .rkids[hidden]{display:none!important}
 .rail .rkids button{font-size:13px!important;height:40px!important;padding-left:12px!important;color:rgba(255,255,255,.86)!important}
 .rail .rfoot{margin-top:auto;padding-top:14px;display:flex;flex-direction:column;gap:8px}
-/* 1.319: menu apne aap scroll hota hai, aur OUTSTANDING neeche chipka rehta hai. */
-.rail .rfoot{position:sticky;bottom:0;background:linear-gradient(180deg,rgba(16,32,26,0),#10201a 22%);padding-bottom:6px;z-index:2}
-/* 1.319: Dashboard rail ki sabse pehli cheez hai aur sabse halki padh rahi thi -
-   uspar koi rkid class nahi hai, isliye rang page ka muted rang le raha tha. */
-.rail button[data-tab="dashboard"]:not(.on):not(.ron),.rail button[data-tab="dashboard"]:not(.on):not(.ron) span{color:rgba(255,255,255,.86)!important}
-.rail button[data-tab="dashboard"].on,.rail button[data-tab="dashboard"].ron{color:#fff}
 .rail .rout{
   background:rgba(255,255,255,.10);border-radius:10px;padding:10px 12px;display:flex;align-items:center;gap:8px;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.10);
@@ -1808,6 +1802,12 @@ html[data-screen="book"] .mdwrap.mdcol.billopen{grid-template-columns:minmax(0,1
 .mdwrap.mdcol.outsplit > #mdDetail{position:fixed!important;top:86px;right:18px;bottom:16px;
   width:min(900px,60vw)!important;max-width:none!important;z-index:60;overflow:auto;
   box-shadow:0 26px 64px rgba(20,26,22,.30),0 2px 8px rgba(20,26,22,.18)}
+/* 1.320: jab detail page ke upar fixed khulta hai, wo grid ka column nahi le
+   sakta. Pehle grid ek chhupa doosra column bana leta tha (890px) aur list ka
+   column 0px par dhas jaata tha - Outstanding ka poora report 214px me sikud
+   raha tha. Ab aise waqt me detail kisi column me nahi baithta. */
+html[data-screen="book"] .mdwrap.mdcol.billopen > #mdDetail,
+html[data-screen="book"] .mdwrap.mdcol.outsplit > #mdDetail{grid-column:auto!important}
 /* 1.203: ek hi column - page grid ho to bhi har hissa poori chaudai le. */
 #tab-pending .pgroup,#tab-pending > .card{grid-column:1/-1}
 #tab-pending .pgroup{display:flex;flex-direction:column;gap:12px}
@@ -6242,7 +6242,7 @@ function mdPaintOut(q){
     ? '<div class="mdrow ttot"><div class="no">Total</div><div class="amt">'+inr(shownTotal)+'</div>'
       + '<div class="pt">'+list.length+' part'+(list.length===1?'y':'ies')+(MD.outBand ? (MD.outBand==="cur" ? ' with Current bills' : ' with Overdue bills') : ' on this side')+'</div></div>'
     : '';
-  $("#mdRows").innerHTML = switchHtml + heroHtml + listHead + totalRow + (list.map(function(r){
+  $("#mdRows").innerHTML = switchHtml + heroHtml + outTallyHtml() + listHead + totalRow + (list.map(function(r){
     const tag = (r.side === "pay") ? "you owe" : "owes you";
     // 1.161: umar sirf tab jab asli bill dates hon. Bina date ke poora balance
     // 90+ me daalna jhoot hai - wo asli ageing report jaisa dikhta hai.
@@ -6279,6 +6279,34 @@ function mdPaintOut(q){
     return {sum:sum, n:n};
   };
   const tt = tallyTot(side === "recv");
+  function outTallyHtml(){
+  // 1.320: Tally ka apna Sundry Debtors closing total, screen ka figure, aur
+  // farak me credit-balance parties ka hissa - teenon ek line me. Isse jod ka
+  // hisaab usi screen par dikhta hai, kisi ko Tally kholne ki zaroorat nahi.
+  let tallyLine = "";
+  try{
+    const debObj = (typeof DASH !== "undefined" && DASH && DASH.debtors) || null;
+    if(side === "recv" && debObj && typeof debObj.tally_total === "number" && debObj.tally_total !== 0){
+      const tal = debObj.tally_total, scr = Number(debObj.total || 0);
+      const gap = scr - tal;
+      let t = "Tally\u2019s own Sundry Debtors closing total " + inr(tal) + " \u00b7 this screen shows " + inr(scr);
+      if(Math.abs(gap) < 1){
+        t += " \u00b7 the two agree";
+      } else {
+        const cc = Number(debObj.credit_count || 0), ct = Number(debObj.credit_total || 0);
+        t += " \u00b7 the difference is " + inr(Math.abs(gap));
+        if(cc > 0) t += ", and " + inr(ct) + " of it is " + cc + (cc === 1 ? " party" : " parties") + " whose balance is Credit in Tally";
+        if(debObj.basis === "bills") t += " \u00b7 this side is built from Tally\u2019s bill-wise report";
+      }
+      tallyLine = t;
+    }
+  }catch(e){}
+  const tallyHtml = tallyLine
+    ? '<div class="muted" id="outTallyLine" style="margin:0 0 10px;font-size:12.5px;line-height:1.55">' + esc(tallyLine) + '</div>'
+    : '';
+    return tallyHtml;
+  }
+
   // 1.161: upar ka total rows ka jod hai. Tally ka apna jod bagal me.
   const lead = half;
   // rows Tally ke closing balances se bane hain, isliye upar ka total hi
@@ -14720,5 +14748,175 @@ window.loadQueue = loadQueue; window.paintQueue = paintQueue;
   }catch(e){}
 })();
 </script>
+<!-- PC menu fix: ui.html me </body> se theek pehle chipkaiye -->
+<style id="pcmenu-css">
+@media (min-width:761px){
+  .rail{display:flex!important;flex-direction:column;height:100vh;overflow:hidden}
+  .rail .rnav{flex:1 1 auto;min-height:0;overflow-y:auto!important;display:block!important}
+  .rail .rnav button[data-tab],.rail .rnav button[data-book]{display:flex!important;align-items:center;width:100%;min-height:38px;height:auto;font-size:14px!important;opacity:1!important}
+  .rail .rnav button[data-tab="search"],.rail .rnav .rgroup,#railLogout{display:none!important}
+  .rail .rnav .rkids{display:none!important}
+  .rail .rnav .pm-body>.rkids{display:block!important;max-height:none!important}
+  .rail .rnav .pm-body{display:none}
+  .rail .rnav .pm.open>.pm-body{display:block}
+  .rail .rnav .pm-head{display:flex!important;justify-content:space-between;width:100%;padding:12px 14px;border:0;background:none;color:#fff;font:700 13px inherit;letter-spacing:.6px;text-transform:uppercase;cursor:pointer}
+  .rail .rnav .pm-head::after{content:"+"}
+  .rail .rnav .pm.open>.pm-head::after{content:"−"}
+  .rail .rfoot{flex:0 0 auto}
+  #railGroupLabel{display:none!important}
+  #railNav button[data-tab="search"]{display:none!important}
+  #railNav button[data-tab],#railNav button[data-book],#railNav .pm-head{color:#ECE9F7!important}
+  #railNav .pm-head{background:none!important}
+  #colR .railcard{background:#fff!important;color:#1f1b2e!important}
+  #colR .railcard *:not(button){color:#1f1b2e!important}
+  #colR .railcard button{border:1px solid #cfc9e0;color:#1f1b2e!important}
+}
+@media (min-width:761px){.rail{top:14px!important;height:calc(100vh - 28px)!important;box-sizing:border-box!important}#tab-dashboard svg text[x="50"][y="57"]{font-size:7px!important}}
+@media (min-width:761px){#tab-book{animation:none!important;transform:none!important}html body #mdDetail#mdDetail{position:fixed!important;left:266px!important;top:12px!important;right:12px!important;bottom:12px!important;width:calc(100vw - 278px)!important;min-width:0!important;max-width:none!important;max-height:none!important;overflow:auto!important;z-index:1000!important}}
+</style>
+<script id="pcmenu-js">
+(function(){
+  var nav=document.getElementById('railNav');
+  if(!nav||nav.querySelector('.pm')) return;
+  function q(s){return nav.querySelector(s);}
+  function group(title,items){
+    var g=document.createElement('div'); g.className='pm';
+    var h=document.createElement('button'); h.type='button'; h.className='pm-head'; h.textContent=title;
+    var body=document.createElement('div'); body.className='pm-body';
+    items.forEach(function(el){ if(el) body.appendChild(el); });
+    h.addEventListener('click',function(){ open(g.classList.contains('open')?null:g); });
+    g.appendChild(h); g.appendChild(body); nav.appendChild(g);
+  }
+  function open(g){ nav.querySelectorAll('.pm').forEach(function(x){ x.classList.toggle('open',x===g); }); }
+  var dash=q('[data-tab="dashboard"]'); if(dash) nav.insertBefore(dash,nav.firstChild);
+  var scan=q('[data-tab="scan"]');
+  if(scan){ var s=scan.querySelector('span'); if(s) s.textContent='Bank / PDF Scan'; }
+  group('Data Entry',[scan,q('[data-tab="queue"]'),q('[data-tab="rx"]'),q('[data-tab="pending"]')]);
+  group('Books',[document.getElementById('kidsBooks')]);
+  group('Reports',[document.getElementById('kidsReports')]);
+  group('More',[q('[data-tab="settings"]'),q('[data-tab="sync"]')]);
+  var k=document.getElementById('kidsReports'); if(k) k.removeAttribute('hidden');
+  open(nav.querySelector('.pm'));
+  /* Settings ke cards sirf Settings par */
+  var st=document.getElementById('tab-settings');
+  function cards(){
+    var on=st&&st.offsetParent!==null;
+    ['companiesCard','autoCard','fileCard'].forEach(function(id){
+      var c=document.getElementById(id);
+      if(c&&c.closest('#colR')){ var v=on?'':'none'; if(c.style.display!==v) c.style.display=v; }
+    });
+  }
+  new MutationObserver(cards).observe(document.querySelector('.main')||document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','hidden']});
+  cards();
+  /* upar ki doosri menu patti band: left menu hi kaafi hai */
+  document.querySelectorAll('.main button').forEach(function(b){
+    if(/^(books|reports|settings|received from phone|sync)\s*\d*$/i.test(b.textContent.trim()) && !b.closest('section')) b.style.display='none';
+  });
+})();
+document.getElementById('railNav').addEventListener('click',function(e){
+  if(!e.target.closest('[data-tab],[data-book]')) return;
+  var d=document.getElementById('mdDetail'); if(!d||!d.offsetParent&&getComputedStyle(d).position!=='fixed'||d.style.display==='none') return;
+  [].forEach.call(d.querySelectorAll('button'),function(b){ if(b.textContent.trim()==='Close') b.click(); });
+},true);
+</script>
+<script>
+document.head.insertAdjacentHTML('beforeend','<style>@media (min-width:761px){.bs2{display:grid;grid-template-columns:1fr 1fr;align-items:stretch}.bs2>div{padding:0 10px;display:flex;flex-direction:column;min-width:0}.bs2>div:first-child{border-right:1px solid rgba(160,150,200,.35)}.bs2 .bsend{margin-top:auto!important}}</style>');
+(function(){
+  var box=document.getElementById('mdRows');
+  function split(){
+    var t=document.getElementById('mdTitle');
+    if(!box||!t||t.textContent.trim()!=='Balance Sheet'||box.querySelector('.bs2')||!box.querySelector('.bsrow')) return;
+    var k=[].slice.call(box.children);
+    var at=k.findIndex(function(e){return e.textContent.trim()==='Liabilities';});
+    if(at<1) return;
+    var w=document.createElement('div'),L=document.createElement('div'),R=document.createElement('div');
+    w.className='bs2'; w.appendChild(L); w.appendChild(R);
+    k.slice(at,-1).forEach(function(e){L.appendChild(e);});
+    k.slice(0,at).forEach(function(e){R.appendChild(e);});
+    L.lastElementChild.classList.add('bsend'); R.lastElementChild.classList.add('bsend');
+    box.insertBefore(w,box.firstChild);
+  }
+  new MutationObserver(split).observe(box,{childList:true});
+  split();
+})();
+</script>
+<script>
+document.head.insertAdjacentHTML('beforeend','<style>html body #mdDetail#mdDetail:not(:has(table,.billpanel)){position:static!important;width:auto!important;height:auto!important;z-index:auto!important}.pl2{display:grid;grid-template-columns:1fr 1fr}.pl2>div{padding:0 10px;display:flex;flex-direction:column;min-width:0}.pl2>div:first-child{border-right:1px solid rgba(160,150,200,.35)}.pl2 .ttot{margin-top:auto!important}</style>');
+(function(){
+  var box=document.getElementById('mdRows');
+  function split(){
+    var t=document.getElementById('mdTitle');
+    if(!box||!t||t.textContent.trim()!=='Profit & Loss A/c'||box.querySelector('.pl2')) return;
+    var k=[].slice.call(box.children);
+    function at(n){return k.findIndex(function(e){return e.textContent.trim()===n;});}
+    function end(i){while(i<k.length&&!k[i].classList.contains('ttot'))i++;return i;}
+    [['Trading \u00b7 Dr','Trading \u00b7 Cr'],['Profit & Loss \u00b7 Dr','Profit & Loss \u00b7 Cr']].forEach(function(p){
+      var d=at(p[0]),c=at(p[1]); if(d<0||c<d) return;
+      var e=end(c); if(e>=k.length) return;
+      var w=document.createElement('div'),L=document.createElement('div'),R=document.createElement('div');
+      w.className='pl2'; w.appendChild(L); w.appendChild(R);
+      box.insertBefore(w,k[d]);
+      k.slice(d,c).forEach(function(x){L.appendChild(x);});
+      L.appendChild(k[e].cloneNode(true));
+      k.slice(c,e+1).forEach(function(x){R.appendChild(x);});
+    });
+  }
+  new MutationObserver(split).observe(box,{childList:true});
+  split();
+})();
+</script>
+<script>
+(function(){
+  if(window.__drcr) return; window.__drcr=1;
+  var old=window.mdBsLedgerRows;
+  window.mdBsLedgerRows=function(){
+    var rows=old();
+    var check=rows.filter(function(r){return /^(sundry debtors|fixed assets|cash-in-hand|cash in hand)$/i.test(r.group);});
+    var wrong=check.filter(function(r){return !r.dr;}).length > check.length/2;
+    if(wrong) rows.forEach(function(r){r.dr=!r.dr;});
+    return rows;
+  };
+})();
+</script>
+<script>
+(function(){
+  if(window.__drcr3) return; window.__drcr3=1;
+  document.head.insertAdjacentHTML('beforeend','<style>html body #mdDetail#mdDetail:not(:has(table,.billpanel)){position:static!important;width:auto!important;height:auto!important;align-self:start!important}</style>');
+  var rows=window.mdBs3Rows, set=window.mdLedgerSet;
+  window.mdBs3Rows=function(){
+    var first=rows();
+    var check=first.filter(function(r){return /sundry debtors|fixed assets|cash-in-hand/i.test(r.s3.via||'');});
+    if(!(check.filter(function(r){return !r.dr;}).length > check.length/2)) return first;
+    window.mdLedgerSet=function(){
+      return set().map(function(p){
+        return Object.assign({},p,{dr:p.cr,cr:p.dr,computed_dr:p.computed_cr,computed_cr:p.computed_dr});
+      });
+    };
+    try{ return rows(); } finally { window.mdLedgerSet=set; }
+  };
+})();
+</script>
+<script>
+(function(){
+  if(window.__tbs) return; window.__tbs=1;
+  document.head.insertAdjacentHTML('beforeend','<style>.tl2{display:grid;grid-template-columns:1fr 1fr}.tl2>div{padding:0 10px;display:flex;flex-direction:column;min-width:0}.tl2>div:first-child{border-right:1px solid rgba(160,150,200,.35)}.tl2 .ttot{margin-top:auto!important}</style>');
+  var old=window.mdPaintBs;
+  window.mdPaintBs=function(q){
+    var R=mdTallyRep();
+    if(!R||!R.liabilities||!R.assets) return old(q);
+    mdPaintTallyBs(R,q);
+    var box=document.getElementById('mdRows'), k=[].slice.call(box.children);
+    var at=k.findIndex(function(e){return e.textContent.trim()==='Assets';});
+    if(at<1) return;
+    var w=document.createElement('div'),L=document.createElement('div'),Rt=document.createElement('div');
+    w.className='tl2'; w.appendChild(L); w.appendChild(Rt);
+    k.slice(0,at).forEach(function(e){L.appendChild(e);});
+    k.slice(at).forEach(function(e){Rt.appendChild(e);});
+    box.appendChild(w);
+  };
+})();
+</script>
+
+
 </body>
 </html>
