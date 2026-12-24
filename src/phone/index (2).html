@@ -965,7 +965,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.355 -->
+<!-- BUILD:1.362 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1341,7 +1341,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.355";                       // is page ka apna build
+var BUILD = "1.362";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -2000,12 +2000,15 @@ function refreshPairCodeFromCloud(){
   return fbToken().then(function(t){
     return fetch(fbDocBase() + "books/latest", {cache:"no-store", headers:{Authorization:"Bearer " + t}});
   }).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
-    var c = "";
-    try{ c = String(((j && j.fields && j.fields.pair_code) || {}).stringValue || "").trim().toUpperCase(); }catch(e){}
-    if(!c) return false;
-    if(c === pairCodeGet()) return false;
-    pairCodeSet(c);
-    return true;
+    /* 1.356: cloud me ab code nahi, uska nishaan (pair_check) rehta hai.
+       Mel khaya to pairing wahi hai. Na mile to kuch nahi badalta - entries
+       sync key se band hoti hain, isliye code badalne se kuch tootta nahi. */
+    var f = "";
+    try{ f = String(((j && j.fields && j.fields.pair_check) || {}).stringValue || "").trim(); }catch(e){}
+    if(!f) return false;
+    return pairCheckLocal(pairCodeGet()).then(function(mine){
+      return mine && mine !== f;
+    });
   }).catch(function(){ return false; });
 }
 /* 1.339: dobara bhejna idempotent. Ek hi entry, ek hi code, ek hi content -
@@ -2076,10 +2079,26 @@ function pairKeyBytes(code){
   var data = new TextEncoder().encode("munimji-phone-inbox|" + norm);
   return crypto.subtle.digest("SHA-256", data);
 }
+function pairCheckLocal(code){
+  var norm = String(code||"").replace(/\s+/g,"").toUpperCase();
+  if(!norm || !(window.crypto && crypto.subtle)) return Promise.resolve("");
+  return crypto.subtle.digest("SHA-256", new TextEncoder().encode("munimji-pair-check|" + norm)).then(function(h){
+    var a = new Uint8Array(h), s = "";
+    for(var i=0;i<a.length;i++) s += ("0"+a[i].toString(16)).slice(-2);
+    return s;
+  }).catch(function(){ return ""; });
+}
 function lockEntry(obj){
-  var code = pairCodeGet();
-  if(!code || !(window.crypto && crypto.subtle)) return Promise.resolve("");
-  return pairKeyBytes(code).then(function(kb){
+  /* 1.356: entry PC ki apni sync key se band hoti hai - wahi key jo phone ne
+     ek baar pairing par li thi. Isliye code badalne par purani padi entries
+     dobara band karke bhejni nahi padti, aur cloud me aisa kuch nahi jaata
+     jisse koi entry khul sake. Purani entries (code se band) ab bhi khulti
+     hain - PC dono tareeqe aazmata hai. */
+  var sk = syncKey();
+  var kbP = sk ? Promise.resolve(syncUnb64(sk)) : pairKeyBytes(pairCodeGet());
+  if(!sk && !pairCodeGet()) return Promise.resolve("");
+  if(!(window.crypto && crypto.subtle)) return Promise.resolve("");
+  return kbP.then(function(kb){
     return crypto.subtle.importKey("raw", kb, "AES-GCM", false, ["encrypt"]);
   }).then(function(key){
     var nonce = crypto.getRandomValues(new Uint8Array(12));
@@ -3347,6 +3366,8 @@ var ENTRIES_TITLE = "Phone entries";
 /* Diagnostics, only when the page is opened with ?debug=1. Nothing here
    changes what the app does, and a normal phone never gets these handles. */
 try{ if(/[?&]debug=1\b/.test(location.search)) window.__munshiSync = {pushQueue: pushQueue, syncRoute: syncRoute, syncSeal: syncSeal, syncKey: syncKey,
+  /* 1.356: drive ke liye - pairing ka nishaan wahi banta hai jo PC banata hai? */
+  pairCheck: pairCheckLocal, pairCode: pairCodeGet,
   // render checks ke liye: data aur haal haath se lagana (sirf debug=1 par)
   rigData: function(d, asof, st){ REAL=d; D=d; if(d) d._cloud=true; FBC.asof=asof||""; FBC.state=st||"ok"; stack.length=0; draw(); },
   rigQueue: function(q, status){ QUEUE.length=0; (q||[]).forEach(function(e){ QUEUE.push(e); }); ENTRY_STATUS=status||{}; saveQueue(); saveEntryStatus(); openEntries(); },
@@ -13030,7 +13051,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.355</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.362</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
