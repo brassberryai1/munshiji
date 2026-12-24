@@ -112,6 +112,7 @@ func dayBookWholePeriod(from, to string) []map[string]string {
 	}
 	verdict(line + ", " + secsText(el.Seconds()))
 	INC_WALK_OK = true
+	markRangeOK(from, to)
 	return in
 }
 
@@ -215,6 +216,7 @@ func historyOnly() []map[string]string {
 		}
 		hits = 0
 		oldest = d
+		markDayOK(d)
 		din, _ := inRange(r, d, d)
 		if len(din) > 0 {
 			all = append(all, din...)
@@ -294,6 +296,7 @@ func dayBookRoute() []map[string]string {
 		}
 		return dayBookWholePeriod(from, to)
 	}
+	markDayOK(from)
 	note := ""
 	if len(probe) == 0 {
 		note = ", empty day counted as honoured"
@@ -368,6 +371,7 @@ func dayBookRoute() []map[string]string {
 			continue
 		}
 		hits = 0
+		markDayOK(d)
 		din, _ := inRange(r, d, d)
 		if len(din) > 0 {
 			withData++

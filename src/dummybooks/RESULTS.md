@@ -195,3 +195,59 @@ Trigger agreed 18 Dec 12:16pm: no build just for this. It goes into whatever
 the next Munimji build is. But if he reports his 1.144 result before another
 build is ready, make the small build then - that is the moment the card could
 be opened and read as complete. Wording stays exactly as drafted above.
+
+
+## 1.367 - incremental sync fix
+
+PROBLEM: normal (incremental) sync only asked Tally for days after the last
+saved voucher date. A backdated entry, an edited amount, or a deleted voucher
+on an older day never reached the app until a full sync.
+
+FIX:
+- Every incremental sync re-reads the Day Book from the 1st of the previous
+  month (at least 35 days back) up to today.
+- For every day Tally answered in this run, the saved vouchers of that day are
+  replaced by Tally's fresh answer, so edited amounts update and deleted
+  vouchers drop out. Days Tally did not answer keep their saved vouchers.
+- Auto sync runs a full sync on its own once every 7 days, for changes older
+  than that window.
+
+CHECKED: incremental_backdate_test.go runs a fake Tally: full sync, then a
+backdated entry added, an amount changed, a voucher deleted, then a normal
+sync. 1.366 code: all three wrong. 1.367: all three right. Whole test suite
+passes except TestParseStatementPDF (needs /tmp/kotak-sample.pdf, not in the
+package - same as 1.366).
+
+
+## 1.368 - "Aaj ka haal" card (PC dashboard + phone home)
+
+- New payload key `today` (today.go), built once on the PC at sync time, read
+  by both the PC dashboard (top card) and the phone home (top card).
+- Shows: Cash + Bank (Tally closing), sales / received / paid today with
+  entry counts, To receive (Sundry Debtors), To pay (Sundry Creditors), and
+  this month to date vs the same days last month (sales, received, paid,
+  purchase) with % up or down.
+- Only money vouchers count, same as the rest of the dashboard. Sales are
+  bill totals incl. GST. Nothing is filled in by guess: a figure Tally did
+  not send is left out, not shown as 0.
+- If no entry dated today has come from Tally, the card says so and names
+  the latest entry date.
+- CHECKED: today_test.go (day, month, last-month clamp e.g. 31 Mar vs 28 Feb,
+  cash+bank sum, missing payables). Card HTML run in node with sample data on
+  both pages. Not drawn on a real screen with real books.
+
+
+## 1.369 - Cash flow forecast (Agle 30 din)
+
+- New forecast.go: every open bill from Tally's Bills Receivable / Bills Payable, by its due date. Four blocks (days 1-7, 8-14, 15-21, 22-30), in, out, net, and cash + bank after each block (starting from Tally's cash + bank closing).
+- Not counted in the 30-day figure, but named under it: overdue bills, bills with no due date (and parties with no bill-wise detail), bills due after 30 days, and expenses that are not bills.
+- No due date on any bill: the card says so and does not show 0.
+- PC dashboard: card after "Aaj ka haal". Phone home: "Agle 30 din" card after "Aaj ka haal".
+- forecast_test.go passes. Full test run: only the known bank PDF test fails (sample PDF not in package).
+- Not checked on his real Tally: whether his bills carry a due date. In Tally, a bill with no credit period usually has due date = bill date, so it shows as overdue.
+
+## 1.370 - Settings: no shrinking, one detail at a time
+
+- The page-fit zoom no longer runs on the Settings tab, so opening a tile or a block does not make the whole screen go small and then big again.
+- Opening a Settings tile (Colour, Sync...) now closes any page that was open (Diagnostics, Data file, Full check, Phone and cloud, Closing). Opening one of those pages already closed open tiles. One detail open at a time.
+- Checked in code and by the JS parse test; not clicked through in a browser here.

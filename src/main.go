@@ -780,6 +780,7 @@ func exportData(encrypted bool, password string) error {
 	BUSY = false
 	WALK_STOPPED_DATE = ""
 	INC_WALK_OK = false
+	INC_DAYS_OK = map[string]bool{}
 	HIST_ONLY = false
 	st.mu.Lock()
 	HIST_FROM = strings.TrimSpace(st.settings.HistFrom)
@@ -2148,6 +2149,19 @@ func exportData(encrypted bool, password string) error {
 		"vouchers_with_udf":   withUdf,
 		"dash":                dash,
 		"party_place":         mergedPartyPlace(partyPlace),
+	}
+
+	// 1.367: "Aaj ka haal" - PC aur phone dono yahi padhte hain.
+	if bk, ok := dash["books"].(map[string]interface{}); ok {
+		if rows, ok := bk["vouchers"].([]bookRow); ok {
+			if td := buildToday(rows, cashBank, debtors, creditors, todayTally()); td != nil {
+				data["today"] = td
+			}
+		}
+	}
+	// 1.369: "Agle 30 din" - Tally ki bill due date se aana/jaana.
+	if fc := buildForecast(debtors, creditors, cashBank, todayTally()); fc != nil {
+		data["forecast"] = fc
 	}
 
 	// 1.196: phone par bill ko invoice format me share karne ke liye - PC hi

@@ -24,7 +24,63 @@ var (
 	CACHE_USED  int    // purane vouchers cache se
 	HIST_FROM   string // itne din tak (yyyymmdd) purani books padh li hain
 	HIST_ONLY   bool   // is run me sirf purani books padhni hain
+	// 1.367: is run me Tally ne jin dinon ka Day Book jawab diya (khaali din
+	// bhi). Merge me in dinon ke purane saved vouchers hata kar naye rakhe
+	// jaate hain - taaki badli entry naye amount ke saath aaye aur Tally se
+	// delete hui entry app se bhi hat jaaye.
+	INC_DAYS_OK = map[string]bool{}
 )
+
+// Incremental sync har baar itne peeche tak dobara padhta hai: pichhle mahine
+// ki 1 tarikh se, par kam se kam incLookbackMin din. Peeche ki date me daali,
+// badli ya delete hui entry isi khidki me pakdi jaati hai (GST ka mahina bhi).
+const incLookbackMin = 35
+
+// Isse purani khidki ke liye: auto sync itne din me ek baar khud poora sync
+// chalata hai.
+const autoFullEveryDays = 7
+
+// markDayOK: is din ka Day Book jawab aaya (khaali ho to bhi).
+func markDayOK(day string) {
+	if day != "" {
+		INC_DAYS_OK[day] = true
+	}
+}
+
+// markRangeOK: from..to (yyyymmdd) ke saare din.
+func markRangeOK(from, to string) {
+	f, ok1 := tdate(from)
+	t, ok2 := tdate(to)
+	if !ok1 || !ok2 {
+		return
+	}
+	for d, n := f, 0; !d.After(t) && n < dayRangeMax; d, n = d.AddDate(0, 0, 1), n+1 {
+		INC_DAYS_OK[d.Format("20060102")] = true
+	}
+}
+
+// lookbackStart: incremental sync kis din se dobara padhe.
+func lookbackStart(today string) string {
+	t, ok := tdate(today)
+	if !ok {
+		return ""
+	}
+	start := time.Date(t.Year(), t.Month()-1, 1, 0, 0, 0, 0, time.UTC)
+	if min := t.AddDate(0, 0, -(incLookbackMin - 1)); min.Before(start) {
+		start = min
+	}
+	return start.Format("20060102")
+}
+
+// dueAutoFull: auto sync ko is baar poora sync chalana chahiye?
+func dueAutoFull(lastFullYMD, today string) bool {
+	lf, ok1 := tdate(lastFullYMD)
+	t, ok2 := tdate(today)
+	if !ok1 || !ok2 {
+		return true
+	}
+	return t.Sub(lf) >= autoFullEveryDays*24*time.Hour
+}
 
 // markHistFrom: history ka nishaan settings me. Sirf peeche jaata hai, aage
 // nahi - jo ek baar padh liya wo dobara nahi maanga jaata.
@@ -81,24 +137,31 @@ func saveVCache(c vcache) error {
 
 // planRun: is run me Day Book kis din se poochhna hai.
 // Poora sync, ya cache kisi doosri company ka, to shuru se.
+// 1.367: pehle sirf aakhri saved date ke baad ke din poochhe jaate the, to
+// peeche ki date ki nayi entry, badla amount aur delete hui entry kabhi nahi
+// aati thi. Ab har incremental sync lookbackStart se aaj tak dobara padhta hai.
 func planRun(mode, company string) (walkFrom string, skip bool) {
 	c, ok := loadVCache()
 	if mode == "full" || !ok || len(c.Vouchers) == 0 || !sameCompany(c.Company, company) {
 		return "", false
 	}
+	today := todayTally()
+	from := lookbackStart(today)
 	last := c.LastDate
 	if last == "" {
 		last = maxVoucherYMD(c.Vouchers)
 	}
-	today := todayTally()
-	if last == "" || last >= today {
+	if nx := nextDay(last); nx != "" && nx < from {
+		// Kaafi din se sync nahi hua: aakhri saved din ke baad se padho.
+		from = nx
+	}
+	if FROM_DATE != "" && from < FROM_DATE {
+		from = FROM_DATE
+	}
+	if from == "" || from > today || (TO_DATE != "" && from > TO_DATE) {
 		return "", true
 	}
-	nx := nextDay(last)
-	if nx == "" || nx > today {
-		return "", true
-	}
-	return nx, false
+	return from, false
 }
 
 func sameCompany(a, b string) bool {
@@ -196,7 +259,8 @@ func diffVouchers(prev, now []map[string]string) (added, changed, removed []map[
 			changed = append(changed, r)
 		}
 	}
-	// Tally se delete hue vouchers: sirf poore sync me pata chalte hain.
+	// Tally se delete hue vouchers: jo din is run me dobara padhe gaye unme
+	// (1.367 se incremental me bhi) wo naye set me nahi hote.
 	for k, old := range pm {
 		if !seen[k] {
 			removed = append(removed, old)
@@ -260,7 +324,16 @@ func ymdOnly(v string) string {
 
 func mergeCache(c vcache, fresh []map[string]string) []map[string]string {
 	all := make([]map[string]string, 0, len(c.Vouchers)+len(fresh))
-	all = append(all, c.Vouchers...)
+	// 1.367: jin dinon ka Day Book is run me aaya, unke purane vouchers hatao.
+	// Un dinon ka sach sirf naya jawab hai - badli entry ka naya amount, aur
+	// delete hui entry gayab. Jo din nahi padhe gaye, unke saved vouchers waise
+	// hi rehte hain.
+	for _, r := range c.Vouchers {
+		if d := ymdOfVoucher(r); d != "" && INC_DAYS_OK[d] {
+			continue
+		}
+		all = append(all, r)
+	}
 	all = append(all, fresh...)
 	return dedupVouchers(all)
 }

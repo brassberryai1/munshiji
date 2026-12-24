@@ -1768,6 +1768,13 @@ table.mini td{padding:8px 8px;border-bottom:1px solid var(--line2)}
 .dcard .dhead{display:flex;align-items:center;gap:10px;font-size:10.5px;letter-spacing:.11em;text-transform:uppercase;
   color:var(--ink3);font-weight:600;margin:0 0 10px}
 .dcard .dhead .dsel{margin-left:auto;font-size:10.5px;letter-spacing:.02em;color:var(--ink3);display:flex;align-items:center;gap:4px}
+.tdy{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-top:6px}
+.tdy .tb{background:var(--track);border-radius:12px;padding:12px 14px;min-width:0}
+.tdy .tl{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
+.tdy .tv{font-size:20px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;margin-top:4px;overflow-wrap:anywhere}
+.tdy .ts{font-size:11px;color:var(--ink3);margin-top:4px}
+.tdy .up{color:var(--green);font-weight:600}.tdy .dn{color:var(--terra);font-weight:600}
+.fctab .up{color:var(--green);font-weight:600}.fctab .dn{color:var(--terra);font-weight:600}
 .dcard .dfig{font-size:30px;font-weight:600;letter-spacing:-.025em;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.08}
 .dcard .dsub{font-size:11px;color:var(--ink3);margin-top:7px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .dcard .dsub .up{color:var(--green);font-weight:600}
@@ -3882,6 +3889,13 @@ function bindAccordion(){
     if(!body) return;
     const open = row.classList.toggle("open");
     body.classList.toggle("hide", !open);
+    // 1.370: Settings me doosra tile khula to pehle wala page (Diagnostics,
+    // Data file...) band - ek waqt par ek hi detail.
+    if(open && row.closest && row.closest("#tab-settings")){
+      document.querySelectorAll("#tab-settings .setpage").forEach(function(p){ p.classList.add("hide"); });
+      document.documentElement.removeAttribute("data-setpage");
+      const bar = document.getElementById("setBar"); if(bar) bar.classList.add("hide");
+    }
     const i = h.querySelector(".acci"); if(i) i.textContent = open ? "\u2212" : "+";
     if(open && typeof loadPending === "function"){ try{ loadPending(); }catch(err){} }
   }, true);
@@ -15404,6 +15418,91 @@ window.loadQueue = loadQueue; window.paintQueue = paintQueue;
     return s+'</svg>';
   }
 
+
+  /* 1.367: Aaj ka haal - server ka "today" (today.go) padhta hai. */
+  function todayCardHTML(){
+    const td = DASH && DASH.today;
+    if(!td) return '';
+    const d = td.today || {}, m = td.mtd || {}, p = td.prev_mtd || {}, ch = td.change_pct || {};
+    const cnt = (n)=> (n||0) + ((n||0) === 1 ? ' entry' : ' entries');
+    const cmp = (k)=>{
+      const v = ch[k];
+      if(v === null || v === undefined) return '<span>no figure last month to compare</span>';
+      const up = v >= 0;
+      return '<span class="'+(up?'up':'dn')+'">'+(up?'&#9650; ':'&#9660; ')+Math.abs(v).toFixed(1)+'%</span> vs '+esc(p.from_label||'')+' to '+esc(p.to_label||'');
+    };
+    const box = (l, v, sub)=>'<div class="tb"><div class="tl">'+l+'</div><div class="tv">'+v+'</div><div class="ts">'+sub+'</div></div>';
+    let cb = '';
+    if(typeof td.cash_bank === 'number'){
+      const a = td.cash_bank;
+      cb = box('Cash + Bank', inr(Math.abs(a)) + (a < 0 ? ' Cr' : ''), a < 0 ? 'net overdraft, Tally closing' : 'Tally closing balance, '+td.cash_bank_n+' accounts');
+    }
+    let h = '<div class="tdy">';
+    h += cb;
+    h += box('Sales today', inr(d.sales||0), cnt(d.sales_n)+', incl. GST');
+    h += box('Received today', inr(d.receipts||0), cnt(d.receipts_n));
+    h += box('Paid today', inr(d.payments||0), cnt(d.payments_n));
+    if(typeof td.receivables === 'number') h += box('To receive', inr(td.receivables), 'Sundry Debtors, from Tally');
+    if(typeof td.payables === 'number') h += box('To pay', inr(td.payables), 'Sundry Creditors, from Tally');
+    h += '</div><div class="tdy" style="margin-top:12px">';
+    h += box('Sales this month', inr(m.sales||0), cmp('sales'));
+    h += box('Received this month', inr(m.receipts||0), cmp('receipts'));
+    h += box('Paid this month', inr(m.payments||0), cmp('payments'));
+    h += box('Purchase this month', inr(m.purchase||0), cmp('purchase'));
+    h += '</div>';
+    let note = 'As of the last sync, '+esc(td.date_label||'')+'. This month is '+esc(m.from_label||'')+' to '+esc(m.to_label||'')+', compared with the same days last month.';
+    if(td.last_entry && td.last_entry !== td.date) note += ' No entry dated today has come from Tally yet; the latest is '+esc(td.last_entry_label||'')+'.';
+    return '<div class="dcard span2"><div class="dhead">Today &middot; Aaj ka haal<span class="dsel">'+esc(td.date_label||'')+'</span></div>'+h
+      + '<div class="dsub" style="margin-top:10px">'+note+'</div></div>';
+  }
+  /* 1.369: Agle 30 din - server ka "forecast" (forecast.go). Sirf Tally ki bill due date. */
+  function forecastCardHTML(){
+    const fc = DASH && DASH.forecast;
+    if(!fc) return '';
+    const I = fc['in'] || {}, O = fc.out || {};
+    const head = '<div class="dhead">Next 30 days &middot; Cash flow forecast<span class="dsel">'+esc(fc.date_label||'')+' to '+esc(fc.to_label||'')+'</span></div>';
+    if(!fc.has_due_dates){
+      return '<div class="dcard span2">'+head+'<div class="dsub" style="margin-top:6px">Tally sent no due date on any open bill, so there is nothing to forecast yet. '
+        + 'In Tally, keep bill-wise details on for parties and fill the credit period or due date on each bill; the next sync will show it here.'
+        + ((I.no_due||O.no_due) ? ' Open without a due date: to receive '+inr(I.no_due||0)+', to pay '+inr(O.no_due||0)+'.' : '')
+        + '</div></div>';
+    }
+    const box = (l, v, sub, cls)=>'<div class="tb"><div class="tl">'+l+'</div><div class="tv'+(cls?' '+cls:'')+'">'+v+'</div><div class="ts">'+sub+'</div></div>';
+    const cnt = (n)=> (n||0) + ((n||0) === 1 ? ' bill' : ' bills');
+    const signed = (v)=> (v < 0 ? '&minus;' : '') + inr(Math.abs(v));
+    let h = '<div class="tdy">';
+    if(typeof fc.cash_bank === 'number') h += box('Cash + Bank now', signed(fc.cash_bank), 'Tally closing');
+    h += box('Coming in', inr(I.next30||0), cnt(I.next30_n)+' due', 'up');
+    h += box('Going out', inr(O.next30||0), cnt(O.next30_n)+' due', 'dn');
+    if(typeof fc.closing === 'number') h += box('Expected on '+esc(fc.to_label||''), signed(fc.closing), 'cash + bank + in &minus; out', fc.closing < 0 ? 'dn' : '');
+    else h += box('Net', signed(fc.net||0), 'in &minus; out', (fc.net||0) < 0 ? 'dn' : 'up');
+    h += '</div>';
+    const wk = fc.weeks || [];
+    const hasCl = typeof fc.cash_bank === 'number';
+    h += '<table class="fctab" style="width:100%;border-collapse:collapse;margin-top:12px;font-size:12px;font-variant-numeric:tabular-nums">'
+      + '<tr style="color:var(--ink3);text-align:right"><th style="text-align:left;font-weight:500;padding:4px 6px">Week</th><th style="font-weight:500;padding:4px 6px">In</th><th style="font-weight:500;padding:4px 6px">Out</th><th style="font-weight:500;padding:4px 6px">Net</th>'+(hasCl?'<th style="font-weight:500;padding:4px 6px">Cash + Bank after</th>':'')+'</tr>';
+    wk.forEach(function(w){
+      h += '<tr style="border-top:1px solid var(--track);text-align:right"><td style="text-align:left;padding:5px 6px">'+esc(w.from_label)+' &ndash; '+esc(w.to_label)+'</td>'
+        + '<td style="padding:5px 6px">'+inr(w['in']||0)+'</td><td style="padding:5px 6px">'+inr(w.out||0)+'</td>'
+        + '<td style="padding:5px 6px" class="'+((w.net||0)<0?'dn':'up')+'">'+signed(w.net||0)+'</td>'
+        + (hasCl?'<td style="padding:5px 6px'+((w.closing||0)<0?';color:var(--terra);font-weight:600':'')+'">'+signed(w.closing||0)+'</td>':'')+'</tr>';
+    });
+    h += '</table>';
+    const list = (title, arr, over)=>{
+      if(!arr || !arr.length) return '';
+      return '<div style="flex:1 1 260px;min-width:0"><div class="tl" style="font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);margin-bottom:4px">'+title+'</div>'
+        + arr.map(function(b){ return '<div class="drow2"><b>'+esc(b.party)+'</b><span class="dd">'+esc(b.bill||'')+' &middot; '+(over ? b.days+' d overdue' : esc(b.due_label))+'</span><span class="da">'+inr(b.amount)+'</span></div>'; }).join('')+'</div>';
+    };
+    const lists = list('Due to come in', I.upcoming) + list('Due to pay', O.upcoming) + list('Overdue, to collect', I.overdue_top, true) + list('Overdue, to pay', O.overdue_top, true);
+    if(lists) h += '<div class="dlist" style="display:flex;flex-wrap:wrap;gap:18px;margin-top:12px">'+lists+'</div>';
+    const extra = [];
+    if(I.overdue_n) extra.push('already overdue to collect '+inr(I.overdue)+' ('+cnt(I.overdue_n)+')');
+    if(O.overdue_n) extra.push('overdue to pay '+inr(O.overdue)+' ('+cnt(O.overdue_n)+')');
+    if(I.no_due_n||O.no_due_n) extra.push('no due date in Tally: to receive '+inr(I.no_due||0)+', to pay '+inr(O.no_due||0));
+    if(I.later_n||O.later_n) extra.push('due after 30 days: in '+inr(I.later||0)+', out '+inr(O.later||0));
+    let note = 'Only bills with a due date in Tally, due from today to '+esc(fc.to_label||'')+'. Not in these figures: '+(extra.length? extra.join('; ') : 'nothing else came from Tally')+'. Rent, salary and other expenses that are not bills are not included.';
+    return '<div class="dcard span2">'+head+h+'<div class="dsub" style="margin-top:10px">'+note+'</div></div>';
+  }
   function paintShellDash(){
     const box = document.getElementById('dashMain');
     if(!box) return;
@@ -15515,6 +15614,7 @@ window.loadQueue = loadQueue; window.paintQueue = paintQueue;
       + '<div class="drow2"><b>Creditors</b><span class="da">'+inr((DASH.creditors||{}).total||0)+'</span></div>'
       + '</div>');
 
+    try{ h = todayCardHTML() + forecastCardHTML() + h; }catch(e){}
     box.innerHTML = h;
     // 1.175: har card apni screen kholta hai. Target heading se lagta hai,
     // taaki card ka naya naam ho to bhi click kaam kare.
@@ -15880,6 +15980,10 @@ html[data-warm][data-mode] #railNav#railNav button[data-tab] *,html[data-warm][d
     set(1);
     // i ya box khula ho to scroll theek hai; vahan chhota mat karo.
     if(g.querySelector('.ishow,.accrow.open')) return;
+    // 1.370: Settings par kabhi chhota-bada nahi - tile ya block kholne par
+    // poori screen ka size badalta tha. Wahan lambi cheez scroll hoti hai.
+    var st=document.getElementById('tab-settings');
+    if(st && st.offsetParent!==null) return;
     // 0.5 se chhota padha nahi jaata; lambi list phir scroll hogi.
     for(var z=1; g.scrollHeight>g.clientHeight+2 && z>0.5;){ z=Math.round((z-0.05)*100)/100; set(z); }
     if(g.scrollHeight>g.clientHeight+2 && document.documentElement.dataset.screen==='book') set(1);

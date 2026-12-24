@@ -85,6 +85,7 @@ type settings struct {
 	// Sync ka record: agli baar sirf naye din poochhne ke liye.
 	LastSyncAt   string `json:"last_sync_at"`
 	LastFullAt   string `json:"last_full_at"`
+	LastFullYMD  string `json:"last_full_ymd"` // 1.367: auto sync ka hafte me ek poora sync
 	LastMode     string `json:"last_mode"`
 	LastSyncDate string `json:"last_sync_date"`
 	// 1.60: pichhle sync ke teen ank - screen par dikhte hain, poochhna na pade.
@@ -908,6 +909,7 @@ func saveSyncStamp(mode string) {
 	s.LastMode = mode
 	if mode == "full" {
 		s.LastFullAt = now
+		s.LastFullYMD = todayTally()
 	}
 	st.settings = s
 	st.mu.Unlock()
@@ -1290,6 +1292,9 @@ func settingsHandler(w http.ResponseWriter, r *http.Request) {
 		s.DemoOn = st.settings.DemoOn
 		// 1.208: Save button sync ka record nahi bhejta - wo mitna nahi chahiye.
 		// Warna "Last sync" khaali ho jaata aur auto sync ko pata na chalta.
+		if s.LastFullYMD == "" {
+			s.LastFullYMD = st.settings.LastFullYMD
+		}
 		if s.LastSyncAt == "" {
 			s.LastSyncAt, s.LastMode, s.LastFullAt = st.settings.LastSyncAt, st.settings.LastMode, st.settings.LastFullAt
 			s.LastSyncDate, s.LastSyncVouchers = st.settings.LastSyncDate, st.settings.LastSyncVouchers
@@ -1668,6 +1673,16 @@ func autoSyncLoop() {
 			}
 			SYNC_FULL = false
 			SYNC_MODE = "incremental"
+			// 1.367: incremental sirf pichhle ~do mahine dobara padhta hai.
+			// Usse purani badli/delete hui entry ke liye hafte me ek baar
+			// auto sync khud poora sync chalata hai.
+			st.mu.Lock()
+			lastFull := st.settings.LastFullYMD
+			st.mu.Unlock()
+			if dueAutoFull(lastFull, todayTally()) {
+				SYNC_FULL = true
+				SYNC_MODE = "full"
+			}
 			if _, ok := loadVCache(); !ok {
 				SYNC_FULL = true
 				SYNC_MODE = "full"
