@@ -15685,5 +15685,193 @@ html[data-mode="dark"] #scanTable tr.intally td *{color:#2b2118!important}
   };
 })();
 </script>
+<style id="cmd-css">
+#cmdBtn{position:fixed;right:18px;bottom:84px;width:54px;height:54px;border-radius:50%;border:0;background:#B65C34;color:#fff;font-size:22px;cursor:pointer;z-index:1500}
+#cmdBox{position:fixed;right:18px;bottom:148px;width:460px;max-height:70vh;overflow:auto;padding:14px;border-radius:16px;background:#FFFDF8;color:#2B2118;border:1px solid #d8c5ab;box-shadow:0 12px 40px rgba(0,0,0,.3);z-index:1500;display:none;font-size:13px}
+#cmdBox input,#cmdBox button,#cmdBox select{font:inherit;padding:7px 10px;border-radius:8px;border:1px solid #cdb99d;background:#fff;color:#2B2118}
+#cmdBox td{padding:3px 8px 3px 0;color:#2B2118}
+#cmdOut{margin-top:10px}
+</style>
+<script id="cmd-js">
+var cmdParse=function(text,today){
+  var s=' '+text.toLowerCase().replace(/,(?=\d)/g,'')+' ', r={bill:'',dates:[],amount:0,kind:'',thru:''};
+  s=s.replace(/\bbill\s*(?:no\.?|number)?\s*[:#-]?\s*([a-z0-9\/-]*\d[a-z0-9\/-]*)/,function(m,b){ r.bill=b; return ' '; });
+  function iso(d){ return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+  s=s.replace(/\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b/g,'$1-$2-$3');
+  s=s.replace(/\b(\d{1,2})[-\/](\d{1,2})(?:[-\/](\d{2,4}))?\b/g,function(m,d,mo,y){
+    var yy=y?(+y<100?2000+ +y:+y):today.getFullYear(), x=new Date(yy,mo-1,+d);
+    if(x.getMonth()!==mo-1) return m;
+    if(!y&&x>today) x.setFullYear(yy-1);
+    r.dates.push(iso(x)); return ' ';
+  });
+  s=s.replace(/\b(aaj|today)\b/,function(){ r.dates.push(iso(today)); return ' '; });
+  s=s.replace(/\b(kal|yesterday)\b/,function(){ var y=new Date(today); y.setDate(y.getDate()-1); r.dates.push(iso(y)); return ' '; });
+  var a=s.match(/(\d+(?:\.\d+)?)\s*(lakhs?|lacs?|hazaa?r|thousand|crores?)?/);
+  if(a){ var u=a[2]||''; r.amount=Math.round(+a[1]*(/^la/.test(u)?100000:/^(haz|tho)/.test(u)?1000:/^cro/.test(u)?10000000:1)*100)/100; s=s.replace(a[0],' '); }
+  if(/\bledger\b|\bkhata\b/.test(s)) r.kind='ledger';
+  else{
+    var rc=/\b(jama|mila|mile|aaya|aaye|received|receipt)\b/.test(s), pm=/\b(diya|diye|bheja|paid|payment|kharch|kharcha|kharche|expense|expenses)\b/.test(s);
+    r.kind=rc&&!pm?'receipt':pm&&!rc?'payment':'';
+  }
+  if(/\b(cash|nakad)\b/.test(s)) r.thru='cash';
+  r.words=s.replace(/\b(ledger|khata|jama|mila|mile|aaya|aaye|received|receipt|diya|diye|bheja|paid|payment|cash|nakad|rupaye?|rupees?|rs|ka|ki|ke|ko|se|me|mein|karo|kar|do|hai|hua|hue|ho|gaya|gaye|tarikh|date|bank|against|account|in|to|from|on|of)\b/g,' ').split(/[^a-z0-9]+/).filter(function(w){ return w.length>1; });
+  return r;
+};
+(function(){
+  var b=document.createElement('button'); b.id='cmdBtn'; b.type='button'; b.title='Type or speak an entry'; b.textContent='✎';
+  var box=document.createElement('div'); box.id='cmdBox';
+  box.innerHTML='<div style="display:flex;gap:6px"><input style="flex:1" placeholder="ramdev 150000 received kotak bill 064"><button type="button" title="Speak">🎤</button><button type="button">OK</button></div><div id="cmdOut">Type: party, amount, received / paid / expense / ledger, bank or cash.</div>';
+  document.body.appendChild(b); document.body.appendChild(box);
+  var inp=box.querySelector('input'), btns=box.querySelectorAll('button'), out=box.querySelector('#cmdOut');
+  b.onclick=function(){ box.style.display=box.style.display==='block'?'none':'block'; inp.focus(); };
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  btns[0].onclick=function(){
+    if(!SR){ out.textContent='The mic does not work here. Click in the box and press Windows + H.'; return; }
+    var rec=new SR(); rec.lang='en-IN';
+    rec.onresult=function(e){ inp.value=e.results[0][0].transcript; run(); };
+    rec.onerror=function(){ out.textContent='No sound came through. Check the internet and the mic, or press Windows + H.'; };
+    out.textContent='Listening...'; rec.start();
+  };
+  btns[1].onclick=run; inp.onkeydown=function(e){ if(e.key==='Enter') run(); };
+  function el(tag,text){ var x=document.createElement(tag); if(text!==undefined) x.textContent=text; return x; }
+  function pick(title,list,words,fn){
+    var score=function(l){ var n=l.name.toLowerCase(); return words.reduce(function(s,w){ return s+(n.indexOf(w)>=0?w.length:0); },0); };
+    var m=list.map(function(l){ return [score(l),l]; }).filter(function(p){ return p[0]>0; }).sort(function(x,y){ return y[0]-x[0]; });
+    if(m.length===1||(m.length>1&&m[0][0]>m[1][0])) return fn(m[0][1]);
+    out.textContent=title;
+    var sel=el('select'); sel.style.width='100%'; sel.appendChild(el('option','Choose'));
+    (m.length?m.map(function(p){return p[1];}):list).forEach(function(l){ var o=el('option',l.name); o.value=l.name; sel.appendChild(o); });
+    sel.onchange=function(){ var l=list.find(function(x){ return x.name===sel.value; }); if(l) fn(l); };
+    out.appendChild(sel);
+  }
+  function run(){
+    var p=cmdParse(inp.value,new Date()); out.textContent='Checking...';
+    Promise.resolve(scanLoadLedgers()).then(function(){
+      var all=SCAN_LED.list; if(!all.length){ out.textContent='The ledger list was not found. Sync once.'; return; }
+      var isBank=function(l){ return /^bank (accounts|od|occ)/i.test(l.group||''); };
+      var banks=all.filter(isBank);
+      var named=banks.filter(function(l){ return p.words.some(function(w){ return l.name.toLowerCase().indexOf(w)>=0; }); });
+      var bank=named.length===1?named[0]:null;
+      var words=p.words.filter(function(w){ return !bank||bank.name.toLowerCase().indexOf(w)<0; });
+      if(!p.kind){ out.textContent='Say it plainly: received, paid, expense or ledger.'; return; }
+      if(p.kind!=='ledger'&&!(p.amount>0)){ out.textContent='Type the amount.'; return; }
+      pick('Which ledger?',all.filter(function(l){ return !isBank(l); }),words,function(party){
+        if(p.kind==='ledger') return ledger(party,p);
+        if(p.thru==='cash') return card(p,party,null);
+        if(bank) return card(p,party,bank);
+        out.textContent='Where did the money come from? ';
+        banks.concat([{name:'Cash'}]).forEach(function(k){ var x=el('button',k.name); x.type='button'; x.onclick=function(){ card(p,party,k.name==='Cash'?null:k); }; out.appendChild(x); });
+      });
+    });
+  }
+  function ledger(party,p){
+    var d=p.dates.slice().sort();
+    fetch('/api/cmd/ledger?name='+encodeURIComponent(party.name)+'&from='+(d[0]||'')+'&to='+(d[1]||'')).then(function(r){return r.json();}).then(function(j){
+      out.textContent=''; out.appendChild(el('b',party.name+' ('+j.rows.length+' entries, as of the last sync)'));
+      var t=el('table');
+      j.rows.forEach(function(v){ var tr=el('tr'); [v.date,v.type,v.no,inr(v.amount)].forEach(function(c){ tr.appendChild(el('td',c)); }); t.appendChild(tr); });
+      out.appendChild(t);
+    });
+  }
+  function card(p,party,bank){
+    var date=p.dates[0]||cmdParse('aaj',new Date()).dates[0], bills=(party.bills||[]), hit=[], note='';
+    if(p.bill){
+      hit=bills.filter(function(x){ return x.bill.toLowerCase().indexOf(p.bill)>=0; });
+      if(hit.length!==1){ note='Bill '+p.bill+(hit.length?' matches more than one bill.':' is not in this party.')+' Pick it in the table.'; hit=[]; }
+      else if(p.amount>Math.abs(hit[0].amount)){ note='The amount is more than the '+inr(Math.abs(hit[0].amount))+' left on the bill. Split it in the table.'; hit=[]; }
+    }
+    out.textContent='';
+    [(p.kind==='receipt'?'Receipt':'Payment')+' · '+date,'Party: '+party.name,'Amount: '+inr(p.amount),(bank?'Bank: '+bank.name:'Cash'),
+     hit.length?'Bill: '+hit[0].bill+' ('+inr(Math.abs(hit[0].amount))+' left)':'',note].forEach(function(t){ if(t) out.appendChild(el('div',t)); });
+    var go=el('button',bank?'Next: send it to review':'Next: send it to the queue'); go.type='button'; go.style.marginTop='8px'; out.appendChild(go);
+    go.onclick=function(){
+      go.disabled=true;
+      if(!bank){
+        api('/api/scan/accept',{source:'scan_photo',entries:[{type:p.kind==='receipt'?'Receipt':'Payment',date:date,party:party.name,amount:p.amount,narration:inp.value}]}).then(function(r){
+          out.textContent=r&&r.ok?'It is in the queue. In Received from phone, tick it and send it to Tally.':'It did not go: '+((r&&(r.error||r.message))||'');
+        }).catch(function(){ go.disabled=false; out.appendChild(el('div','The app did not answer.')); });
+        return;
+      }
+      var x={line:1,occ:0,date:date,narration:inp.value,debit:p.kind==='payment'?p.amount:0,credit:p.kind==='receipt'?p.amount:0,has_balance:false,party:party.name,tick:false,picked:[],ref:'',alloc:''};
+      scanBankGuess(x);
+      if(hit.length){ x.alloc='against'; x.picked=[Object.assign({},hit[0],{amount:p.amount})]; x.tick=true; }
+      document.getElementById('scanBank').value=bank.name; SCAN_ROWS=[x]; SCAN_META={bank:''};
+      document.querySelector('#railNav [data-tab="scan"]').click(); paintScan(); box.style.display='none';
+    };
+  }
+})();
+</script>
+<style id="mj-menu-css">
+#coverSplash{background:linear-gradient(180deg,rgb(12,18,37) 0%,rgb(11,16,36) 5%,rgb(13,18,36) 10%,rgb(16,21,40) 15%,rgb(25,28,50) 20%,rgb(22,36,57) 25%,rgb(23,36,59) 30%,rgb(26,38,65) 35%,rgb(29,43,71) 40%,rgb(35,43,70) 45%,rgb(33,44,63) 50%,rgb(33,44,63) 55%,rgb(33,44,63) 60%,rgb(33,44,63) 65%,rgb(21,31,56) 70%,rgb(21,32,56) 75%,rgb(16,28,47) 80%,rgb(14,21,41) 85%,rgb(13,18,38) 90%,rgb(12,17,35) 95%,rgb(11,16,36) 100%)}
+#coverSplash::before,#coverSplash::after{content:"";position:absolute;pointer-events:none;border-radius:50%;left:-12%;width:124%;height:90%;border-bottom:2px solid rgba(214,178,106,.38);filter:blur(.6px)}
+#coverSplash::before{top:-40%;transform:rotate(-9deg)}
+#coverSplash::after{top:-33%;transform:rotate(7deg);border-bottom-color:rgba(150,170,220,.22)}
+@media (min-aspect-ratio:3/4){#coverSplash .ldart{-webkit-mask-image:linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent);mask-image:linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent)}}
+#tab-settings .acchead .accsub{display:block;margin-top:8px;font-size:12px;font-weight:400;letter-spacing:0;text-transform:none;line-height:1.55;opacity:.8}
+#tab-settings .acchead .accsub i{display:block;font-style:normal}
+#tab-settings .acchead:has(+ .accbody.hide) .acci,#tab-settings .acchead:has(+ .accbody:empty) .acci{display:none!important}
+#tab-settings .acchead:has(+ .accbody:not(.hide):not(:empty)) .accsub{display:none}
+#tab-settings .acchead{flex-wrap:wrap;height:auto!important}
+#railNav .pm-sub{margin:0 14px 6px;padding:0;max-height:2.9em;font-size:11px;line-height:1.45;opacity:.65;cursor:pointer;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#railNav .pm.open>.pm-sub{display:none}
+#railExit{display:block;width:100%;margin-top:8px;padding:10px;border-radius:12px;border:1px solid #B3261E!important;background:#B3261E!important;color:#fff!important;font:700 13px inherit;cursor:pointer}
+html[data-warm][data-mode] #rail #railExit{color:#fff!important}
+#mjBye{position:fixed;inset:0;z-index:100000;background:#0b1023;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:18px}
+</style>
+<script>(function(){
+  var T={
+   "Colour":["\u2022 Colour theme","\u2022 Light / Dark mode"],
+   "Spice House invoice":["\u2022 Invoice details","\u2022 Logo, QR, signature"],
+   "Writing into Tally":"Put phone receipts and payments into Tally, by button or by itself.",
+   "Company and Tally connection":["\u2022 Balance check","\u2022 Companies from Tally"],
+   "Sync":["\u2022 Auto sync","\u2022 Last sync","\u2022 Sync history"],
+   "Data file":["\u2022 App settings","\u2022 Data file and backup"],
+   "Entries from the phone":"Entries sent from the phone that are waiting. Open and review them.",
+   "Full check":"Checks every saved voucher and lists what does not match.",
+   "Updates":"Check for a new version, or go back to the previous one.",
+   "Diagnostics":["\u2022 Balances asked and received","\u2022 What Tally can send","\u2022 Company snapshot","\u2022 Save Tally reply","\u2022 Last sync contents","\u2022 Voucher fields"],
+   "Phone and cloud":["\u2022 Phone page (Firebase)","\u2022 GitHub","\u2022 Google Drive file","\u2022 Cloud relay"],
+   "Scanning":"Read bills and bank statements from a photo or PDF.",
+   "Voucher types":"Mark each voucher type as money in or money out.",
+   "Closing Munimji":"Stop the MunimJi program. Your books stay saved."
+  };
+  function tiles(){
+    document.querySelectorAll("#tab-settings .acchead").forEach(function(h){
+      if(h.querySelector(".accsub")) return;
+      var n=h.querySelector(".acct"), v=n&&T[n.textContent.trim()]; if(!v) return;
+      var s=document.createElement("span"); s.className="accsub";
+      [].concat(v).forEach(function(x){ var i=document.createElement("i"); i.textContent=x; s.appendChild(i); });
+      h.appendChild(s);
+    });
+  }
+  function rail(){
+    document.querySelectorAll("#railNav .pm").forEach(function(g){
+      var head=g.querySelector(".pm-head"), s=g.querySelector(".pm-sub");
+      if(!head) return;
+      if(!s){ s=document.createElement("div"); s.className="pm-sub"; s.onclick=function(){ head.click(); }; head.after(s); }
+      var t=[].map.call(g.querySelectorAll(".pm-body button > span:not(.rbadge)"),function(x){return x.textContent.trim();}).filter(Boolean).join(" \u00b7 ");
+      if(s.textContent!==t) s.textContent=t;
+    });
+  }
+  function exit(){
+    var o=document.getElementById("railOutstanding");
+    if(!o||document.getElementById("railExit")) return;
+    var b=document.createElement("button"); b.type="button"; b.id="railExit"; b.textContent="Exit";
+    b.onclick=async function(){
+      b.disabled=true;
+      try{ await api("/api/quit",{}); }catch(e){}
+      setTimeout(async function(){
+        var alive=false;
+        try{ alive=(await fetch("/api/settings",{cache:"no-store"})).ok; }catch(e){}
+        if(alive){ b.disabled=false; alert("MunimJi could not be closed. Try Settings > Closing Munimji."); return; }
+        var d=document.createElement("div"); d.id="mjBye"; d.textContent="MunimJi is closed. You can close this window.";
+        document.body.appendChild(d); window.close();
+      },600);
+    };
+    o.after(b);
+  }
+  function run(){ tiles(); rail(); exit(); }
+  run(); setTimeout(run,800); setTimeout(run,2500); setInterval(run,5000);
+})();</script>
 </body>
 </html>
