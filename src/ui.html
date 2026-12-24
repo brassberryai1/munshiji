@@ -12990,7 +12990,7 @@ function shBill(v){
     .concat(ig ? [["IGST", money(ig), 555.5]] : [["CGST", money(cg), 555.5], ["SGST", money(sg), 568.5]])
     .concat([["Round Off", ro ? (ro < 0 ? "(-)" : "") + billNum2(Math.abs(ro)) : "", 581]]);
   rows.forEach(function(r){ T(489.7, r[2], r[0], 8.3, E); T(561.7, r[2], r[1], 8.3, BE); });
-  T(273, 599.5, "\u20B9 " + shWords(total), 11.1, {b:true, a:"middle", w:315});
+  T(388, 599.5, "\u20B9 " + shWords(total), 11.1, {b:true, a:"end", w:300});
   T(395, 599.5, "INVOICE TOTAL", 11.1, {b:true, w:92, exact:true});  T(561.7, 599.5, billNum2(total), 11.1, BE);
   const calc = sub + pack + lab + dal + cg + sg + ig + ro;
   if(Math.abs(calc - total) > 1) warn.push("Lines add to " + billNum2(calc) + " but Tally sent total " + billNum2(total) + ". Check before giving this bill.");
