@@ -66,8 +66,8 @@ func TestHostListLine(t *testing.T) {
 	}
 	// 1.150: saat page files aur version file - bas. Program ki exe nahi
 	// jaati; Google ke free plan par wo 400 deti hai.
-	if len(parts) != 8 {
-		t.Fatalf("expected 8 files in the line, got %d", len(parts))
+	if len(parts) != 9 {
+		t.Fatalf("expected 9 files in the line, got %d", len(parts))
 	}
 	if strings.Contains(line, ".exe") {
 		t.Fatalf("the result line names an exe: %s", line)

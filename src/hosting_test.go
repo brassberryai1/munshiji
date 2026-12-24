@@ -14,11 +14,11 @@ import (
 // hostUploadNames: the list hostFiles() reads, kept in one place so a test can
 // hold it still.
 func hostUploadNames() []string {
-	return []string{"index.html", "drive.js", "manifest.webmanifest", "sw.js", "icon-192.png", "icon-512.png", "cover.jpg"}
+	return []string{"index.html", "drive.js", "manifest.webmanifest", "sw.js", "icon-192.png", "icon-512.png", "cover.jpg", "intro.webp"}
 }
 
 func TestHostUploadListIsCodeOnly(t *testing.T) {
-	allowedExt := map[string]bool{".html": true, ".js": true, ".css": true, ".png": true, ".jpg": true, ".webmanifest": true}
+	allowedExt := map[string]bool{".html": true, ".js": true, ".css": true, ".png": true, ".jpg": true, ".webp": true, ".webmanifest": true}
 	names := hostUploadNames()
 	if len(names) == 0 {
 		t.Fatal("the upload list is empty")
