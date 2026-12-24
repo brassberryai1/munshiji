@@ -1,8 +1,8 @@
 {
- "version": "1.383",
+ "version": "1.384",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.383.exe",
- "sha256": "c5101a3a4ce64e18457109ff41687b89c232eabd1490f00b2eeeff72d791346c",
- "size": 16756224,
- "notes": "1.383: the bill now prints your company name next to the logo instead of the logo alone, weights like 12.5 KGS are read as weight and CARTON is no longer read as TON, the phone page and the PC app now carry one version number, and a voucher whose Day Book check settles it is marked written on the phone too."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.384.exe",
+ "sha256": "38d6ebfb3f4b88ef4eba57cae210b281cb4f0db1d9916b752811707bde35f6c0",
+ "size": 16799744,
+ "notes": "1.384: the Sales and Purchase forms on the phone now have the Tally-style Item, Accounting and Voucher switch, bags and weight on every line, GST% per line, the Buyer, Despatch, E-Way and Order sections, and a Net / GST / TOTAL bar. The PC approval inbox shows the whole draft bill, read only. Nothing is written to Tally without your approval."
 }
