@@ -1,8 +1,8 @@
 {
- "version": "1.368",
+ "version": "1.369",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.368.exe",
- "sha256": "56374b731d0089ace117dc3b003b83a76e09e53071a5971870740e6300096450",
- "size": 14185984,
- "notes": "1.368: the Spice House bill now keeps your letterhead details when the company is renamed. If the details were saved under an older name and that name is no longer open in Tally, the bill picks them up again - and it still never puts one company's bank account on another company's bill. The bill's small type is also larger: the HSN header and the body text were too small to read on paper."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.369.exe",
+ "sha256": "9f393df5a06c7ab2dd8ee10c56b16feaba13ef79f67b76c3ccc931329194da4c",
+ "size": 14186496,
+ "notes": "1.369: the bill prints what Tally sent. No. Of Bags shows the quantity of a bag line (85), Nett Kgs. shows the weight of a kilo line, and a bill with both kinds of line prints both correctly. The Rate column shows the rate on its own, without a unit stuck on the end. The HSN table's Total row no longer runs into its figures."
 }
