@@ -218,17 +218,17 @@ td.num,th.num{text-align:right}
     <section class="screen" id="s-bank">
       <div class="head"><h1>Bank statement import</h1><span class="sub">the batch Munimji already reads on the phone</span></div>
       <div class="cards">
-        <div class="card"><div class="lab">Rows read</div><div class="val num">86</div><div class="note">Kotak, November 2026 - the statement already tested</div></div>
-        <div class="card"><div class="lab">Opening</div><div class="val num">&#8377;2,58,539.83</div><div class="note">the statement's own figure</div></div>
-        <div class="card"><div class="lab">Closing</div><div class="val num">&#8377;4,74,378.27</div><div class="note">the statement's own figure</div></div>
-        <div class="card"><div class="lab">Dr / Cr read</div><div class="val num">&#8377;14.03 L / &#8377;16.19 L</div><div class="note">Munimji's own addition, checked against the statement</div></div>
+        <div class="card"><div class="lab">Rows read</div><div class="val num">42</div><div class="note">a made-up statement, shaped like a bank export</div></div>
+        <div class="card"><div class="lab">Opening</div><div class="val num">&#8377;1,42,000.00</div><div class="note">invented for this preview</div></div>
+        <div class="card"><div class="lab">Closing</div><div class="val num">&#8377;3,05,412.75</div><div class="note">invented for this preview</div></div>
+        <div class="card"><div class="lab">Dr / Cr read</div><div class="val num">&#8377;6,57,000.00 / &#8377;8,20,412.75</div><div class="note">Munimji's own addition over the made-up rows</div></div>
       </div>
       <div class="sect" style="margin-top:10px"><h2>What the batch does</h2>
         <div class="s">each row becomes a Receipt or Payment you confirm</div>
-        <div class="row"><div class="nm">Row 1<i>UPI/COCO UPI-630573686466 &middot; 2026-11-01 &middot; Dr 486.00</i></div><div class="am">party: Gupta &amp; Co</div></div>
-        <div class="row"><div class="nm">Row 2<i>UPI/RANAVEER/AIRP/219452606378 &middot; 2026-11-01 &middot; Dr 450.00</i></div><div class="am">not picked yet</div></div>
-        <div class="row"><div class="nm">Row 3<i>UPI/JAY BAJRANG UPI-630578234697 &middot; 2026-11-01 &middot; Dr 1,400.00</i></div><div class="am">not picked yet</div></div>
-        <div class="empty" style="margin-top:10px">These three rows are the first three of the 86 the reader already parses; the amounts and narrations are the statement's. No party is filled in by the preview - picking one is his job on the phone, and a row with no party does not go.</div>
+        <div class="row"><div class="nm">Row 1<i>UPI/DEMO-SHOP-0001 &middot; 2026-11-01 &middot; Dr 500.00</i></div><div class="am">party: Gupta &amp; Co</div></div>
+        <div class="row"><div class="nm">Row 2<i>NEFT/DEMO-TRADER-0002 &middot; 2026-11-01 &middot; Dr 1,250.00</i></div><div class="am">not picked yet</div></div>
+        <div class="row"><div class="nm">Row 3<i>IMPS/DEMO-SUPPLIER-0003 &middot; 2026-11-01 &middot; Dr 2,400.00</i></div><div class="am">not picked yet</div></div>
+        <div class="empty" style="margin-top:10px">Every figure and every reference on this panel is made up for the preview: a synthetic statement with the same shape as a bank export, so the flow can be judged without any real account on screen. No party is filled in by the preview - picking one is his job on the phone, and a row with no party does not go.</div>
       </div>
     </section>
 
@@ -316,7 +316,7 @@ td.num,th.num{text-align:right}
 
 <div class="note">
   Preview only. The app itself is unchanged at 1.354; this page is one file at /preview-flow/ and writes nothing anywhere. Write-back is inert: the queue and the checks are drawn, and no voucher can be posted from this page.
-  Figures shown are either the demo book that ships with Munimji (labelled as such) or the Kotak statement already tested with him - no figure is invented.
+  The book figures come from the demo book that ships with Munimji (labelled as such). Every figure on the bank panel is invented for this preview and says so on the panel: no real account, statement or balance is shown anywhere on this page.
   The UDF registry is shown by name only for the fields verified in our own source (VCHSalesmanName, TDLFREIGHT, SHGRANDTOTAL, SHWEIGHTLESS, VMETERTOTAL, VAIBHTOTALTHAN, BASICSHIPPEDBY, BASICFINALDESTINATION); his full 21-field TDL list is not reproduced here rather than guessed.
   Left out of this preview: the mockup's invented ledgers and sample vouchers, the Sync Monitor panel, and the audit log table - they repeat the queue or invent data.
 </div>
