@@ -1,8 +1,8 @@
 {
- "version": "1.369",
+ "version": "1.370",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.369.exe",
- "sha256": "9f393df5a06c7ab2dd8ee10c56b16feaba13ef79f67b76c3ccc931329194da4c",
- "size": 14186496,
- "notes": "1.369: the bill prints what Tally sent. No. Of Bags shows the quantity of a bag line (85), Nett Kgs. shows the weight of a kilo line, and a bill with both kinds of line prints both correctly. The Rate column shows the rate on its own, without a unit stuck on the end. The HSN table's Total row no longer runs into its figures."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.370.exe",
+ "sha256": "a458c6742c37d51a06a4b2e87b1d35947050fadb0db956bef914e2e6353b3ad2",
+ "size": 14230528,
+ "notes": "1.370: a new \"Aaj ka haal\" card on the PC dashboard and the phone home shows today's sales, money received and paid, and this month against last month. A \"Next 30 days\" card shows money due to come in and go out from Tally's bill due dates. A normal sync now re-reads from the 1st of last month, so a backdated, changed or deleted entry shows up without a full sync, and auto sync runs a full sync once a week. Settings opens one tile at a time. Everything from 1.368 and 1.369 (company list, letterhead kept on rename, larger bill type, bill quantity in bags or kilos) is kept."
 }

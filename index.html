@@ -965,7 +965,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.369 -->
+<!-- BUILD:1.370 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1341,7 +1341,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.369";                       // is page ka apna build
+var BUILD = "1.370";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -4220,8 +4220,96 @@ function renderHome(){
   if(tdView() === "tally") return tdSwitchHTML() + tallyDashHTML();
   /* naye do theme ka apna home - tiles, donut, bars, ring */
   var th0 = themeNow();
-  if(th0 === "th-warm" || th0 === "th-navy") return tdSwitchHTML() + renderHomeAtelier();
-  return tdSwitchHTML() + renderHome172();
+  if(th0 === "th-warm" || th0 === "th-navy") return tdSwitchHTML() + phTodayHTML() + phForecastHTML() + renderHomeAtelier();
+  return tdSwitchHTML() + phTodayHTML() + phForecastHTML() + renderHome172();
+}
+/* 1.367: Aaj ka haal - PC ka "today" (today.go). PC aur phone par ek hi figure. */
+function phTodayHTML(){
+  try{
+    var td = D && D.today;
+    if(!td) return "";
+    var d = td.today || {}, m = td.mtd || {}, ch = td.change_pct || {};
+    function cnt(n){ n = n || 0; return n + (n === 1 ? " entry" : " entries"); }
+    function cmp(k){
+      var v = ch[k];
+      if(v === null || v === undefined) return "";
+      var up = v >= 0;
+      return ' <span style="color:'+(up?'#2E8B57':'#C0533A')+';font-weight:600">'+(up?'&#9650; ':'&#9660; ')+Math.abs(v).toFixed(1)+'%</span>';
+    }
+    function box(l, v, sub){
+      return '<div style="background:rgba(127,127,127,.10);border-radius:12px;padding:10px 12px;min-width:0">'
+        + '<div style="font-size:10px;letter-spacing:.08em;text-transform:uppercase;opacity:.7">'+l+'</div>'
+        + '<div style="font-size:17px;font-weight:600;margin-top:3px;overflow-wrap:anywhere">'+v+'</div>'
+        + '<div style="font-size:11px;opacity:.75;margin-top:3px">'+sub+'</div></div>';
+    }
+    var g = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">';
+    var h = '<div class="ph-today" style="margin:10px 12px;padding:14px;border-radius:16px;background:var(--card, rgba(127,127,127,.06));box-shadow:0 1px 3px rgba(0,0,0,.08)">';
+    h += '<div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:15px">Aaj ka haal</b>'
+      + '<span style="font-size:11px;opacity:.7">'+esc(td.date_label||"")+'</span></div>';
+    h += g;
+    if(typeof td.cash_bank === "number"){
+      var a = td.cash_bank;
+      h += box("Cash + Bank", esc(inr(Math.abs(a))) + (a < 0 ? " Cr" : ""), a < 0 ? "net overdraft" : "Tally closing");
+    }
+    h += box("Sales today", esc(inr(d.sales||0)), cnt(d.sales_n));
+    h += box("Received today", esc(inr(d.receipts||0)), cnt(d.receipts_n));
+    h += box("Paid today", esc(inr(d.payments||0)), cnt(d.payments_n));
+    if(typeof td.receivables === "number") h += box("To receive", esc(inr(td.receivables)), "Sundry Debtors");
+    if(typeof td.payables === "number") h += box("To pay", esc(inr(td.payables)), "Sundry Creditors");
+    h += '</div>' + g;
+    h += box("Sales, month", esc(inr(m.sales||0)) , "vs last month" + cmp("sales"));
+    h += box("Received, month", esc(inr(m.receipts||0)), "vs last month" + cmp("receipts"));
+    h += '</div>';
+    var note = "As of the PC's last sync. Month: " + esc(m.from_label||"") + " to " + esc(m.to_label||"") + ", against the same days last month.";
+    if(td.last_entry && td.last_entry !== td.date) note += " No entry dated today yet; latest " + esc(td.last_entry_label||"") + ".";
+    h += '<div style="font-size:11px;opacity:.7;margin-top:8px">'+note+'</div></div>';
+    return h;
+  }catch(e){ return ""; }
+}
+/* 1.369: Agle 30 din - PC ka "forecast" (forecast.go). Sirf Tally ki bill due date. */
+function phForecastHTML(){
+  try{
+    var fc = D && D.forecast;
+    if(!fc) return "";
+    var I = fc["in"] || {}, O = fc.out || {};
+    function signed(v){ v = Number(v||0); return (v < 0 ? "\u2212" : "") + inr(Math.abs(v)); }
+    function cnt(n){ n = n || 0; return n + (n === 1 ? " bill" : " bills"); }
+    function box(l, v, sub, col){
+      return '<div style="background:rgba(127,127,127,.10);border-radius:12px;padding:10px 12px;min-width:0">'
+        + '<div style="font-size:10px;letter-spacing:.08em;text-transform:uppercase;opacity:.7">'+l+'</div>'
+        + '<div style="font-size:17px;font-weight:600;margin-top:3px;overflow-wrap:anywhere'+(col?';color:'+col:'')+'">'+v+'</div>'
+        + '<div style="font-size:11px;opacity:.75;margin-top:3px">'+sub+'</div></div>';
+    }
+    var h = '<div class="ph-forecast" style="margin:10px 12px;padding:14px;border-radius:16px;background:var(--card, rgba(127,127,127,.06));box-shadow:0 1px 3px rgba(0,0,0,.08)">';
+    h += '<div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:15px">Agle 30 din</b>'
+      + '<span style="font-size:11px;opacity:.7">'+esc(fc.date_label||"")+' \u2013 '+esc(fc.to_label||"")+'</span></div>';
+    if(!fc.has_due_dates){
+      h += '<div style="font-size:12px;opacity:.8;margin-top:8px">Tally ne kisi khule bill ki due date nahi bheji, isliye forecast abhi nahi ban sakta. Tally me bill-wise details aur due date bharein.</div></div>';
+      return h;
+    }
+    h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">';
+    h += box("Aayega", esc(inr(I.next30||0)), cnt(I.next30_n), "#2E8B57");
+    h += box("Jayega", esc(inr(O.next30||0)), cnt(O.next30_n), "#C0533A");
+    if(typeof fc.cash_bank === "number") h += box("Cash + Bank abhi", esc(signed(fc.cash_bank)), "Tally closing");
+    if(typeof fc.closing === "number") h += box("30 din baad", esc(signed(fc.closing)), "andaza, sirf bills", fc.closing < 0 ? "#C0533A" : "");
+    h += '</div>';
+    var wk = fc.weeks || [];
+    h += '<div style="margin-top:10px;font-size:12px">';
+    wk.forEach(function(w){
+      var n = Number(w.net||0);
+      h += '<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid rgba(127,127,127,.18)">'
+        + '<span style="opacity:.8">'+esc(w.from_label)+' \u2013 '+esc(w.to_label)+'</span>'
+        + '<span style="text-align:right">+'+esc(inr(w["in"]||0))+' / \u2212'+esc(inr(w.out||0))
+        + ' <b style="color:'+(n<0?'#C0533A':'#2E8B57')+'">'+esc(signed(n))+'</b></span></div>';
+    });
+    h += '</div>';
+    var ex = [];
+    if(I.overdue_n) ex.push("overdue vasooli " + inr(I.overdue));
+    if(O.overdue_n) ex.push("overdue dena " + inr(O.overdue));
+    if(I.no_due_n || O.no_due_n) ex.push("bina due date: lena " + inr(I.no_due||0) + ", dena " + inr(O.no_due||0));
+    h += '<div style="font-size:11px;opacity:.7;margin-top:8px">Sirf Tally ki bill due date se. Isme nahi: ' + esc(ex.length ? ex.join("; ") : "kuch aur nahi") + '; kiraya, salary jaise kharche bhi nahi.</div></div>';
+    return h;
+  }catch(e){ return ""; }
 }
 /* ===== 1.172 phone home: one column of cards, to the render =====
    Reads only what the phone already has in D. No new fetch. */
@@ -13417,7 +13505,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.369</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.370</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
