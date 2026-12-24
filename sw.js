@@ -1,6 +1,6 @@
-var CACHE = "munimji-1.370";
+var CACHE = "munimji-1.373";
 var FILES = ["./", "./index.html", "./data.js", "./drive.js", "./manifest.webmanifest",
-             "./icon-192.png", "./icon-512.png", "./cover.jpg",
+             "./icon-192.png", "./icon-512.png", "./cover.jpg", "./intro.webp",
              "./splash-track.png", "./splash-fill.png"];
 self.addEventListener("install", function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){ return c.addAll(FILES); }).catch(function(){}));

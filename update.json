@@ -1,8 +1,8 @@
 {
- "version": "1.372",
+ "version": "1.373",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.372.exe",
- "sha256": "561cbefb81de86fdd8d928bbd6ac282053574d5d1e3aee262d36e295fd1fcec6",
- "size": 14952960,
- "notes": "Invoice: new letterhead and branding, a UPI QR code, and a new bank and signature footer. Bags, weight and rate now come from the PC invoice model. The Today and Next 30 days cards are removed from the dashboard."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.373.exe",
+ "sha256": "8216746d2469c0fe7302a15c67cbae5e26b492819aa71539de50a205f24f90bf",
+ "size": 15293440,
+ "notes": "The app opens with a short logo animation on a black screen, then the Munimji cover; tap the logo to skip it. Two new looks join the theme list: Graphite 3D and Emerald 3D. A round + button on every screen opens a new entry. The read-only note is removed from the foot of the page and from the Home screens."
 }
