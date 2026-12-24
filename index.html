@@ -967,7 +967,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.374 -->
+<!-- BUILD:1.375 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1343,7 +1343,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.374";                       // is page ka apna build
+var BUILD = "1.375";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -1859,12 +1859,20 @@ function fbBoot(){
     });
   }).catch(function(){ return false; });
 }
-function fbRead(redraw){
+function fbRead(redraw, retried){
   FBC.state = "loading";
   if(redraw !== false && !D){ stack.length = 0; draw(); }
   return fbToken().then(function(t){
     return fetch(fbDocBase() + "books/latest", {cache:"no-store", headers:{Authorization:"Bearer " + t}});
   }).then(function(r){
+    /* 1.375: 401 ya 403 - pehle ek taaza token se wahi read dobara. Purana
+       token hi wajah ho sakta hai, aur us par "account allowed nahi" kehna
+       galat jawaab hota hai. Doosri baar bhi ruk gaya to phir card. */
+    if((r.status === 401 || r.status === 403) && !retried && FBC.user && FBC.user.getIdToken){
+      return FBC.user.getIdToken(true).then(function(){
+        return fbRead(redraw, true);
+      }).catch(function(){ return r; });
+    }
     if(!r.ok) return r.text().then(function(tx){ throw new Error("http " + r.status); });
     return r.json();
   }).then(function(j){
@@ -1884,10 +1892,12 @@ function fbRead(redraw){
     return fbApply(txt, f);
   }).catch(function(e){
     var m = String((e && e.message) || e);
-    FBC.err = m;
+    /* 1.375: 403/401 par card khud poora jawaab deta hai - "http 403" jaisi
+       kachi line uske neeche nahi dikhni chahiye. */
+    FBC.err = (m.indexOf("http 403") === 0 || m.indexOf("http 401") === 0) ? "" : m;
     if(m === "nofile") FBC.state = "nofile";
     else if(m.indexOf("http 403") === 0) FBC.state = "forbidden";
-    else if(m.indexOf("http 401") === 0) FBC.state = "forbidden";
+    else if(m.indexOf("http 401") === 0) FBC.state = "expired";
     else if(D){ FBC.state = "stale"; FBC.staleWhy = m; }
     else FBC.state = "offline";
     if(redraw !== false){ if(!D){ stack.length = 0; } redrawHere(); }
@@ -2272,6 +2282,10 @@ function renderFBSignIn(){
     h += '<div style="font-size:1.06rem;font-weight:600;margin-bottom:6px">The cloud did not answer</div>'+
       '<div style="font-size:.92rem;line-height:1.6">Your books are still on your PC and on this phone. This page could not reach the cloud just now. Check the internet, then press again.</div>'+
       '<div class="actions"><button class="btn primary" id="fbAgain">Try again</button></div>';
+  } else if(FBC.state === "expired"){
+    h += '<div style="font-size:1.06rem;font-weight:600;margin-bottom:6px">Your sign-in has expired</div>'+
+      '<div style="font-size:.92rem;line-height:1.6">The cloud did not accept the sign-in this phone is holding, even after the page fetched a fresh one. Sign in once more. Your books are still on the PC, and nothing has been lost.</div>'+
+      '<div class="actions"><button class="btn primary" id="fbAgain">Sign in again</button></div>';
   } else if(FBC.state === "forbidden"){
     h += '<div style="font-size:1.06rem;font-weight:600;margin-bottom:6px">This account cannot open these books</div>'+
       '<div style="font-size:.92rem;line-height:1.6">Only the owner\'s own Google account can read them. Sign out of the other account on this phone, then sign in with the owner\'s account.</div>'+
@@ -2855,13 +2869,13 @@ function draw(keepScroll){
   var top = stack.length? stack[stack.length-1] : null;
   currentCSV = top? top.csv : null;
   REF_FNS.length = 0;
-  if(!D && fbOn() && (FBC.state === "signin" || FBC.state === "loading" || FBC.state === "redirecting" || FBC.state === "offline" || FBC.state === "forbidden" || FBC.state === "nofile")){
+  if(!D && fbOn() && (FBC.state === "signin" || FBC.state === "loading" || FBC.state === "redirecting" || FBC.state === "offline" || FBC.state === "expired" || FBC.state === "forbidden" || FBC.state === "nofile")){
     view.innerHTML = renderFBSignIn();
     setChrome();
     var b1 = document.getElementById("fbSignIn") || document.getElementById("fbAgain");
     if(b1) b1.onclick = function(){
       if(FBC.state === "offline" || FBC.state === "nofile"){ fbRead(true); return; }
-      if(FBC.state === "forbidden" && window.firebase && FBC.user){ window.firebase.auth().signOut().then(function(){ FBC.user = null; fbSignIn(); }); return; }
+      if((FBC.state === "forbidden" || FBC.state === "expired") && window.firebase && FBC.user){ window.firebase.auth().signOut().then(function(){ FBC.user = null; fbSignIn(); }); return; }
       fbSignIn();
     };
     window.scrollTo(0,0);
@@ -13565,7 +13579,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.374</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.375</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
