@@ -965,7 +965,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.366 -->
+<!-- BUILD:1.367 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1341,7 +1341,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.366";                       // is page ka apna build
+var BUILD = "1.367";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -11124,7 +11124,7 @@ function shBill(v){
     .concat(ig ? [["IGST", money(ig), 555.5]] : [["CGST", money(cg), 555.5], ["SGST", money(sg), 568.5]])
     .concat([["Round Off", ro ? (ro < 0 ? "(-)" : "") + billNum2(Math.abs(ro)) : "", 581]]);
   rows.forEach(function(r){ T(489.7, r[2], r[0], 8.3, E); T(561.7, r[2], r[1], 8.3, BE); });
-  T(273, 599.5, "\u20B9 " + shWords(total), 11.1, {b:true, a:"middle", w:315});
+  T(388, 599.5, "\u20B9 " + shWords(total), 11.1, {b:true, a:"end", w:300});
   T(395, 599.5, "INVOICE TOTAL", 11.1, {b:true, w:92, exact:true});  T(561.7, 599.5, billNum2(total), 11.1, BE);
   const calc = sub + pack + lab + dal + cg + sg + ig + ro;
   if(Math.abs(calc - total) > 1) warn.push("Lines add to " + billNum2(calc) + " but Tally sent total " + billNum2(total) + ". Check before giving this bill.");
@@ -13403,7 +13403,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.366</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.367</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
