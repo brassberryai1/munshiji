@@ -184,8 +184,13 @@ func pairCodeHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "OPTIONS" {
 		return
 	}
+	// 1.363: jo code screen par dikhta hai wahi phone par chalta hai.
+	// Pehle yahan pairCode() jaata tha - SyncKey se bana 10 akshar ka nishaan -
+	// jabki /api/phone/key settings.PairCode se milaata hai (8 akshar, chhote
+	// akshar). Yaani jo code Rajiv screen par padhta tha, usse phone judta hi
+	// nahi tha: 403 "wrong code". Ab dono ek hi hain.
 	writeJSON(w, map[string]interface{}{
-		"code": pairCode(),
+		"code": phoneCode(),
 		"note": "Type this code on the phone once. After that the phone locks every entry with it and this PC opens them by itself.",
 	})
 }
