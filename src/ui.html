@@ -12175,6 +12175,10 @@ function dmyToISO(s){
   return m[3] + "-" + String(mm).padStart(2,"0") + "-" + String(m[1]).padStart(2,"0");
 }
 function bookData(){ return (DASH && DASH.dash && DASH.dash.books) || null; }
+/* 1.354: Sales ka ek hi field - jo server bhejta hai wahi, label bhi wahi.
+   Phone bhi yahi field padhta hai, isliye dono screen par ek hi figure aur ek
+   hi shabd jaate hain. */
+function salesGSTF(){ const b = bookData()||{}; return b.sales_incl_gst || null; }
 function paintEmpty(msg){
   $("#dashTiles").innerHTML = "";
   $("#bookHead").innerHTML = ""; $("#bookBody").innerHTML = "";
@@ -12284,7 +12288,7 @@ function paintTiles(){
   const tiles = [
     ["Vouchers", String(mo ? mo.count : (t.count||0)), mo ? "in " + mlab : "in the period", ""],
     ["Total amount", inr(mo ? mo.all : t.all), mo ? "in " + mlab : "all vouchers", "t-hi"],
-    ["Sales bills", String(mo ? mo.csales : (c.sales||0)), inr(mo ? mo.sales : t.sales) + " incl. GST", "t-in"],
+    ["Sales bills", String(salesGSTF() ? salesGSTF().bills : (mo ? mo.csales : (c.sales||0))), inr(salesGSTF() ? salesGSTF().amount : (mo ? mo.sales : t.sales)) + " " + esc(salesGSTF() ? salesGSTF().label : "incl. GST"), "t-in"],
     ["Purchase bills", String(mo ? mo.cpurchase : (c.purchase||0)), inr(mo ? mo.purchase : t.purchase) + " incl. GST", "t-out"],
     ["Receipts", String(mo ? mo.cbank_receipt : (c.bank_receipt||0)), inr(mo ? mo.bank_receipt : t.bank_receipt) + " money in, all accounts", "t-in"],
     ["Payments", String(mo ? mo.cpayment : (c.payment||0)), inr(mo ? mo.payment : t.payment) + " money out, all accounts", "t-out"],
@@ -15200,9 +15204,10 @@ window.loadQueue = loadQueue; window.paintQueue = paintQueue;
       + noteHTML
       + '<div class="dchart">'+(oneMonth?'<div class="dnone">One month in this sync, so there is no line to draw yet.</div>':sparkSVG(inS))+'</div>');
 
-    h += card('', head('Sales','This month')
-      + '<div class="dfig">'+inr(t.sales||0)+'</div>'
-      + '<div class="dsub">'+((c.sales||0)+((c.sales||0)===1?' bill':' bills'))+' &middot; incl. GST</div>'
+    const sg = salesGSTF();
+    h += card('', head('Sales', sg ? ((sg.from||"") + (sg.to ? " to " + sg.to : "")) : 'This month')
+      + '<div class="dfig">'+inr(sg ? sg.amount : (t.sales||0))+'</div>'
+      + '<div class="dsub">'+((sg ? sg.bills : (c.sales||0))+((sg ? sg.bills : (c.sales||0))===1?' bill':' bills'))+' &middot; '+esc(sg ? sg.label : 'incl. GST')+'</div>'
       + '<div class="dchart">'+(oneMonth?'<div class="dnone">One month in this sync, so there is no month-by-month bar yet.</div>':barsSVG(salesS, salesS.length-1))+'</div>');
 
     h += '<div class="three">'

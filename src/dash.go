@@ -892,7 +892,18 @@ func booksPayload(vch, ledg []map[string]string, vmap map[string][]string, vled 
 	drTotal += cmpDr
 	crTotal += cmpCr
 	lo, hi := dateRange(vch)
+	// 1.354: Sales ka ek hi field, ek hi label, dono screen ke liye. Pehle PC
+	// totals["sales"] dikhata tha aur phone sales_monthly ka jod - do jagah do
+	// figure. Ab dono yahi ek map padhte hain.
+	salesGST := map[string]interface{}{
+		"amount": totals["sales"],
+		"bills":  salesVoucherCount(rows),
+		"label":  SALES_GST_LABEL,
+		"from":   lo, "to": hi,
+		"basis":  "Sales vouchers in this sync, as Tally totals them: the invoice amount, GST included",
+	}
 	return map[string]interface{}{
+		"sales_incl_gst": salesGST,
 		"vouchers":       rows,
 		"audit":          auditOf(parties, nonMoneyCount, nonMoneyAmount, leftOut, leftOutAmt, anyLines, leftOutBalanced, leftOutUnbalanced, totals["sales"], totals["purchase"]),
 		"type_counts":    types,
@@ -1075,4 +1086,21 @@ func viewOfLedgers(lines []string, cash, bank map[string]bool) string {
 		return "payment"
 	}
 	return ""
+}
+
+// SALES_GST_LABEL: poore app me Sales ke saath yahi shabd jaate hain. PC aur
+// phone dono isi constant se label banate hain (payload me "label" ke roop me
+// jaata hai), isliye dono jagah alag shabd nahi ho sakte.
+const SALES_GST_LABEL = "incl. GST"
+
+// salesVoucherCount: kitne sales voucher is period me - label ke saath wahi
+// ginti dono screen par.
+func salesVoucherCount(rows []bookRow) int {
+	n := 0
+	for _, r := range rows {
+		if strings.EqualFold(strings.TrimSpace(r.Bucket), "sales") {
+			n++
+		}
+	}
+	return n
 }
