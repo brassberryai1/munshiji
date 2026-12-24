@@ -2568,6 +2568,13 @@ html[data-mode="light"][data-theme="K"],html[data-mode="light"][data-theme="K"] 
   window.addEventListener("resize",later);
 })();
 </script>
+<style>/* 1.353: dashboard ek line me - heading, figure, card barabar */
+#tab-dashboard > .pagehead{margin-bottom:14px}
+#tab-dashboard .dcard{justify-content:flex-start}
+#tab-dashboard .dcard .dfig{font-size:27px!important;line-height:1.3!important;font-variant-numeric:tabular-nums;white-space:nowrap}
+#tab-dashboard .dcard:first-child .dfig{font-size:23px!important}
+.rail .rname,.rail .rname *{color:#fff!important}
+</style>
 </head>
 <body>
 <div id="coverSplash"><div class="ldstage"><img class="ldart" src="/splash-cover.jpg" alt="">
@@ -3082,7 +3089,7 @@ html[data-mode="light"][data-theme="K"],html[data-mode="light"][data-theme="K"] 
     </div>
   </section>
   <section id="tab-queue" class="hide">
-    <div class="pagehead"><div><h1>Confirm Queue</h1><div class="cap">What the phone sent, with every check and the exact Tally XML that would be posted. Nothing on this screen writes to Tally: the write path is not in this build, and it stays off until the owner's own Rs 1 test has passed.</div></div></div>
+    <div class="pagehead"><div><h1>Confirm Queue</h1><div class="cap">What the phone sent, with every check and the exact Tally XML that would be posted. <span id="qCapWrite">Nothing on this screen writes to Tally by itself: the write path is not in this build.</span></div></div></div>
     <div class="qwrap">
       <div class="qleft card">
         <div class="qchips" id="qChips"></div>
@@ -7140,7 +7147,7 @@ async function openTypeScreen(t){
   document.querySelectorAll(".rail button").forEach(x=>x.classList.remove("on","ron"));
   document.documentElement.dataset.screen = "book";
   document.documentElement.dataset.tab = "book";
-  ["dashboard","sync","search","pending","settings","book","rx"].forEach(x=>{ const el = $("#tab-"+x); if(el) el.classList.toggle("hide", x !== "book"); });
+  ["dashboard","sync","search","pending","settings","book","rx","scan","queue"].forEach(x=>{ const el = $("#tab-"+x); if(el) el.classList.toggle("hide", x !== "book"); });
   const pg = $("#pageGrid"); if(pg){ pg.classList.remove("dashfull"); pg.classList.add("bookfull"); }
   $("#mdSearch").value = "";
   mdPaint();
@@ -7152,7 +7159,7 @@ async function openBookScreen(bk){
   if(rb) rb.classList.add("on");
   document.documentElement.dataset.screen = "book";
   document.documentElement.dataset.tab = "book";
-  ["dashboard","sync","search","pending","settings","book","rx"].forEach(t=>{ const el = $("#tab-"+t); if(el) el.classList.toggle("hide", t !== "book"); });
+  ["dashboard","sync","search","pending","settings","book","rx","scan","queue"].forEach(t=>{ const el = $("#tab-"+t); if(el) el.classList.toggle("hide", t !== "book"); });
   const pg = $("#pageGrid"); if(pg){ pg.classList.remove("dashfull"); pg.classList.add("bookfull"); }
   $("#mdSearch").value = "";
   if(bk === "stock" && !MD_ITEMS){
@@ -10814,7 +10821,7 @@ async function loadRxReport(all){
       + '<td class="c-party">' + esc(x.party || "") + '</td>'
       + '<td class="c-amt">' + esc(inr(x.amount || 0)) + '</td>'
       + '<td class="c-state"><span class="rxbadge ' + cls + '" title="' + esc(full) + '">' + esc(badge) + '</span></td>'
-      + '<td class="c-vou">' + esc(x.voucher ? "Tally No. " + x.voucher : (x.badge === "Waiting" || x.badge === "Failed" ? "no number yet" : "")) + '</td></tr>';
+      + '<td class="c-vou">' + esc(x.voucher ? "Tally No. " + x.voucher : (x.badge === "Waiting" || x.badge === "Failed" ? tempNo(x.id) : "")) + '</td></tr>';
   }).join("");
   box.innerHTML = '<table class="rxrep"><thead>' + head + '</thead><tbody>' + body + '</tbody></table>';
 }
@@ -12036,6 +12043,16 @@ async function loadWriteState(){
   try{
     const r = await api("/api/write/state");
     if(r && typeof r.button === "boolean"){ WRITE.enabled = (r.enabled !== false); WRITE.button = r.button; WRITE.auto = r.auto; WRITE.tested = !!r.tested; }
+    // 1.353: ye line wahi haal bataye jo Rs 1 card batata hai - build me write hai
+    // ya nahi, ye WRITE.enabled se aata hai, haath se likhe vaakya se nahi.
+    try{
+      const qc = document.getElementById("qCapWrite");
+      if(qc){
+        qc.textContent = WRITE.enabled
+          ? "Nothing on this screen writes to Tally by itself: a voucher goes only when you press Write, and only after the Rs 1 test has passed in this company."
+          : "Nothing on this screen writes to Tally: the write path is not in this build.";
+      }
+    }catch(e){}
   }catch(e){}
   if(!WRITE.enabled){ const row = $("#writeAccRow"); if(row) row.remove(); WRITE.button = false; }
   const b = $("#writeBtnOn"), a = $("#writeAutoOn");
@@ -14373,7 +14390,7 @@ if($("#scanRead")) $("#scanRead").onclick = function(){
   // 1.84: app Sales book par khulti hai. Dashboard sidebar se khulta hai.
   if(!h){
     try{
-      ["dashboard","sync","search","pending","settings"].forEach(function(t){ const el = document.getElementById("tab-"+t); if(el) el.classList.add("hide"); });
+      ["dashboard","sync","search","pending","settings","scan","queue"].forEach(function(t){ const el = document.getElementById("tab-"+t); if(el) el.classList.add("hide"); });
       await openBookScreen("sales");
     }catch(e){}
   }
@@ -14793,7 +14810,7 @@ try{ buildSetPages(); }catch(e){}
     if(!want) return;
     const btn = document.querySelector('#railNav button[data-tab="'+want+'"]');
     if(btn){ btn.click(); return; }
-    ["dashboard","sync","search","pending","settings","book","rx"].forEach(t=>{
+    ["dashboard","sync","search","pending","settings","book","rx","scan","queue"].forEach(t=>{
       const el = document.getElementById("tab-"+t); if(el) el.classList.toggle("hide", t !== want);
     });
     document.documentElement.dataset.screen = want === "dashboard" ? "" : want;
