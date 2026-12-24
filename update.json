@@ -1,8 +1,8 @@
 {
- "version": "1.374",
+ "version": "1.375",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.374.exe",
- "sha256": "f145978c43a9a43cf771af92a816fbdcad27b5035dca45ec81e44e7f6e2f46ff",
- "size": 15293440,
- "notes": "The round + button now sits clear of the line at the foot of the page, so the last row of text is never hidden behind it, and the page scrolls a little further at the bottom."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.375.exe",
+ "sha256": "89d378f75c7d56929346ab4a15f6bdf2a19e24edb0dbc05292d7d4f3ec61a278",
+ "size": 15294976,
+ "notes": "If the cloud refuses the sign-in the phone is holding, the page now fetches a fresh sign-in once and reads again before it says anything. An expired sign-in gets its own message and a Sign in again button, separate from the message for an account that is not allowed. The raw http 403 line is gone from under the card."
 }
