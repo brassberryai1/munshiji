@@ -74,3 +74,19 @@ func TestSameDayShapes(t *testing.T) {
 		t.Fatal("different days must not compare equal")
 	}
 }
+
+// 1.364: cash entry ka bank ledger dono taraf khaali hota hai. sameName() do
+// khaali naam ko alag maanta hai, isliye har cash entry "badal gayi" kehkar
+// ruk jaati thi aur Tally me kuch nahi jaata tha.
+func TestCashEntryIsNotTreatedAsChanged(t *testing.T) {
+	base := phoneEntry{ID: "e1", Type: "Receipt", TypeKey: "receipt", Date: "2026-04-24",
+		Party: "Debtor One", Amount: 650, Through: "cash", BankLedger: ""}
+	if why := entryChangedSince(base, base); why != "" {
+		t.Fatalf("a cash entry is reported as changed: %s", why)
+	}
+	withBank := base
+	withBank.BankLedger = "Sample Bank"
+	if why := entryChangedSince(withBank, base); why == "" {
+		t.Fatal("a bank ledger appearing is not reported")
+	}
+}

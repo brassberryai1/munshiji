@@ -441,6 +441,14 @@ func sameDayStr(a, b string) bool {
 }
 
 // sameText: khaali aur khaali barabar hain, warna trim + case chhod kar.
+// sameNameOrBothEmpty: do khaali naam barabar, warna sameName ka niyam.
+func sameNameOrBothEmpty(a, b string) bool {
+	if strings.TrimSpace(a) == "" && strings.TrimSpace(b) == "" {
+		return true
+	}
+	return sameName(a, b)
+}
+
 func sameText(a, b string) bool {
 	return strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(b))
 }
@@ -471,7 +479,12 @@ func entryFieldDiff(read, now phoneEntry) string {
 	if !strings.EqualFold(strings.TrimSpace(now.Through), strings.TrimSpace(read.Through)) {
 		return "it now goes through " + strings.TrimSpace(now.Through) + "."
 	}
-	if !sameName(now.BankLedger, read.BankLedger) {
+	// 1.364: sameName() do khaali naam ko "alag" maanta hai (uska niyam:
+	// khaali naam kisi naam se match nahi karta). Cash entry me bank ledger
+	// dono taraf khaali hota hai, isliye ye jaanch har cash entry ko "badal
+	// gayi" kehkar rok deti thi - Write dabate raho, kuch nahi jaata.
+	// Do khaali barabar hain; ek khaali ek bhara ho to farq hai.
+	if !sameNameOrBothEmpty(now.BankLedger, read.BankLedger) {
 		return "the bank ledger is now " + strings.TrimSpace(now.BankLedger) + "."
 	}
 	if !strings.EqualFold(strings.TrimSpace(now.Instrument), strings.TrimSpace(read.Instrument)) ||
