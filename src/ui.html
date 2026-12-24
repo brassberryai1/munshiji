@@ -11325,7 +11325,8 @@ async function scanReadFile(){
   if(msg) msg.textContent = "";
   if(!(r && r.ok)){ if(note) note.textContent = (r && r.note) || "The file could not be read."; if(table) table.innerHTML=""; return; }
   SCAN_ROWS = (r.rows || []).map(function(x){ x.tick = false; x.party = ""; return x; });
-  SCAN_META = {opening:r.opening||0, has_opening:!!r.has_opening, closing:r.closing||0, has_closing:!!r.has_closing};
+  SCAN_META = {opening:r.opening||0, has_opening:!!r.has_opening, closing:r.closing||0, has_closing:!!r.has_closing, bank:r.bank_name||""};
+  { const sb = $("#scanBank"); if(sb) sb.value = ""; }
   if(note) note.textContent = (r.note || "") + " Every row is shown as the statement has it; the party is yours to choose.";
   const pv = $("#scanPreview"); if(pv){ pv.classList.add("hide"); pv.innerHTML = ""; }
   paintScan();
@@ -15517,5 +15518,172 @@ document.head.insertAdjacentHTML('beforeend','<style>html body #mdDetail#mdDetai
 </script>
 
 
+<style id="boxui-css">
+.pagegrid{overflow-y:auto!important;padding:0 6px 40px}
+.pagegrid>*,.pagegrid>.colL>*{flex-shrink:0!important}
+#tab-settings #acc{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));grid-auto-flow:row dense;gap:14px;align-items:start}
+#tab-settings #acc>.accrow:not(.open){min-height:104px;display:flex}
+#tab-settings #acc>.accrow:not(.open)>.acchead{flex:1;flex-direction:column;justify-content:center;text-align:center;gap:8px}
+#tab-settings #acc>.accrow.open{grid-column:1/-1}
+#tab-settings #acc>:not(.accrow){grid-column:1/-1}
+.ihost{position:relative}
+.ibtn{position:absolute;top:10px;right:10px;width:24px;height:24px;border-radius:50%;border:1px solid currentColor;background:transparent;color:inherit;font:italic 700 13px Georgia,serif;cursor:pointer;opacity:.7;z-index:2}
+.ihost:not(.ishow) .idesc{display:none!important}
+#syncPill{position:fixed;right:18px;bottom:18px;width:280px;padding:12px 14px;border-radius:12px;background:#2b2741;color:#fff;font-size:13px;box-shadow:0 6px 24px rgba(0,0,0,.4);z-index:2000;display:none}
+#syncPill i{display:block;height:6px;margin-top:8px;border-radius:3px;background:#f4bcc8;width:0;transition:width .5s}
+</style>
+<script id="boxui-js">
+(function(){
+  // Lambi samjhane wali line "i" ke peeche. id wali line (status, warning) chhupti nahi.
+  function info(){
+    document.querySelectorAll('.pagegrid .muted, .pagegrid .note').forEach(function(d){
+      if(d.classList.contains('idesc')||d.id||d.querySelector('input,button,select,a,[id]')) return;
+      if(d.textContent.trim().length<70) return;
+      var h=d.closest('.accbody,.card,.railcard'); if(!h) return;
+      d.classList.add('idesc');
+      if(h.classList.contains('ihost')) return;
+      h.classList.add('ihost');
+      var b=document.createElement('button'); b.type='button'; b.className='ibtn'; b.textContent='i';
+      b.title='Description'; b.setAttribute('aria-label','Description');
+      b.addEventListener('click',function(e){ e.stopPropagation(); h.classList.toggle('ishow'); });
+      h.appendChild(b);
+    });
+  }
+  var t=0; new MutationObserver(function(){ clearTimeout(t); t=setTimeout(info,200); }).observe(document.body,{subtree:true,childList:true});
+  info();
+  var p=document.createElement('div'); p.id='syncPill'; p.innerHTML='<b></b><i></i>'; document.body.appendChild(p);
+  var was=false;
+  setInterval(function(){
+    fetch('/api/sync/state').then(function(r){return r.json();}).then(function(s){
+      if(s.running){ was=true; p.style.display='block'; p.firstChild.textContent='Syncing '+Math.round(s.pct||0)+'% '+(s.step||''); p.lastChild.style.width=(s.pct||0)+'%'; }
+      else if(was){ was=false; p.firstChild.textContent='Sync stopped. See Sync Process for the result.'; setTimeout(function(){p.style.display='none';},8000); }
+    }).catch(function(){});
+  },2000);
+})();
+</script>
+<style id="warm-css">
+html[data-warm][data-mode]{--bg:#FBF6EC;--card:#FFFDF8;--card2:#F7EFE1;--ink:#2B2118;--ink2:#4A3826;--ink3:#7C6B57;--txt:#2B2118;--txt2:#4A3826;--text:#2B2118;--text-2:#4A3826;--muted:#7C6B57;--muted-2:#7C6B57;--line:rgba(70,50,32,.14);--line2:rgba(70,50,32,.14);--line-soft:rgba(70,50,32,.10);--brd:rgba(70,50,32,.12);--acc:#B65C34;--accent:#B65C34;--tile-bg:#FFFDF8;--chart-lbl:#7C6B57}
+html[data-warm][data-mode] body,html[data-warm][data-mode] .wrap,html[data-warm][data-mode] .shell,html[data-warm][data-mode] .main{background:#FBF6EC!important;color:#2B2118}
+html[data-warm][data-mode] .card,html[data-warm][data-mode] .railcard,html[data-warm][data-mode] .accrow,html[data-warm][data-mode] .tile{background:#FFFDF8!important;border:1px solid rgba(70,50,32,.10)!important;border-radius:20px!important;box-shadow:0 14px 30px -24px rgba(40,26,14,.55)!important}
+html[data-warm][data-mode] .rail{background:#F2E6D4!important;border-color:rgba(70,50,32,.14)!important}
+html[data-warm][data-mode] #rail *,html[data-warm][data-mode] .rail *,html[data-warm][data-mode] #railNav button,html[data-warm][data-mode] #railNav .pm-head{color:#2B2118!important}
+html[data-warm][data-mode] #railNav button.on,html[data-warm][data-mode] #railNav button.active{background:#F7E3D6!important}
+html[data-warm][data-mode] .btn.primary{background:#B65C34!important;color:#FFF8EF!important;border-color:#B65C34!important}
+</style>
+<style>html[data-warm][data-mode] #railNav#railNav button[data-tab],html[data-warm][data-mode] #railNav#railNav button[data-tab] *,html[data-warm][data-mode] #railNav#railNav button[data-book],html[data-warm][data-mode] #railNav#railNav button[data-book] *{color:#2B2118!important}</style>
+<script id="warm-js">
+(function(){
+  var d=document.documentElement, on=true;
+  try{ on=localStorage.getItem('warmPaper')!=='0'; }catch(e){}
+  var b=document.createElement('button'); b.type='button'; b.className='btn small'; b.style.marginTop='12px';
+  function paint(){
+    if(on){ d.setAttribute('data-warm',''); if(d.getAttribute('data-mode')!=='light') d.setAttribute('data-mode','light'); }
+    else d.removeAttribute('data-warm');
+    b.textContent=on?'Warm Paper: ON':'Warm Paper: OFF';
+  }
+  b.onclick=function(){ on=!on; try{ localStorage.setItem('warmPaper',on?'1':'0'); }catch(e){} paint(); };
+  var first=document.querySelector('#tab-settings #acc .accbody'); if(first) first.appendChild(b);
+  paint();
+  new MutationObserver(function(){ if(on&&d.getAttribute('data-mode')!=='light') paint(); }).observe(d,{attributes:true,attributeFilter:['data-mode']});
+})();
+</script>
+<style id="fit-css">
+html[data-tab="sync"] #tab-sync{display:grid!important;grid-template-columns:3fr 1fr;gap:12px;align-items:start;align-content:start}
+html[data-tab="sync"] #tab-sync>.pagehead+.synccol{display:grid!important;grid-template-columns:1fr 1fr;gap:10px;align-items:start;align-content:start}
+html[data-tab="sync"] #tab-sync>.pagehead{grid-column:1/-1}
+html[data-tab="sync"] #tab-sync>.synccol{min-width:0;width:auto!important}
+html[data-warm][data-mode] #railNav#railNav button[data-tab] *,html[data-warm][data-mode] #railNav#railNav button[data-tab]{-webkit-text-fill-color:#2B2118!important}
+.pagegrid .kc,.pagegrid .railcard,.pagegrid #acc>.accrow:not(.open),.pagegrid #tab-dashboard .card{transition:transform .15s}
+.pagegrid .kc:hover,.pagegrid .railcard:hover,.pagegrid #acc>.accrow:not(.open):hover,.pagegrid #tab-dashboard .card:hover{transform:scale(1.04);font-weight:700;position:relative;z-index:5}
+.pagegrid .kc:hover *,.pagegrid .railcard:hover *,.pagegrid #acc>.accrow:not(.open):hover *,.pagegrid #tab-dashboard .card:hover *{font-weight:700!important}
+</style>
+<script id="fit-js">
+(function(){
+  var g=document.querySelector('.pagegrid'); if(!g) return;
+  var t=0;
+  function set(z){ [].forEach.call(g.children,function(c){ c.style.zoom=z===1?'':z; }); }
+  function fit(){
+    set(1);
+    // i ya box khula ho to scroll theek hai; vahan chhota mat karo.
+    if(g.querySelector('.ishow,.accrow.open')) return;
+    // 0.5 se chhota padha nahi jaata; lambi list phir scroll hogi.
+    for(var z=1; g.scrollHeight>g.clientHeight+2 && z>0.5;){ z=Math.round((z-0.05)*100)/100; set(z); }
+    if(g.scrollHeight>g.clientHeight+2 && document.documentElement.dataset.screen==='book') set(1);
+  }
+  function later(){ clearTimeout(t); t=setTimeout(fit,150); }
+  new MutationObserver(later).observe(g,{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden']});
+  window.addEventListener('resize',later); document.addEventListener('click',later); later();
+})();
+</script>
+<style id="match-css">
+html[data-mode] #scanTable#scanTable tr.intally td button,html[data-mode] #scanTable#scanTable tr.intally td button *{color:#2b2118!important;-webkit-text-fill-color:#2b2118!important}
+#scanTable tr.intally td{background:#2b2118!important;color:#fff8ef!important}
+#scanTable tr.intally td *{color:#fff8ef!important}
+html[data-mode="dark"] #scanTable tr.intally td{background:#f7e3b5!important;color:#2b2118!important}
+html[data-mode="dark"] #scanTable tr.intally td *{color:#2b2118!important}
+#scanBankTop{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px;font-weight:700}
+</style>
+<script id="match-js">
+(function(){
+  var table=document.getElementById('scanTable'), inp=document.getElementById('scanBank');
+  if(!table||!inp) return;
+  var bar=document.createElement('div'); bar.id='scanBankTop';
+  bar.innerHTML='<span>Which bank book does this entry go to?</span><select class="input" style="width:260px"></select><span class="muted" style="font-weight:400"></span>';
+  table.parentNode.insertBefore(bar,table);
+  var sel=bar.querySelector('select'), msg=bar.lastChild, rows=null, found={}, seq=0;
+  function banks(){
+    return SCAN_LED.list.filter(function(l){ return /^bank (accounts|od|occ)/i.test(l.group||''); }).map(function(l){ return l.name; });
+  }
+  function fill(){
+    var b=banks(), det=(SCAN_META&&SCAN_META.bank)||'';
+    var hit=det?b.filter(function(n){ return n.toLowerCase().indexOf(det.toLowerCase())>=0; }):[];
+    if(sel.options.length!==b.length+1){
+      sel.textContent='';
+      [''].concat(b).forEach(function(n){ var o=document.createElement('option'); o.value=n; o.textContent=n||'Choose a bank'; sel.appendChild(o); });
+    }
+    // Statement me bank likha ho to wahi; na mile to poochho.
+    if(!inp.value.trim()) inp.value=hit.length===1?hit[0]:(!det&&b.length===1?b[0]:'');
+    bar.firstChild.textContent=det?'This statement is from '+det+'. Which bank book does it go to?':'The bank name is not in the statement. Which bank is this?';
+    sel.value=inp.value;
+  }
+  function mark(){
+    var tr=table.querySelectorAll('tbody tr');
+    Object.keys(found).forEach(function(i){
+      var r=tr[i], m=found[i], x=SCAN_ROWS[i]; if(!r||!x) return;
+      x.tick=false; x.party=''; r.className='intally';
+      var box=r.querySelector('[data-scantick]'); if(box){ box.checked=false; box.disabled=true; }
+      var cell=r.lastElementChild;
+      cell.innerHTML='<b>Already in Tally</b><div>'+esc(m.type)+' '+esc(m.no)+' · '+esc(m.date)+'</div><button type="button" class="btn small">Not this one</button>';
+      cell.querySelector('button').onclick=function(){ delete found[i]; paintScan(); };
+    });
+    if(typeof paintScanBtn==='function') paintScanBtn();
+  }
+  function match(){
+    var n=++seq, bank=inp.value.trim(); found={}; rows=SCAN_ROWS;
+    if(!bank||!SCAN_ROWS.length){ msg.textContent=bank?'':'Choose a bank and it will be matched against Tally.'; return; }
+    msg.textContent='Matching against the bank book in Tally...';
+    api('/api/scan/match',{bank:bank,rows:SCAN_ROWS.map(function(x){ return {date:x.date,debit:x.debit||0,credit:x.credit||0}; })}).then(function(r){
+      if(n!==seq) return;
+      (r.matches||[]).forEach(function(m){ found[m.i]=m; });
+      msg.textContent=(r.matches||[]).length+' entries are already in Tally (as of the last sync).'+(r.with_lines<r.vouchers?' '+(r.vouchers-r.with_lines)+' vouchers have no ledger line, so they could not be matched.':'');
+      paintScan();
+    }).catch(function(){ msg.textContent='The match did not run. Check in Tally before writing anything.'; });
+  }
+  function change(v){ inp.value=v; try{ localStorage.setItem('scanBank',v); }catch(e){} paintScan(); match(); }
+  sel.onchange=function(){ change(sel.value); };
+  inp.addEventListener('change',function(){ change(inp.value.trim()); });
+  var old=window.paintScan;
+  window.paintScan=function(){
+    old.apply(this,arguments); fill();
+    if(rows!==SCAN_ROWS) match(); else mark();
+  };
+  var load=window.scanLoadLedgers;
+  window.scanLoadLedgers=function(){
+    var p=load.apply(this,arguments);
+    if(p&&p.then) p.then(function(){ var was=inp.value; fill(); if(inp.value!==was){ paintScan(); match(); } });
+    return p;
+  };
+})();
+</script>
 </body>
 </html>

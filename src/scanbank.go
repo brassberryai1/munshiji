@@ -37,6 +37,7 @@ type stmtRow struct {
 
 // stmtResult: ek statement ka poora padha hua.
 type stmtResult struct {
+	BankName string `json:"bank_name,omitempty"`
 	Kind     string    `json:"kind"` // pdf | csv | xlsx | unknown
 	Rows     []stmtRow `json:"rows"`
 	Note     string    `json:"note"`
@@ -377,8 +378,11 @@ func scanStatementHandler(w http.ResponseWriter, r *http.Request) {
 	default:
 		res = stmtResult{Kind: "unknown", Note: "This build reads PDF, Excel (.xlsx), CSV and text files. " + ext + " is not read yet."}
 	}
+	res.BankName = statementBankFromFile(tmp.Name())
+	// 1.361: bank_name page tak jaata hai. Pehle detect hota tha par jawab me
+	// nahi bhejа jaata tha, isliye page ko bank ka naam kabhi milta hi nahi tha.
 	writeJSON(w, map[string]interface{}{"ok": true, "kind": res.Kind, "rows": res.Rows,
-		"note": res.Note, "file": hdr.Filename,
+		"note": res.Note, "file": hdr.Filename, "bank_name": res.BankName,
 		"opening": res.Opening, "has_opening": res.HasOpen,
 		"closing": res.Closing, "has_closing": res.HasClose,
 		"total_debit": res.TotalDr, "total_credit": res.TotalCr})

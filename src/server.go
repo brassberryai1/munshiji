@@ -1855,6 +1855,7 @@ func startServer() (string, error) {
 	mux.HandleFunc("/api/write/edit", editEntryHandler)
 	mux.HandleFunc("/api/write/remove", removeEntryHandler)
 	mux.HandleFunc("/api/scan/statement", scanStatementHandler)
+	mux.HandleFunc("/api/scan/match", scanMatchHandler)
 	mux.HandleFunc("/api/scan/write", scanWriteHandler)
 	mux.HandleFunc("/api/scan/ledgers", scanLedgersHandler)
 	mux.HandleFunc("/api/scan/ledger-create", scanLedgerCreateHandler)

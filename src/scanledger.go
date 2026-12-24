@@ -61,7 +61,8 @@ func scanLedgersHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func scanLedgersHandlerUncached(w http.ResponseWriter, r *http.Request) {
-	names, err := tallyNamesForScan()
+	dropLedgerCache()
+	names, err := knownLedgers()
 	var of, parents map[string]string
 	note := ""
 	if err != nil {
