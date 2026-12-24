@@ -563,7 +563,9 @@ html[data-screen="book"] .mdwrap.mdcol > .mdlist{min-width:260px}
 .bs3top{display:flex;justify-content:space-between;font-weight:700;font-size:12.5px;padding:6px 8px;border-radius:8px;background:rgba(20,30,60,.05);margin-bottom:8px}
 .bs3head{margin-bottom:10px}
 .bs3h{display:flex;justify-content:space-between;font-weight:600;font-size:12px;padding:4px 8px;border-bottom:1px solid rgba(20,30,60,.14)}
-.bs3row{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:baseline;padding:3px 8px;font-size:12px}
+.bs3row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 120px;gap:8px;align-items:baseline;padding:3px 8px;font-size:12px}
+.bs3row>span:nth-child(2){text-align:center}
+.bs3row>b{text-align:right}
 .bs3row b{font-variant-numeric:tabular-nums}
 .bs3unmapped{margin-top:12px;padding:10px;border-radius:10px;background:rgba(200,120,20,.08)}
 @media (max-width:900px){.bs3wrap{grid-template-columns:1fr}}
@@ -3885,6 +3887,32 @@ function bindAccordion(){
   }, true);
 }
 bindAccordion();
+function closeOtherBoxes(h){
+  const row = h.matches("[data-rx]") ? document.getElementById("rxb-" + h.getAttribute("data-rx")) : h.parentElement;
+  if(!row) return;
+  const opened = h.matches("summary") ? row.open : h.matches("[data-rx]") ? !row.classList.contains("hide") : row.classList.contains("open");
+  if(!opened) return;
+  const other = function(x){ return x && x !== row && !x.contains(row) && !row.contains(x); };
+  document.querySelectorAll(".acchead").forEach(function(a){
+    const c = a.parentElement; if(!other(c) || !c.classList.contains("open")) return;
+    c.classList.remove("open");
+    const b = c.querySelector(".accbody"); if(b) b.classList.add("hide");
+    const i = a.querySelector(".acci"); if(i) i.textContent = "+";
+  });
+  document.querySelectorAll('[data-folded="1"].open').forEach(function(c){ if(other(c)) closeFold(c); });
+  document.querySelectorAll(".sblkh").forEach(function(btn){
+    const c = btn.parentElement, b = c && c.querySelector(":scope > .sblkb");
+    if(!other(c) || !b || b.classList.contains("hide")) return;
+    b.classList.add("hide"); c.classList.remove("open"); c.classList.add("folded");
+    const i = btn.querySelector(".sblki"); if(i) i.textContent = "+";
+  });
+  document.querySelectorAll("details[open]").forEach(function(d){ if(other(d)) d.open = false; });
+  document.querySelectorAll(".rxbody:not(.hide)").forEach(function(x){ if(other(x)) x.classList.add("hide"); });
+}
+document.addEventListener("click", function(e){
+  const h = e.target && e.target.closest ? e.target.closest(".acchead,.foldhead,.sblkh,summary,[data-rx]") : null;
+  if(h && !e.target.closest(".rxchk")) setTimeout(function(){ closeOtherBoxes(h); }, 0);
+}, true);
 // jo tab shuru me khula hai, uska screen naam yaad rakho (layout usi par chalta hai)
 setTimeout(()=>{
   const on = document.querySelector(".rail button.on");
@@ -4317,6 +4345,7 @@ document.addEventListener("click", function(e){
 }, true);
 
 function showSetPage(id, title){
+  try{ const u = document.querySelectorAll("#tab-settings .open > .acchead"); u.forEach(function(a){ if(!a.closest("#" + id)) a.click(); }); }catch(e){}
   document.documentElement.dataset.setpage = id;
   const bar = document.getElementById("setBar"); if(bar) bar.classList.remove("hide");
   const t = document.getElementById("setBarTitle"); if(t) t.textContent = title || "";
@@ -4354,7 +4383,7 @@ document.querySelectorAll(".rail button").forEach(b=>{
     if(b.dataset.tab === "rx"){ setTimeout(function(){ if(typeof loadRx==="function") loadRx(); }, 0); }
     if(typeof RX_TIMER !== "undefined" && RX_TIMER){ clearInterval(RX_TIMER); RX_TIMER = null; }
     if(b.dataset.tab === "queue"){ setTimeout(function(){ if(typeof loadQueue==="function") loadQueue(); }, 0); }
-    if(b.dataset.tab === "rx"){ RX_TIMER = setInterval(function(){ if(document.querySelector("#tab-rx") && !document.querySelector("#tab-rx").classList.contains("hide")) loadRx(); }, 15000); }
+    if(b.dataset.tab === "rx"){ RX_TIMER = setInterval(function(){ if(document.querySelector("#tab-rx") && !document.querySelector("#tab-rx").classList.contains("hide") && !document.querySelector('#rxList [id^="rxe-"][style*="block"]')) loadRx(); }, 15000); }
     if(b.dataset.tab === "dashboard"){ loadDash(); loadPhoneInfo(); }
     // 1.84: dashboard khulte waqt koi doosri screen apne aap wapas na dikhe.
     // Dashboard par Sales ki list uske neeche nahi aani chahiye.
@@ -8482,7 +8511,7 @@ function mdPaint(){
     }).join("") || '<div class="empty">No parties in this sync.</div>';
     const ncmp = ps.filter(function(p){ return p.computed; }).length;
     $("#mdFoot").textContent = list.length ? (list.length + " parties" + (ncmp ? ", " + ncmp + " added up from vouchers" : "")) : "";
-    if(list.length){ mdShowParty(list[0].name); }
+    if(list.length){ $("#mdDetail").innerHTML = ""; }
     else { $("#mdDetail").innerHTML = '<div class="empty">No parties in this sync. Parties appear here once vouchers carry a party name.</div>'; }
     return;
   }
@@ -10825,6 +10854,11 @@ async function loadRxReport(all){
   }).join("");
   box.innerHTML = '<table class="rxrep"><thead>' + head + '</thead><tbody>' + body + '</tbody></table>';
 }
+async function rxBackInLine(id){
+  const row = RX_ROWS.filter(function(x){ return x.id === id; })[0];
+  if(!row || row.write_status !== "removed") return {ok:true};
+  return await api("/api/write/again", {entry_id:id, confirm:"ONE"});
+}
 async function loadRx(){
   const list = document.querySelector("#rxList"), cnt = document.querySelector("#rxCount");
   if(!list) return;
@@ -10886,7 +10920,7 @@ async function loadRx(){
       // 1.257: har control row par hi, bina kholne ke. Jo cheez kholne par mile,
       // wo uske liye hoti hi nahi.
       + '<span class="ract">'
-      + ((st.done || removedPc || e.write_status === "written" || e.write_status === "removed") ? '' : '<button class="btn ghost small" data-rxedit="' + esc(e.id) + '">Edit</button><button class="btn ghost small" data-rxrm="' + esc(e.id) + '">Delete</button>')
+      + ((st.done || removedPc || e.write_status === "written") ? '' : '<button class="btn ghost small" data-rxedit="' + esc(e.id) + '">Edit</button><button class="btn ghost small" data-rxrm="' + esc(e.id) + '">Delete</button>')
       + (e.write_status === "written" && e.written_voucher ? '<button class="btn ghost small" data-rxdel="' + esc(e.id) + '">Delete voucher ' + esc(e.written_voucher) + '</button>' : '')
       + (e.write_status === "removed" ? '<button class="btn ghost small" data-rxagain="' + esc(e.id) + '">Write it again</button>' : '')
       + '</span>'
@@ -10975,7 +11009,7 @@ async function loadRx(){
       ev.stopPropagation();
       b.disabled = true; b.textContent = "Removing...";
       let r = null;
-      try{ r = await api("/api/write/remove", {entry_id: b.dataset.rxrm}); }
+      try{ r = await rxBackInLine(b.dataset.rxrm); if(r && r.ok) r = await api("/api/write/remove", {entry_id: b.dataset.rxrm}); }
       catch(err){ r = {ok:false, message:(err && err.message) || "The PC did not answer."}; }
       b.textContent = (r && r.ok) ? "Removed" : "Not removed";
       await loadRx();
@@ -11008,7 +11042,8 @@ async function loadRx(){
       b.disabled = true; b.textContent = "Saving...";
       let r = null;
       try{
-        r = await api("/api/write/edit", {entry_id:id, party:get("party"), date:get("date"),
+        r = await rxBackInLine(id);
+        if(r && r.ok) r = await api("/api/write/edit", {entry_id:id, party:get("party"), date:get("date"),
           amount:Number(get("amount") || 0), through:get("through"), bank_ledger:get("bank_ledger"), narration:get("narration")});
       }catch(err){ r = {ok:false, message:(err && err.message) || "The PC did not answer."}; }
       b.disabled = false; b.textContent = "Save the change";
@@ -12814,7 +12849,232 @@ async function loadSpicePref(){
     SPICE_PREF.set = !!j.format_set;
   }catch(e){}
 }
+/* SH074 format: the Spice House bill, drawn on the Spice House letterhead */
+var SH_V = null, SH_ISO = "";
+const SH_ART = {rules:'<rect x="61.0" y="134.4" width="297.4" height="10.1" fill="#ededed"/><rect x="358.7" y="134.4" width="205.3" height="10.1" fill="#ededed"/><rect x="358.7" y="147.4" width="51.1" height="10.1" fill="#ededed"/><rect x="409.7" y="147.4" width="55.6" height="10.1" fill="#ededed"/><rect x="465.2" y="147.4" width="42.6" height="10.1" fill="#ededed"/><rect x="507.8" y="147.4" width="55.6" height="10.1" fill="#ededed"/><rect x="358.7" y="162.8" width="51.1" height="10.1" fill="#ededed"/><rect x="409.7" y="162.8" width="55.6" height="10.1" fill="#ededed"/><rect x="465.2" y="162.8" width="42.6" height="10.1" fill="#ededed"/><rect x="507.8" y="162.8" width="55.6" height="10.1" fill="#ededed"/><rect x="358.7" y="178.4" width="51.1" height="19.1" fill="#ededed"/><rect x="409.7" y="178.4" width="55.6" height="19.1" fill="#ededed"/><rect x="465.2" y="178.4" width="42.6" height="19.1" fill="#ededed"/><rect x="507.8" y="178.4" width="55.6" height="19.1" fill="#ededed"/><rect x="358.7" y="202.8" width="51.1" height="10.1" fill="#ededed"/><rect x="409.7" y="202.8" width="55.6" height="10.1" fill="#ededed"/><rect x="465.2" y="202.8" width="42.6" height="10.1" fill="#ededed"/><rect x="507.8" y="202.8" width="55.6" height="10.1" fill="#ededed"/><rect x="61.0" y="225.2" width="35.8" height="10.1" fill="#ededed"/><rect x="96.7" y="225.2" width="241.1" height="10.1" fill="#ededed"/><rect x="492.0" y="225.2" width="71.9" height="10.1" fill="#ededed"/><rect x="438.2" y="225.2" width="53.8" height="10.1" fill="#ededed"/><rect x="402.4" y="225.2" width="35.8" height="10.1" fill="#ededed"/><rect x="375.6" y="225.2" width="26.8" height="10.1" fill="#ededed"/><rect x="340.0" y="225.2" width="35.8" height="10.1" fill="#ededed"/><rect x="61.0" y="236.9" width="35.8" height="10.1" fill="#ededed"/><rect x="96.7" y="236.9" width="241.1" height="10.1" fill="#ededed"/><rect x="492.0" y="236.9" width="71.9" height="10.1" fill="#ededed"/><rect x="402.5" y="236.9" width="89.5" height="10.1" fill="#ededed"/><rect x="375.6" y="236.9" width="26.8" height="10.1" fill="#ededed"/><rect x="340.0" y="236.9" width="35.8" height="10.1" fill="#ededed"/><rect x="61.0" y="587.2" width="108.1" height="13.2" fill="#ededed"/><rect x="169.0" y="587.2" width="216.4" height="13.2" fill="#ededed"/><rect x="385.6" y="588.5" width="106.2" height="13.2" fill="#ededed"/><rect x="491.9" y="588.5" width="71.9" height="13.2" fill="#ededed"/><rect x="60.7" y="646.6" width="127.2" height="11.0" fill="#ededed"/><rect x="60.7" y="657.7" width="127.2" height="11.0" fill="#bfbfbf"/><path d="M60.8 134.2L358.2 134.3M60.8 144.5L358.2 144.6M61.0 134.2L61.0 144.6M358.2 134.2L358.2 144.6M83.8 161.9L357.2 162.0M83.8 181.2L357.2 181.3M83.8 192.6L208.6 192.6M232.6 192.6L357.4 192.6M83.8 203.9L208.6 203.9M232.6 203.9L357.4 203.9M108.2 218.0L357.4 218.0M358.6 134.2L563.8 134.3M358.6 144.5L563.8 144.6M358.6 160.0L563.8 160.1M358.6 175.6L563.8 175.6M358.6 200.0L563.8 200.2M358.6 215.5L563.8 215.6M358.4 128.9L358.4 218.0M358.7 128.9L358.7 218.0M563.8 128.9L563.8 218.0M465.2 128.9L465.2 218.0M60.6 128.8L564.0 128.9M564.0 128.8L564.0 218.0M60.7 128.8L60.7 218.0M60.8 247.1L563.8 247.2M60.6 218.2L564.0 218.3M564.0 218.2L564.0 247.2M60.7 218.2L60.7 247.2M96.5 218.2L96.5 247.2M492.0 218.2L492.0 247.2M438.2 218.2L438.2 247.2M402.5 218.2L402.5 247.2M375.7 218.2L375.7 247.2M340.0 218.2L340.0 247.2M60.8 493.3L563.8 493.4M60.8 506.3L563.8 506.4M60.6 247.3L564.0 247.3M564.0 247.3L564.0 506.4M60.7 247.3L60.7 506.4M96.5 247.3L96.5 506.4M492.0 247.3L492.0 506.4M438.2 247.3L438.2 506.4M402.5 247.3L402.5 506.4M375.7 247.3L375.7 506.4M340.0 247.3L340.0 506.4M60.8 581.5L385.2 581.6M60.8 606.7L385.2 606.8M385.6 583.0L563.8 583.0M385.4 506.8L385.4 606.8M491.9 506.8L491.9 606.8M60.6 506.5L564.0 506.6M564.0 506.5L564.0 606.8M60.7 506.5L60.7 606.8M447.4 616.7L519.1 616.7M375.7 616.7L447.4 616.7M60.7 626.3L563.9 626.4M60.7 636.1L563.9 636.2M60.6 607.0L564.1 607.0M60.6 646.4L564.1 646.4M564.0 607.0L564.0 646.6M60.6 607.0L60.6 646.6M519.1 607.0L519.1 646.6M447.4 607.0L447.4 646.6M375.7 607.0L375.7 646.6M330.8 607.0L330.8 646.6M474.2 616.7L474.2 646.6M402.7 616.7L402.7 646.6" stroke="#000" stroke-width="0.5" fill="none"/>'};
+/* 1.366: his letterhead picture, signature, QR and For-line were baked into
+   this file as base64. They carry his GSTIN, FSSAI, bank account and
+   signature, and this repo is public, so they are read from Settings
+   instead, the same way the three print formats already do. */
+var SH_IMG = {logo:'', qr:'', sign:'', forLine:''}, SH_PR = null, SH_LOADED = false, SH_LOADING = null;
+function shAsset(k){ return fetch('/api/spice/asset?name='+k,{cache:'no-store'}).then(function(r){return r.ok?r.blob():null;}).then(function(b){ if(!b) return ''; return new Promise(function(res){var fr=new FileReader();fr.onload=function(){res(String(fr.result));};fr.readAsDataURL(b);}); }).catch(function(){return '';}); }
+function shLoad(){ if(SH_LOADED) return Promise.resolve(SH_PR); if(SH_LOADING) return SH_LOADING; SH_LOADING = fetch('/api/spice/profile',{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){ SH_PR = j||{}; var ks=['logo','qr','sign','for']; return Promise.all(ks.map(function(k){ return (SH_PR['has_'+k] ? shAsset(k) : Promise.resolve('')); })).then(function(v){ SH_IMG.logo=v[0]||''; SH_IMG.qr=v[1]||''; SH_IMG.sign=v[2]||''; SH_IMG.forLine=v[3]||''; SH_LOADED=true; return SH_PR; }); }).catch(function(){ SH_PR=SH_PR||{}; SH_LOADED=true; return SH_PR; }); return SH_LOADING; }
+function shHead(){ var pr=SH_PR||{}, o=[];
+  if(SH_IMG.logo) o.push('<image href="'+SH_IMG.logo+'" x="61" y="28" width="122" height="64" preserveAspectRatio="xMinYMin meet"/>');
+  var co=String(pr.name||'').trim(); if(co) o.push('<text x="196" y="68" font-family="Georgia,serif" font-size="26" font-weight="bold" fill="#000">'+esc(co)+'</text>');
+  if(pr.address||pr.phone1||pr.phone2||pr.email){ var rib=[pr.phone1,pr.phone2,pr.email].filter(Boolean).join('   ');
+    o.push('<rect x="27" y="776.3" width="557.5" height="13.7" fill="#4a4a4a"/>');
+    if(rib) o.push('<text x="34" y="785.4" font-size="7.5" fill="#fff">'+esc(rib)+'</text>'); }
+  return o.join(''); }
+function shCompany(){
+  const n = (typeof SPICE_PREF !== "undefined" && SPICE_PREF.company) || (DASH && DASH.company) || state.company || "";
+  return /spice\s*house/i.test(n);
+}
+function shWords(n){
+  const a = ["","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten","Eleven","Twelve","Thirteen","Fourteen","Fifteen","Sixteen","Seventeen","Eighteen","Nineteen"];
+  const t = ["","","Twenty","Thirty","Forty","Fifty","Sixty","Seventy","Eighty","Ninety"];
+  const two = function(x){ return x < 20 ? a[x] : t[Math.floor(x/10)] + (x%10 ? " " + a[x%10] : ""); };
+  const go = function(x){
+    const out = [];
+    if(x >= 10000000){ out.push(go(Math.floor(x/10000000)) + " Crore"); x %= 10000000; }
+    if(x >= 100000){ out.push(two(Math.floor(x/100000)) + " Lakh"); x %= 100000; }
+    if(x >= 1000){ out.push(two(Math.floor(x/1000)) + " Thousand"); x %= 1000; }
+    if(x >= 100){ out.push(a[Math.floor(x/100)] + " Hundred"); x %= 100; }
+    if(x) out.push(two(x));
+    return out.join(" ");
+  };
+  const p = Math.round(Math.abs(n)*100), r = Math.floor(p/100), ps = p%100;
+  return (go(r) || "Zero") + (ps ? " and " + two(ps) + " Paise" : "") + "  Only.";
+}
+function shBill(v){
+  const F = v.fields || {}, W = v.weight || {}, items = v.items || [];
+  const place = ((DASH && DASH.party_place) || {})[v.party] || {};
+  const warn = [];
+  const ctx = document.createElement("canvas").getContext("2d");
+  const out = [];
+  const T = function(x, y, s, size, o){
+    o = o || {}; s = String(s == null ? "" : s); if(!s) return;
+    const fam = o.serif ? "'Times New Roman',Times,serif" : "Arial,Helvetica,sans-serif";
+    ctx.font = (o.i ? "italic " : "") + (o.b ? "bold " : "") + size + "px " + fam;
+    const w = ctx.measureText(s).width;
+    const fit = (o.w && (o.exact || w > o.w)) ? ' textLength="' + o.w + '" lengthAdjust="spacingAndGlyphs"' : "";
+    out.push('<text xml:space="preserve" x="' + x + '" y="' + y + '" font-family="' + fam + '" font-size="' + size + '"'
+      + (o.b ? ' font-weight="bold"' : "") + (o.i ? ' font-style="italic"' : "") + (o.a ? ' text-anchor="' + o.a + '"' : "") + fit + '>' + esc(s) + '</text>');
+  };
+  const B = {b:true}, E = {a:"end"}, BE = {b:true, a:"end"}, C = {a:"middle"}, BC = {b:true, a:"middle"};
+  const num = function(s){ const t = String(s == null ? "" : s); const n = parseFloat(t.replace(/[^0-9.]/g, "")) || 0; return /-/.test(t) ? -n : n; };
+  const money = function(n){ return n ? billNum2(n) : ""; };
+  const day = function(s){ return String(s || "").replace(/-20(\d\d)$/, "-$1"); };
+
+  T(221, 107, "GST INVOICE", 11.5, {serif:true, b:true, w:71, exact:true});
+  if(SH_PR && SH_PR.fssai) T(459, 107, "FSSAI : " + SH_PR.fssai, 11, {serif:true, b:true, w:103, exact:true});
+  if(SH_PR && SH_PR.gstin) T(63, 123, "GSTIN/UIN  : " + SH_PR.gstin, 11, {serif:true, b:true, w:103, exact:true});
+  T(458, 121, "ORIGINAL FOR RECIPIENT", 8.9, {b:true, w:103, exact:true});
+
+  const gst = F["Party GSTIN"] || place.gstin || "";
+  const addr = String(place.address || F["Address"] || "").replace(/\s+/g, " ").trim();
+  const city = place.city || F["City"] || "", st = place.state || F["State"] || "";
+  const code = place.state_code || stateCodeFrom(gst);
+  const broker = brokerFromUdf(v) || place.broker || "";
+  if(!addr) warn.push("Buyer address is not filled. Fill it in Party details.");
+  T(62, 142, "Billed To :", 8.9, B);  T(360.7, 142, "Refrence :", 8.9, B);
+  T(423, 142, F["Reference"] || "", 8.9, {b:true, w:136});
+  T(62, 154, "Buyer :", 7);  T(84, 158, v.party, 11.5, {serif:true, b:true, w:270});
+  const words = addr.split(" "); let l1 = "";
+  ctx.font = "8.3px Arial";
+  while(words.length && ctx.measureText(l1 + " " + words[0]).width < 270) l1 = (l1 + " " + words.shift()).trim();
+  T(62, 170, "Address :", 7, {w:21});  T(84, 170, l1, 8.3, {w:272});  T(84, 180, words.join(" "), 8.3, {w:272});
+  T(62, 189.5, "City    :", 7);  T(84, 189.5, city, 8.9, {b:true, w:120});
+  T(211, 189.5, "State :", 8.3);  T(234, 189.5, st, 8.9, {b:true, w:122});
+  T(62, 200.5, "GSTIN No :", 7, {w:21});  T(84, 200.5, gst, 8.9, {b:true, w:122});
+  T(211, 200.5, "State Code :", 7, {w:21});  T(234, 200.5, code, 8.9, B);
+  T(62, 213, "Broker Name:", 8.3, B);  T(122, 213, broker, 8.9, {b:true, w:232});
+
+  T(360.7, 157, "Invoice No  :", 8.3);  T(411, 157, v.no, 8.3, {b:true, w:53});
+  T(467, 157, "Date        :", 8.3);  T(511, 157, day(v.date), 8.3, {b:true, w:52});
+  T(360.7, 172, "Challan No :", 8.3);  T(411, 172, challanText(F), 8.3, {b:true, w:53});
+  T(467, 172, "Due Date:", 8.3);  T(511, 172, day(F["Due date"]), 8.3, {b:true, w:52});
+  T(360.7, 187, "E-Way Bill", 8.3);  T(360.7, 196.5, "No.              :", 8.3);
+  T(411, 187, F["E-way bill"] || "", 8.3, {b:true, w:53});
+  T(467, 187, "L.R No    :", 8.3);  T(511, 187, F["L.R no"] || "", 8.3, {b:true, w:52});
+  T(360.7, 212, "Transport    :", 8.3);  T(411, 212, F["Transport"] || "", 8.3, {b:true, w:53});
+  T(467, 212, "Destination:", 7.8);  T(511, 212, F["Destination"] || "", 8.3, {b:true, w:52});
+
+  [["No. Of","Bags",78.6],["Item","Description",218],["HSN","Code",357.8],["GST","%",389],["Nett","Kgs.",420.3],["Rate","",465],["Gross","Amount",528]]
+    .forEach(function(h){ T(h[2], h[1] ? 233.5 : 233.5, h[0], 8.3, BC); T(h[2], 245, h[1], 8.3, BC); });
+
+  let y = 259, sub = 0;
+  const rate0 = String(billVal(v, "GST %") || "").replace(/[\s%]/g, "");
+  const groups = {};
+  items.forEach(function(it){
+    const one = items.length === 1;
+    const bags = (it.bags || []).length || (one ? (W.bag_count || 0) : 0);
+    const rate = (it.gst === "" || it.gst == null) ? rate0 : String(it.gst);
+    T(78.6, y, bags || "", 8.9, BC);  T(98, y, it.item, 8.9, {w:238});
+    T(357.8, y, it.hsn, 7.8, {a:"middle", w:35});  T(389, y, rate ? rate + " %" : "", 8.9, BC);
+    T(420.3, y, one && W.nett ? W.nett + " KGS" : "", 7.5, {a:"middle", w:33});
+    T(465, y, it.rate ? billNum2(it.rate) + "/KGS" : "", 8.9, {a:"middle", w:52});
+    T(561.7, y, billNum2(it.amount), 8.9, E);
+    sub += Number(it.amount) || 0;
+    const k = (it.hsn || "") + "|" + rate;
+    groups[k] = groups[k] || {hsn:it.hsn || "", rate:num(rate), amt:0};
+    groups[k].amt += Number(it.amount) || 0;
+    const w = (it.bags || []).length ? it.bags.map(function(b){ return String(b && b.weight != null ? b.weight : b); })
+      : (one && W.bags_line ? String(W.bags_line).split(/,\s*/) : []);
+    if(w.length){
+      const n = Math.ceil(w.length / 6);
+      out.push('<rect x="103.3" y="' + (y + 1.5) + '" width="177" height="' + (n * 9.7) + '" fill="#ededed"/>');
+      for(let i = 0; i < n; i++){ y += 9.7; T(117.6, y, w.slice(i*6, i*6+6).join(", ") + (i < n-1 ? "," : ""), 8.3, {i:true, w:160}); }
+    }
+    y += 12;
+  });
+  if(items.length){
+    y += 0;
+    if(W.gross){ T(281, y, "Gross Wt :", 8.9, E); T(312, y, W.gross, 8.9, E); T(316, y, "Kgs.", 7, {i:true}); y += 11; }
+    if(W.less_total){ T(281, y, "less :", 8.9, E); T(312, y, W.less_total, 8.9, E); T(316, y, "Kgs.", 7, {i:true}); out.push('<path d="M286.9 ' + (y+2) + 'H312.4M316.6 ' + (y+2) + 'H329.2" stroke="#000" stroke-width=".5"/>'); y += 11.5; }
+    if(W.nett){ T(281, y, "Net Wt :", 8.9, BE); T(312, y, W.nett, 8.9, BE); T(316, y, "Kgs.", 7, B); }
+  }
+  if(y > 490) warn.push("Items are too many for one page. This format prints one page only.");
+
+  T(338, 503.5, "Sub Total", 8.9, E);  T(561.7, 503.5, billNum2(sub), 8.9, E);
+  T(63, 515, "Terms & Conditions :", 8.9, B);
+  T(63, 531, "1. Payment to be made by A/c Payee's Cheque / DD only, Payable at " + ((SH_PR&&SH_PR.jurisdiction)||"______"), 8.3, {b:true, w:317, exact:true});
+  T(63, 542, "2. Payment should be made within 7 days from the date of invoice", 8.6, {b:true, w:292, exact:true});
+  T(63, 553, "3. Interest @24 % per annum will be charged after due date", 8.6, {b:true, w:262, exact:true});
+
+  const amt = function(label){ return num(billVal(v, label)); };
+  const pack = amt("Packing Charges"), lab = amt("Labour Charges"), dal = amt("Dalali (Brokerage)");
+  const cg = amt("CGST"), sg = amt("SGST"), ig = amt("IGST"), ro = amt("Round Off");
+  const total = amt("Invoice Total") || Number(v.amount) || 0;
+  const rows = [["Packing Charges", money(pack), 516.5], ["Labour Charges", money(lab), 530], ["Dalali (Brokerage)", money(dal), 542.5]]
+    .concat(ig ? [["IGST", money(ig), 555.5]] : [["CGST", money(cg), 555.5], ["SGST", money(sg), 568.5]])
+    .concat([["Round Off", ro ? (ro < 0 ? "(-)" : "") + billNum2(Math.abs(ro)) : "", 581]]);
+  rows.forEach(function(r){ T(489.7, r[2], r[0], 8.3, E); T(561.7, r[2], r[1], 8.3, BE); });
+  T(273, 599.5, "\u20B9 " + shWords(total), 11.1, {b:true, a:"middle", w:315});
+  T(395, 599.5, "INVOICE TOTAL", 11.1, {b:true, w:92, exact:true});  T(561.7, 599.5, billNum2(total), 11.1, BE);
+  const calc = sub + pack + lab + dal + cg + sg + ig + ro;
+  if(Math.abs(calc - total) > 1) warn.push("Lines add to " + billNum2(calc) + " but Tally sent total " + billNum2(total) + ". Check before giving this bill.");
+
+  T(195, 615, "HSN/SAC", 8.3, C);  T(353, 615, "Taxable", 8.3, C);  T(353, 625, "Value", 8.3, C);
+  T(411.5, 615, ig ? "IGST" : "CGST", 8.3, C);  T(483, 615, ig ? "" : "SGST/UTGST", 8.3, C);
+  T(541.5, 615, "Total", 8.3, C);  T(541.5, 625, "Tax Amount", 8.3, C);
+  T(389, 625, "Rate", 8.3, C);  T(424.5, 625, "Amount", 8.3, C);
+  if(!ig){ T(461, 625, "Rate", 8.3, C);  T(496.5, 625, "Amount", 8.3, C); }
+  const keys = Object.keys(groups), extra = pack + lab + dal;
+  let tx = 0, t1 = 0, t2 = 0;
+  keys.forEach(function(k, i){
+    const g = groups[k], base = g.amt + (sub ? extra * g.amt / sub : 0);
+    const one = keys.length === 1;
+    const a = one ? (ig || cg) : Math.round(base * g.rate / (ig ? 1 : 2)) / 100;
+    const b = ig ? 0 : (one ? sg : a);
+    tx += base; t1 += a; t2 += b;
+    if(i < 1){
+      T(63, 635, g.hsn, 8.3);
+    }
+  });
+  if(keys.length > 1){ warn.push("This bill has more than one HSN or GST rate. The tax table holds one line, so it shows the combined figures."); }
+  const r0 = keys.length === 1 ? groups[keys[0]].rate : 0;
+  const rt = r0 ? (ig ? r0 : r0/2).toFixed(2) + "%" : "";
+  const line = function(y2, o){
+    T(374, y2, billNum2(tx), 8.3, o);  T(446, y2, billNum2(t1), 8.3, o);
+    if(!ig) T(518, y2, billNum2(t2), 8.3, o);
+    T(562, y2, billNum2(t1 + t2), 8.3, o);
+  };
+  line(635, E);  T(389, 635, rt, 8.3, C);  if(!ig) T(461, 635, rt, 8.3, C);
+  T(374 - 46, 645, "Total", 8.3, BE);  line(645, BE);
+  const due = ig || cg;
+  if(Math.abs(t1 - due) > 1 || (r0 && Math.abs(tx * r0 / (ig ? 100 : 200) - due) > 1)) warn.push("The tax table does not match Tally's GST amount. Check before giving this bill.");
+
+  if(SH_PR && (SH_PR.bank || SH_PR.ac_no)){
+    T(82, 656, "Bank   Details :", 8.9, B);  T(82, 667, SH_PR.bank || "", 8.9, B);
+    T(76.8, 678, "A/c No. : " + (SH_PR.ac_no || ""), 8.9, B);
+    T(76.8, 689, [SH_PR.branch ? ("Branch Name : " + SH_PR.branch) : "", SH_PR.ifsc ? ("IFSCode : " + SH_PR.ifsc) : ""].filter(Boolean).join("    "), 8.3, {b:true, w:190, exact:true});
+  }
+  T(63, 705, "Declaration", 8.3, B);
+  [["* To be sold for Human Consumption only after through",713.5,181],["wash.",722,0],["* Goods got Processed to your specifications no Quality",730.5,182],["Responsibility Accepted.",739,0],["* Subject to " + ((SH_PR&&SH_PR.jurisdiction)||"______") + " Jurisdiction",761,119],["E. & O.E.",769.5,0]]
+    .forEach(function(d){ T(73.4, d[1], d[0], 7, d[2] ? {w:d[2], exact:true} : {}); });
+  T(465, 731, "Authorised Signatory", 9, {serif:true, b:true, w:97, exact:true});
+  const im = function(src, x, y2, w, h){ return '<image href="' + src + '" x="' + x + '" y="' + y2 + '" width="' + w + '" height="' + h + '" preserveAspectRatio="none"/>'; };
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 595.28 841.89" width="100%">'
+    + '<g transform="translate(0,8) scale(0.9726)" fill="#000">' + shHead() + SH_ART.rules
+    + (SH_IMG.qr ? im(SH_IMG.qr, 272.6, 646.6, 79.6, 79.5) : '') + (SH_IMG.forLine ? im(SH_IMG.forLine, 462, 660, 104, 18) : '') + (SH_IMG.sign ? im(SH_IMG.sign, 474.8, 681.1, 64.8, 35.8) : '')
+    + out.join("") + '</g></svg>';
+  return {svg:svg, warn:warn};
+}
+function shOpen(v){
+  if(!SH_LOADED){ shLoad().then(function(){ shOpen(v); }); return; }
+  const r = shBill(v);
+  const old = document.getElementById("shWrap"); if(old) old.remove();
+  const w = document.createElement("div"); w.id = "shWrap";
+  w.innerHTML = '<style>#shWrap{position:fixed;inset:0;z-index:99999;overflow:auto;background:#555;text-align:center}'
+    + '#shBar{position:sticky;top:0;background:#222;color:#fff;padding:10px;font:14px Arial}#shBar button{margin:0 6px;padding:7px 18px;cursor:pointer}'
+    + '#shPage{width:794px;max-width:100%;height:1123px;margin:12px auto;background:#fff;line-height:0}#shPage svg{display:block;width:794px;height:1123px}'
+    + '@media print{@page{size:A4;margin:0}html,body{margin:0!important;padding:0!important;height:auto!important;background:#fff!important;zoom:1!important}'
+    + 'body>*:not(#shWrap){display:none!important}#shWrap{position:static;overflow:visible;background:#fff}#shBar{display:none}#shPage{width:210mm;height:296mm;margin:0;overflow:hidden}#shPage svg{width:100%;height:100%}'
+    + 'body::before,body::after,html::before,html::after{display:none!important}#shWrap *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style>'
+    + '<div id="shBar"><button id="shPrint">Print / Save PDF</button><button id="shClose">Close</button>'
+    + r.warn.map(function(x){ return '<div style="color:#ffd27a;margin-top:6px">' + esc(x) + '</div>'; }).join("")
+    + '</div><div id="shPage">' + r.svg + '</div>';
+  document.body.appendChild(w);
+  w.querySelector("#shClose").onclick = function(){ w.remove(); };
+  w.querySelector("#shPrint").onclick = function(){ window.print(); };
+}
+/* while this bill is open, printing uses only the bill's own style */
+window.addEventListener("beforeprint", function(){
+  const w = document.getElementById("shWrap"); if(!w) return;
+  Array.from(document.styleSheets).forEach(function(s){ if(!s.disabled && !w.contains(s.ownerNode)){ s.disabled = true; s.shOff = true; } });
+});
+window.addEventListener("afterprint", function(){
+  Array.from(document.styleSheets).forEach(function(s){ if(s.shOff){ s.disabled = false; s.shOff = false; } });
+});
+document.addEventListener("click", function(e){
+  const a = e.target && e.target.closest ? e.target.closest('a.fmtpick[data-fmt="full"]') : null;
+  if(!a || !SH_V || !shCompany()) return;
+  e.preventDefault();
+  shOpen(SH_V);
+}, true);
 function spicePrintChooser(v, iso){
+  SH_V = v; SH_ISO = iso;
   const ok = ((v.items||[]).length > 0) && !/purchase|freight/i.test(String(v.type||""));
   if(!ok) return "";
   const cur = SPICE_PREF.format || "full";
@@ -13056,13 +13316,6 @@ function billPanel(v){
   // 1.94: bill ke andar hi asli invoice ka raasta - box wala hissa bill hai,
   // invoice A4 page hai. 1.95: dono format yahin se chune jaate hain.
   const iso2 = String(v.date_iso||v.ymd||"").replace(/^(\d{4})(\d{2})(\d{2})$/,"$1-$2-$3");
-  const spiceBill = spicePrintChooser(v, iso2);
-  if(spiceBill){
-    h += '<div class="billprint">'
-       + '<div class="muted" style="font-size:11.5px;margin-bottom:9px">This box is the bill as Tally sent it. The invoice that goes to the buyer is the A4 page.</div>'
-       + spiceBill
-       + '</div>';
-  }
   h += '</div>';
   return h;
 }
@@ -13770,7 +14023,7 @@ document.addEventListener("click", async function(e){
     if(!empty && !box.querySelector("#mdClose") && !box.querySelector("#vchClose")){
       const b = document.createElement("button");
       b.className = "btn ghost small"; b.id = "mdClose"; b.type = "button"; b.textContent = "Close";
-      b.onclick = function(){ box.innerHTML = ""; box.classList.remove("on"); box.style.display = "none"; };
+      b.onclick = function(){ box.innerHTML = ""; box.classList.remove("on"); box.style.display = "none"; const ml = document.querySelector("#tab-book .mdlist"); if(ml) ml.style.display = ""; };
       box.insertBefore(b, box.firstChild);
     }
   };
@@ -15273,6 +15526,12 @@ window.loadQueue = loadQueue; window.paintQueue = paintQueue;
             return;
           }
           if(!bk) return;
+          const pn = (bk === "party" && ev && ev.target.closest) ? ev.target.closest(".drow2") : null;
+          if(pn && pn.querySelector("b")){
+            const nm = pn.querySelector("b").textContent;
+            Promise.resolve(openBookScreen("party")).then(function(){ setTimeout(function(){ mdShowParty(nm); }, 80); });
+            return;
+          }
           try{
             const mk = (typeof dashMonthKey === "function") ? dashMonthKey() : "";
             const mb = mk ? monthBounds(mk) : null;
