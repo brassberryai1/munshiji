@@ -967,7 +967,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.373 -->
+<!-- BUILD:1.374 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1343,7 +1343,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.373";                       // is page ka apna build
+var BUILD = "1.374";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -13565,7 +13565,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.373</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.374</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
@@ -15205,8 +15205,10 @@ var ledgerFindTick = setInterval(function(){
 </script>
 <style>
 /* 3D themes: th-warm ke upar rang aur gehraai */
-#quickPlus{position:fixed;right:16px;bottom:calc(104px + env(safe-area-inset-bottom));z-index:46;width:58px;height:58px;border:0;border-radius:50%;font:300 34px/1 system-ui;color:#fff;cursor:pointer;background:linear-gradient(160deg,#D9815A,#A34E2B);box-shadow:inset 0 2px 1px rgba(255,255,255,.35),0 5px 0 #7A3719,0 14px 22px rgba(0,0,0,.3)}
+#quickPlus{position:fixed;right:16px;bottom:calc(126px + env(safe-area-inset-bottom));z-index:46;width:58px;height:58px;border:0;border-radius:50%;font:300 34px/1 system-ui;color:#fff;cursor:pointer;background:linear-gradient(160deg,#D9815A,#A34E2B);box-shadow:inset 0 2px 1px rgba(255,255,255,.35),0 5px 0 #7A3719,0 14px 22px rgba(0,0,0,.3)}
 #quickPlus:active{transform:translateY(4px);box-shadow:0 1px 0 #7A3719,0 6px 10px rgba(0,0,0,.3)}
+/* 1.374: neeche ki jagah itni ki aakhri line aur footer + button ke neeche se nikal jaaye */
+body{padding-bottom:calc(200px + env(safe-area-inset-bottom))!important}
 body:has(input:focus,textarea:focus,select:focus) #quickPlus,#fabAdd{display:none}
 body.th-warm.th-graphite{--hero:linear-gradient(160deg,#4A4B50,#232428 55%,#121316);--edge:#08090A;--page:#E9EAEC;
  --accent:#1C1D21;--good:#178A2E;--bad:#C2452D;--at-teal:#2BA84A;--at-rust:#2C2D31;--at-gold:#E8862E;--at-blue:#5570C9}
