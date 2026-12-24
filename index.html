@@ -968,7 +968,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.381 -->
+<!-- BUILD:1.382 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1344,7 +1344,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.381";                       // is page ka apna build
+var BUILD = "1.382";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -13196,13 +13196,15 @@ try{
    Runs once when a screen opens; a data refresh (draw with no navigation) never
    animates. prefers-reduced-motion turns all of it off. */
 var MJ_NAV = true;                       /* the first draw after boot animates */
-var MJ_SEL = '.at-tile,.at-card,.at-ringcard,.kpi,.blk,.glass,.share,.ref-row,.plrow,.tile';
+var MJ_SEL = '.at-tile,.at-card,.at-ringcard,.kpi,.blk,.glass,.share,.ref-row,.plrow,.tile,.sh-row';
 function mjReduce(){
   try{ return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }catch(e){ return false; }
 }
 function mjMotion(root){
-  if(!root || mjReduce()) return;
-  if(root.getAttribute && root.getAttribute('data-mj') === 'on') return;
+  if(!root || mjReduce()) return false;
+  if(root.getAttribute && root.getAttribute('data-mj') === 'on') return false;
+  /* a sign-in or loading card is not a screen: leave it alone and stay armed */
+  if(root.querySelector && root.querySelector('input[type="password"]')) return false;
   var nodes = [].slice.call(root.querySelectorAll(MJ_SEL));
   var vh = window.innerHeight || 800;
   var keep = [], inList = [];
@@ -13218,7 +13220,7 @@ function mjMotion(root){
     if(nested) continue;
     keep.push(n);
   }
-  if(!keep.length) return;
+  if(keep.length < 2) return false;          /* one lone card is not a screen */
   if(root.setAttribute) root.setAttribute('data-mj','on');
   var groups = keep.map(function(n, i){ return Math.min(320, i*40); });
   keep.forEach(function(n, i){
@@ -13298,8 +13300,9 @@ function mjMotion(root){
     donuts.forEach(function(d){ d.el.style.background = d.bg; });
     bars.forEach(function(b){ b.el.style.height = b.hs; });
   }
-  try{ window.__mjRun = frame; }catch(e){}
+  try{ window.__mjRun = frame; window.__mjT0 = T0; }catch(e){}
   requestAnimationFrame(frame);
+  return true;
 }
 /* animate the screen that is about to appear, once, when its content lands */
 function mjWatch(){
@@ -13310,7 +13313,9 @@ function mjWatch(){
     if(done) return;
     done = true;
     try{ if(mo) mo.disconnect(); }catch(e){}
-    mjMotion(v);
+    var ran = false;
+    try{ ran = mjMotion(v); }catch(e){}
+    if(ran) MJ_NAV = false;                   /* else stay armed for the real screen */
   }
   var mo = null;
   try{
@@ -13322,10 +13327,17 @@ function mjWatch(){
   }catch(e){}
   setTimeout(go, 260);
 }
-var mj_draw = draw, mj_push = push, mj_pop = pop, mj_nav = navGo;
+var mj_draw = draw, mj_push = push, mj_pop = pop, mj_nav = navGo, mj_sheet = phSheet;
 draw = function(){
+  /* the view element is reused for every screen, so its marker must not survive a draw */
+  try{ var v0 = document.getElementById('view'); if(v0 && v0.removeAttribute) v0.removeAttribute('data-mj'); }catch(e){}
   var r = mj_draw.apply(this, arguments);
-  if(MJ_NAV){ MJ_NAV = false; try{ mjWatch(); }catch(e){} }
+  if(MJ_NAV){ try{ mjWatch(); }catch(e){} }
+  return r;
+};
+phSheet = function(){
+  var r = mj_sheet.apply(this, arguments);
+  try{ var s = document.getElementById('phSheet'); if(s) mjMotion(s); }catch(e){}
   return r;
 };
 push = function(){ MJ_NAV = true; return mj_push.apply(this, arguments); };
@@ -13785,7 +13797,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.381</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.382</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
