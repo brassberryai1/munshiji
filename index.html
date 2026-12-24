@@ -965,7 +965,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.365 -->
+<!-- BUILD:1.366 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1341,7 +1341,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.365";                       // is page ka apna build
+var BUILD = "1.366";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -10812,7 +10812,7 @@ function openPrintSheet(opt){
   o.id = "prSheet";
   o.innerHTML = '<div class="prBar">'
     + '<button type="button" class="pri" id="prDo">Print</button>'
-    + (opt.pdf ? '<button type="button" id="prPdf">Share PDF</button>' : '')
+    + (opt.pdf || opt.share ? '<button type="button" id="prPdf">Share PDF</button>' : '')
     + '<button type="button" id="prClose">Close</button></div>'
     + '<div class="prMsg" id="prMsg"></div>'
     + '<div class="prPage">' + opt.html + '</div>';
@@ -10838,7 +10838,7 @@ function openPrintSheet(opt){
     say("The PDF is saved in your phone's Downloads. Open it and press Print there.");
   }
   document.getElementById("prClose").onclick = closePrintSheet;
-  var pb = document.getElementById("prPdf"); if(pb) pb.onclick = sharePdf;
+  var pb = document.getElementById("prPdf"); if(pb) pb.onclick = opt.share || sharePdf;
   document.getElementById("prDo").onclick = function(){
     if(inAppBrowser() || typeof window.print !== "function"){
       say("This app's built-in browser cannot print. Press Share PDF and print from the PDF viewer, or open this page in Chrome / Safari.");
@@ -10927,6 +10927,346 @@ function pdfOpsToSvg(ops, pics, W, H){
    spiceSameNo karta hai. */
 function invNoNorm(s){
   return String(s==null?"":s).replace(/\u00a0/g," ").replace(/\s+/g,"").toUpperCase();
+}
+/* ---------- 1.366: Company bill - Spice House letterhead wala bill, phone par ----------
+   Neeche ka renderer PC (ui.html) ke shBill ki hubahu copy hai. PC par bill
+   badle to yahan bhi wahi badlav karna. Figures sab Tally ke voucher ke. */
+const SH_ART = {rules:'<rect x="61.0" y="134.4" width="297.4" height="10.1" fill="#ededed"/><rect x="358.7" y="134.4" width="205.3" height="10.1" fill="#ededed"/><rect x="358.7" y="147.4" width="51.1" height="10.1" fill="#ededed"/><rect x="409.7" y="147.4" width="55.6" height="10.1" fill="#ededed"/><rect x="465.2" y="147.4" width="42.6" height="10.1" fill="#ededed"/><rect x="507.8" y="147.4" width="55.6" height="10.1" fill="#ededed"/><rect x="358.7" y="162.8" width="51.1" height="10.1" fill="#ededed"/><rect x="409.7" y="162.8" width="55.6" height="10.1" fill="#ededed"/><rect x="465.2" y="162.8" width="42.6" height="10.1" fill="#ededed"/><rect x="507.8" y="162.8" width="55.6" height="10.1" fill="#ededed"/><rect x="358.7" y="178.4" width="51.1" height="19.1" fill="#ededed"/><rect x="409.7" y="178.4" width="55.6" height="19.1" fill="#ededed"/><rect x="465.2" y="178.4" width="42.6" height="19.1" fill="#ededed"/><rect x="507.8" y="178.4" width="55.6" height="19.1" fill="#ededed"/><rect x="358.7" y="202.8" width="51.1" height="10.1" fill="#ededed"/><rect x="409.7" y="202.8" width="55.6" height="10.1" fill="#ededed"/><rect x="465.2" y="202.8" width="42.6" height="10.1" fill="#ededed"/><rect x="507.8" y="202.8" width="55.6" height="10.1" fill="#ededed"/><rect x="61.0" y="225.2" width="35.8" height="10.1" fill="#ededed"/><rect x="96.7" y="225.2" width="241.1" height="10.1" fill="#ededed"/><rect x="492.0" y="225.2" width="71.9" height="10.1" fill="#ededed"/><rect x="438.2" y="225.2" width="53.8" height="10.1" fill="#ededed"/><rect x="402.4" y="225.2" width="35.8" height="10.1" fill="#ededed"/><rect x="375.6" y="225.2" width="26.8" height="10.1" fill="#ededed"/><rect x="340.0" y="225.2" width="35.8" height="10.1" fill="#ededed"/><rect x="61.0" y="236.9" width="35.8" height="10.1" fill="#ededed"/><rect x="96.7" y="236.9" width="241.1" height="10.1" fill="#ededed"/><rect x="492.0" y="236.9" width="71.9" height="10.1" fill="#ededed"/><rect x="402.5" y="236.9" width="89.5" height="10.1" fill="#ededed"/><rect x="375.6" y="236.9" width="26.8" height="10.1" fill="#ededed"/><rect x="340.0" y="236.9" width="35.8" height="10.1" fill="#ededed"/><rect x="61.0" y="587.2" width="108.1" height="13.2" fill="#ededed"/><rect x="169.0" y="587.2" width="216.4" height="13.2" fill="#ededed"/><rect x="385.6" y="588.5" width="106.2" height="13.2" fill="#ededed"/><rect x="491.9" y="588.5" width="71.9" height="13.2" fill="#ededed"/><rect x="60.7" y="646.6" width="127.2" height="11.0" fill="#ededed"/><rect x="60.7" y="657.7" width="127.2" height="11.0" fill="#bfbfbf"/><path d="M60.8 134.2L358.2 134.3M60.8 144.5L358.2 144.6M61.0 134.2L61.0 144.6M358.2 134.2L358.2 144.6M83.8 161.9L357.2 162.0M83.8 181.2L357.2 181.3M83.8 192.6L208.6 192.6M232.6 192.6L357.4 192.6M83.8 203.9L208.6 203.9M232.6 203.9L357.4 203.9M108.2 218.0L357.4 218.0M358.6 134.2L563.8 134.3M358.6 144.5L563.8 144.6M358.6 160.0L563.8 160.1M358.6 175.6L563.8 175.6M358.6 200.0L563.8 200.2M358.6 215.5L563.8 215.6M358.4 128.9L358.4 218.0M358.7 128.9L358.7 218.0M563.8 128.9L563.8 218.0M465.2 128.9L465.2 218.0M60.6 128.8L564.0 128.9M564.0 128.8L564.0 218.0M60.7 128.8L60.7 218.0M60.8 247.1L563.8 247.2M60.6 218.2L564.0 218.3M564.0 218.2L564.0 247.2M60.7 218.2L60.7 247.2M96.5 218.2L96.5 247.2M492.0 218.2L492.0 247.2M438.2 218.2L438.2 247.2M402.5 218.2L402.5 247.2M375.7 218.2L375.7 247.2M340.0 218.2L340.0 247.2M60.8 493.3L563.8 493.4M60.8 506.3L563.8 506.4M60.6 247.3L564.0 247.3M564.0 247.3L564.0 506.4M60.7 247.3L60.7 506.4M96.5 247.3L96.5 506.4M492.0 247.3L492.0 506.4M438.2 247.3L438.2 506.4M402.5 247.3L402.5 506.4M375.7 247.3L375.7 506.4M340.0 247.3L340.0 506.4M60.8 581.5L385.2 581.6M60.8 606.7L385.2 606.8M385.6 583.0L563.8 583.0M385.4 506.8L385.4 606.8M491.9 506.8L491.9 606.8M60.6 506.5L564.0 506.6M564.0 506.5L564.0 606.8M60.7 506.5L60.7 606.8M447.4 616.7L519.1 616.7M375.7 616.7L447.4 616.7M60.7 626.3L563.9 626.4M60.7 636.1L563.9 636.2M60.6 607.0L564.1 607.0M60.6 646.4L564.1 646.4M564.0 607.0L564.0 646.6M60.6 607.0L60.6 646.6M519.1 607.0L519.1 646.6M447.4 607.0L447.4 646.6M375.7 607.0L375.7 646.6M330.8 607.0L330.8 646.6M474.2 616.7L474.2 646.6M402.7 616.7L402.7 646.6" stroke="#000" stroke-width="0.5" fill="none"/>'};
+/* 1.366: his letterhead picture, signature, QR and For-line were baked into
+   this file as base64. They carry his GSTIN, FSSAI, bank account and
+   signature, and this repo is public, so the phone reads them from Settings
+   on the PC it is served by, the same way the PC page does. */
+var SH_IMG = {logo:'', qr:'', sign:'', forLine:''}, SH_PR = null, SH_LOADED = false, SH_LOADING = null;
+function shAsset(k){ return fetch('/api/spice/asset?name='+k,{cache:'no-store'}).then(function(r){return r.ok?r.blob():null;}).then(function(b){ if(!b) return ''; return new Promise(function(res){var fr=new FileReader();fr.onload=function(){res(String(fr.result));};fr.readAsDataURL(b);}); }).catch(function(){return '';}); }
+function shLoad(){ if(SH_LOADED) return Promise.resolve(SH_PR); if(SH_LOADING) return SH_LOADING; SH_LOADING = fetch('/api/spice/profile',{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){ SH_PR = j||{}; var ks=['logo','qr','sign','for']; return Promise.all(ks.map(function(k){ return (SH_PR['has_'+k] ? shAsset(k) : Promise.resolve('')); })).then(function(v){ SH_IMG.logo=v[0]||''; SH_IMG.qr=v[1]||''; SH_IMG.sign=v[2]||''; SH_IMG.forLine=v[3]||''; SH_LOADED=true; return SH_PR; }); }).catch(function(){ SH_PR=SH_PR||{}; SH_LOADED=true; return SH_PR; }); return SH_LOADING; }
+function shHead(){ var pr=SH_PR||{}, o=[];
+  if(SH_IMG.logo) o.push('<image href="'+SH_IMG.logo+'" x="61" y="28" width="122" height="64" preserveAspectRatio="xMinYMin meet"/>');
+  var co=String(pr.name||'').trim(); if(co) o.push('<text x="196" y="68" font-family="Georgia,serif" font-size="26" font-weight="bold" fill="#000">'+esc(co)+'</text>');
+  if(pr.address||pr.phone1||pr.phone2||pr.email){ var rib=[pr.phone1,pr.phone2,pr.email].filter(Boolean).join('   ');
+    o.push('<rect x="27" y="776.3" width="557.5" height="13.7" fill="#4a4a4a"/>');
+    if(rib) o.push('<text x="34" y="785.4" font-size="7.5" fill="#fff">'+esc(rib)+'</text>'); }
+  return o.join(''); }
+const BRK_NAME_KEYS = ["VCHSalesmanName","MSVCHSalesman","Broker","Broker Name","BrokerName","Salesman","Salesman Name","SalesmanName","Dalal","Dalal Name"];
+function udfNorm(x){
+  let s = String(x||"").replace(/\.[A-Za-z]+\s*$/,"").replace(/\s+(DESC|LIST)\s*$/i,"").trim();
+  return s.toUpperCase().replace(/[^A-Z0-9]/g,"");
+}
+function udfPick(v, keys){
+  const u = (v && v.udf) || {};
+  // 1.106: kram tay keys ki list se hota hai, voucher ke apne kram se nahi.
+  // "Broker Name" pehle, phir "SalesmanName" - dono bhare hon to Broker Name.
+  const byNorm = {};
+  Object.keys(u).forEach(function(k){ const n = udfNorm(k); if(!(n in byNorm)) byNorm[n] = u[k]; });
+  for(const k of keys){
+    const val = String(byNorm[udfNorm(k)]==null ? "" : byNorm[udfNorm(k)]).replace(/\s+/g," ").trim();
+    if(val) return val;
+  }
+  return "";
+}
+function billVal(v, label){
+  const rows = (v && v.bill) || [];
+  for(let i=0;i<rows.length;i++){ if(String(rows[i].label||"").toLowerCase() === label.toLowerCase()){ return rows[i].value || ""; } }
+  return "";
+}
+function billNum2(n){ const v = Number(n)||0; return v.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function stateCodeFrom(g){
+  const s = String(g||"").trim();
+  if(s.length >= 2 && /^[0-9][0-9]/.test(s)) return s.slice(0,2);
+  return "";
+}
+function brokerFromUdf(v){
+  const u = (v && v.udf) || {};
+  // 1.94: pehle har "broker"/"dalali" wala UDF chal jaata tha, isliye
+  // "DDINV_BROKERRATE" ka rate bill par "Broker Name" ki jagah chhap raha tha
+  // (497.05). Ab sirf naam wala field, aur sirf ank wali value kabhi nahi.
+  const bad = /rate|amt|amount|comm|dalali|brokerage|%|total|value/;
+  const isNum = function(s){ return /^[\d.,\s]+$/.test(s); };
+  const exact = udfPick(v, BRK_NAME_KEYS);
+  if(exact && !isNum(exact)) return exact;
+  const keys = Object.keys(u).sort();
+  for(let i=0;i<keys.length;i++){
+    const n = String(keys[i]).toLowerCase();
+    if(n.indexOf("broker") < 0 && n.indexOf("salesman") < 0 && n.indexOf("dalal") < 0) continue;
+    if(bad.test(n)) continue;
+    const val = String(u[keys[i]]==null?"":u[keys[i]]).replace(/\s+/g," ").trim();
+    if(!val || isNum(val)) continue;
+    return val;
+  }
+  // Broker Tally me aksar ek ledger hota hai - us voucher par jo ledger aisa
+  // dikhta hai, uska naam hi broker ka naam hai, rakam nahi.
+  const ls = (v && v.ledgers) || [];
+  for(let i=0;i<ls.length;i++){
+    const nm = String((ls[i]||{}).name||"").trim();
+    const n = nm.toLowerCase();
+    if(n.indexOf("broker") < 0 && n.indexOf("arhatiya") < 0 && n.indexOf("dalal") < 0) continue;
+    if(bad.test(n)) continue;
+    return nm;
+  }
+  return "";
+}
+function shWords(n){
+  const a = ["","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten","Eleven","Twelve","Thirteen","Fourteen","Fifteen","Sixteen","Seventeen","Eighteen","Nineteen"];
+  const t = ["","","Twenty","Thirty","Forty","Fifty","Sixty","Seventy","Eighty","Ninety"];
+  const two = function(x){ return x < 20 ? a[x] : t[Math.floor(x/10)] + (x%10 ? " " + a[x%10] : ""); };
+  const go = function(x){
+    const out = [];
+    if(x >= 10000000){ out.push(go(Math.floor(x/10000000)) + " Crore"); x %= 10000000; }
+    if(x >= 100000){ out.push(two(Math.floor(x/100000)) + " Lakh"); x %= 100000; }
+    if(x >= 1000){ out.push(two(Math.floor(x/1000)) + " Thousand"); x %= 1000; }
+    if(x >= 100){ out.push(a[Math.floor(x/100)] + " Hundred"); x %= 100; }
+    if(x) out.push(two(x));
+    return out.join(" ");
+  };
+  const p = Math.round(Math.abs(n)*100), r = Math.floor(p/100), ps = p%100;
+  return (go(r) || "Zero") + (ps ? " and " + two(ps) + " Paise" : "") + "  Only.";
+}
+function shBill(v){
+  const F = v.fields || {}, W = v.weight || {}, items = v.items || [];
+  const place = ((D && D.party_place) || {})[v.party] || {};
+  const warn = [];
+  const ctx = document.createElement("canvas").getContext("2d");
+  const out = [];
+  const T = function(x, y, s, size, o){
+    o = o || {}; s = String(s == null ? "" : s); if(!s) return;
+    const fam = o.serif ? "'Times New Roman',Times,serif" : "Arial,Helvetica,sans-serif";
+    ctx.font = (o.i ? "italic " : "") + (o.b ? "bold " : "") + size + "px " + fam;
+    const w = ctx.measureText(s).width;
+    const fit = (o.w && (o.exact || w > o.w)) ? ' textLength="' + o.w + '" lengthAdjust="spacingAndGlyphs"' : "";
+    out.push('<text xml:space="preserve" x="' + x + '" y="' + y + '" font-family="' + fam + '" font-size="' + size + '"'
+      + (o.b ? ' font-weight="bold"' : "") + (o.i ? ' font-style="italic"' : "") + (o.a ? ' text-anchor="' + o.a + '"' : "") + fit + '>' + esc(s) + '</text>');
+  };
+  const B = {b:true}, E = {a:"end"}, BE = {b:true, a:"end"}, C = {a:"middle"}, BC = {b:true, a:"middle"};
+  const num = function(s){ const t = String(s == null ? "" : s); const n = parseFloat(t.replace(/[^0-9.]/g, "")) || 0; return /-/.test(t) ? -n : n; };
+  const money = function(n){ return n ? billNum2(n) : ""; };
+  const day = function(s){ return String(s || "").replace(/-20(\d\d)$/, "-$1"); };
+
+  T(221, 107, "GST INVOICE", 11.5, {serif:true, b:true, w:71, exact:true});
+  if(SH_PR && SH_PR.fssai) T(459, 107, "FSSAI : " + SH_PR.fssai, 11, {serif:true, b:true, w:103, exact:true});
+  if(SH_PR && SH_PR.gstin) T(63, 123, "GSTIN/UIN  : " + SH_PR.gstin, 11, {serif:true, b:true, w:103, exact:true});
+  T(458, 121, "ORIGINAL FOR RECIPIENT", 8.9, {b:true, w:103, exact:true});
+
+  const gst = F["Party GSTIN"] || place.gstin || "";
+  const addr = String(place.address || F["Address"] || "").replace(/\s+/g, " ").trim();
+  const city = place.city || F["City"] || "", st = place.state || F["State"] || "";
+  const code = place.state_code || stateCodeFrom(gst);
+  const broker = brokerFromUdf(v) || place.broker || "";
+  if(!addr) warn.push("Buyer address is not filled. Fill it in Party details.");
+  T(62, 142, "Billed To :", 8.9, B);  T(360.7, 142, "Refrence :", 8.9, B);
+  T(423, 142, F["Reference"] || "", 8.9, {b:true, w:136});
+  T(62, 154, "Buyer :", 7);  T(84, 158, v.party, 11.5, {serif:true, b:true, w:270});
+  const words = addr.split(" "); let l1 = "";
+  ctx.font = "8.3px Arial";
+  while(words.length && ctx.measureText(l1 + " " + words[0]).width < 270) l1 = (l1 + " " + words.shift()).trim();
+  T(62, 170, "Address :", 7, {w:21});  T(84, 170, l1, 8.3, {w:272});  T(84, 180, words.join(" "), 8.3, {w:272});
+  T(62, 189.5, "City    :", 7);  T(84, 189.5, city, 8.9, {b:true, w:120});
+  T(211, 189.5, "State :", 8.3);  T(234, 189.5, st, 8.9, {b:true, w:122});
+  T(62, 200.5, "GSTIN No :", 7, {w:21});  T(84, 200.5, gst, 8.9, {b:true, w:122});
+  T(211, 200.5, "State Code :", 7, {w:21});  T(234, 200.5, code, 8.9, B);
+  T(62, 213, "Broker Name:", 8.3, B);  T(122, 213, broker, 8.9, {b:true, w:232});
+
+  T(360.7, 157, "Invoice No  :", 8.3);  T(411, 157, v.no, 8.3, {b:true, w:53});
+  T(467, 157, "Date        :", 8.3);  T(511, 157, day(v.date), 8.3, {b:true, w:52});
+  T(360.7, 172, "Challan No :", 8.3);  T(411, 172, challanText(F), 8.3, {b:true, w:53});
+  T(467, 172, "Due Date:", 8.3);  T(511, 172, day(F["Due date"]), 8.3, {b:true, w:52});
+  T(360.7, 187, "E-Way Bill", 8.3);  T(360.7, 196.5, "No.              :", 8.3);
+  T(411, 187, F["E-way bill"] || "", 8.3, {b:true, w:53});
+  T(467, 187, "L.R No    :", 8.3);  T(511, 187, F["L.R no"] || "", 8.3, {b:true, w:52});
+  T(360.7, 212, "Transport    :", 8.3);  T(411, 212, F["Transport"] || "", 8.3, {b:true, w:53});
+  T(467, 212, "Destination:", 7.8);  T(511, 212, F["Destination"] || "", 8.3, {b:true, w:52});
+
+  [["No. Of","Bags",78.6],["Item","Description",218],["HSN","Code",357.8],["GST","%",389],["Nett","Kgs.",420.3],["Rate","",465],["Gross","Amount",528]]
+    .forEach(function(h){ T(h[2], h[1] ? 233.5 : 233.5, h[0], 8.3, BC); T(h[2], 245, h[1], 8.3, BC); });
+
+  let y = 259, sub = 0;
+  const rate0 = String(billVal(v, "GST %") || "").replace(/[\s%]/g, "");
+  const groups = {};
+  items.forEach(function(it){
+    const one = items.length === 1;
+    const bags = (it.bags || []).length || (one ? (W.bag_count || 0) : 0);
+    const rate = (it.gst === "" || it.gst == null) ? rate0 : String(it.gst);
+    T(78.6, y, bags || "", 8.9, BC);  T(98, y, it.item, 8.9, {w:238});
+    T(357.8, y, it.hsn, 7.8, {a:"middle", w:35});  T(389, y, rate ? rate + " %" : "", 8.9, BC);
+    T(420.3, y, one && W.nett ? W.nett + " KGS" : "", 7.5, {a:"middle", w:33});
+    T(465, y, it.rate ? billNum2(it.rate) + "/KGS" : "", 8.9, {a:"middle", w:52});
+    T(561.7, y, billNum2(it.amount), 8.9, E);
+    sub += Number(it.amount) || 0;
+    const k = (it.hsn || "") + "|" + rate;
+    groups[k] = groups[k] || {hsn:it.hsn || "", rate:num(rate), amt:0};
+    groups[k].amt += Number(it.amount) || 0;
+    const w = (it.bags || []).length ? it.bags.map(function(b){ return String(b && b.weight != null ? b.weight : b); })
+      : (one && W.bags_line ? String(W.bags_line).split(/,\s*/) : []);
+    if(w.length){
+      const n = Math.ceil(w.length / 6);
+      out.push('<rect x="103.3" y="' + (y + 1.5) + '" width="177" height="' + (n * 9.7) + '" fill="#ededed"/>');
+      for(let i = 0; i < n; i++){ y += 9.7; T(117.6, y, w.slice(i*6, i*6+6).join(", ") + (i < n-1 ? "," : ""), 8.3, {i:true, w:160}); }
+    }
+    y += 12;
+  });
+  if(items.length){
+    y += 0;
+    if(W.gross){ T(281, y, "Gross Wt :", 8.9, E); T(312, y, W.gross, 8.9, E); T(316, y, "Kgs.", 7, {i:true}); y += 11; }
+    if(W.less_total){ T(281, y, "less :", 8.9, E); T(312, y, W.less_total, 8.9, E); T(316, y, "Kgs.", 7, {i:true}); out.push('<path d="M286.9 ' + (y+2) + 'H312.4M316.6 ' + (y+2) + 'H329.2" stroke="#000" stroke-width=".5"/>'); y += 11.5; }
+    if(W.nett){ T(281, y, "Net Wt :", 8.9, BE); T(312, y, W.nett, 8.9, BE); T(316, y, "Kgs.", 7, B); }
+  }
+  if(y > 490) warn.push("Items are too many for one page. This format prints one page only.");
+
+  T(338, 503.5, "Sub Total", 8.9, E);  T(561.7, 503.5, billNum2(sub), 8.9, E);
+  T(63, 515, "Terms & Conditions :", 8.9, B);
+  T(63, 531, "1. Payment to be made by A/c Payee's Cheque / DD only, Payable at " + ((SH_PR&&SH_PR.jurisdiction)||"______"), 8.3, {b:true, w:317, exact:true});
+  T(63, 542, "2. Payment should be made within 7 days from the date of invoice", 8.6, {b:true, w:292, exact:true});
+  T(63, 553, "3. Interest @24 % per annum will be charged after due date", 8.6, {b:true, w:262, exact:true});
+
+  const amt = function(label){ return num(billVal(v, label)); };
+  const pack = amt("Packing Charges"), lab = amt("Labour Charges"), dal = amt("Dalali (Brokerage)");
+  const cg = amt("CGST"), sg = amt("SGST"), ig = amt("IGST"), ro = amt("Round Off");
+  const total = amt("Invoice Total") || Number(v.amount) || 0;
+  const rows = [["Packing Charges", money(pack), 516.5], ["Labour Charges", money(lab), 530], ["Dalali (Brokerage)", money(dal), 542.5]]
+    .concat(ig ? [["IGST", money(ig), 555.5]] : [["CGST", money(cg), 555.5], ["SGST", money(sg), 568.5]])
+    .concat([["Round Off", ro ? (ro < 0 ? "(-)" : "") + billNum2(Math.abs(ro)) : "", 581]]);
+  rows.forEach(function(r){ T(489.7, r[2], r[0], 8.3, E); T(561.7, r[2], r[1], 8.3, BE); });
+  T(273, 599.5, "\u20B9 " + shWords(total), 11.1, {b:true, a:"middle", w:315});
+  T(395, 599.5, "INVOICE TOTAL", 11.1, {b:true, w:92, exact:true});  T(561.7, 599.5, billNum2(total), 11.1, BE);
+  const calc = sub + pack + lab + dal + cg + sg + ig + ro;
+  if(Math.abs(calc - total) > 1) warn.push("Lines add to " + billNum2(calc) + " but Tally sent total " + billNum2(total) + ". Check before giving this bill.");
+
+  T(195, 615, "HSN/SAC", 8.3, C);  T(353, 615, "Taxable", 8.3, C);  T(353, 625, "Value", 8.3, C);
+  T(411.5, 615, ig ? "IGST" : "CGST", 8.3, C);  T(483, 615, ig ? "" : "SGST/UTGST", 8.3, C);
+  T(541.5, 615, "Total", 8.3, C);  T(541.5, 625, "Tax Amount", 8.3, C);
+  T(389, 625, "Rate", 8.3, C);  T(424.5, 625, "Amount", 8.3, C);
+  if(!ig){ T(461, 625, "Rate", 8.3, C);  T(496.5, 625, "Amount", 8.3, C); }
+  const keys = Object.keys(groups), extra = pack + lab + dal;
+  let tx = 0, t1 = 0, t2 = 0;
+  keys.forEach(function(k, i){
+    const g = groups[k], base = g.amt + (sub ? extra * g.amt / sub : 0);
+    const one = keys.length === 1;
+    const a = one ? (ig || cg) : Math.round(base * g.rate / (ig ? 1 : 2)) / 100;
+    const b = ig ? 0 : (one ? sg : a);
+    tx += base; t1 += a; t2 += b;
+    if(i < 1){
+      T(63, 635, g.hsn, 8.3);
+    }
+  });
+  if(keys.length > 1){ warn.push("This bill has more than one HSN or GST rate. The tax table holds one line, so it shows the combined figures."); }
+  const r0 = keys.length === 1 ? groups[keys[0]].rate : 0;
+  const rt = r0 ? (ig ? r0 : r0/2).toFixed(2) + "%" : "";
+  const line = function(y2, o){
+    T(374, y2, billNum2(tx), 8.3, o);  T(446, y2, billNum2(t1), 8.3, o);
+    if(!ig) T(518, y2, billNum2(t2), 8.3, o);
+    T(562, y2, billNum2(t1 + t2), 8.3, o);
+  };
+  line(635, E);  T(389, 635, rt, 8.3, C);  if(!ig) T(461, 635, rt, 8.3, C);
+  T(374 - 46, 645, "Total", 8.3, BE);  line(645, BE);
+  const due = ig || cg;
+  if(Math.abs(t1 - due) > 1 || (r0 && Math.abs(tx * r0 / (ig ? 100 : 200) - due) > 1)) warn.push("The tax table does not match Tally's GST amount. Check before giving this bill.");
+
+  if(SH_PR && (SH_PR.bank || SH_PR.ac_no)){
+    T(82, 656, "Bank   Details :", 8.9, B);  T(82, 667, SH_PR.bank || "", 8.9, B);
+    T(76.8, 678, "A/c No. : " + (SH_PR.ac_no || ""), 8.9, B);
+    T(76.8, 689, [SH_PR.branch ? ("Branch Name : " + SH_PR.branch) : "", SH_PR.ifsc ? ("IFSCode : " + SH_PR.ifsc) : ""].filter(Boolean).join("    "), 8.3, {b:true, w:190, exact:true});
+  }
+  T(63, 705, "Declaration", 8.3, B);
+  [["* To be sold for Human Consumption only after through",713.5,181],["wash.",722,0],["* Goods got Processed to your specifications no Quality",730.5,182],["Responsibility Accepted.",739,0],["* Subject to " + ((SH_PR&&SH_PR.jurisdiction)||"______") + " Jurisdiction",761,119],["E. & O.E.",769.5,0]]
+    .forEach(function(d){ T(73.4, d[1], d[0], 7, d[2] ? {w:d[2], exact:true} : {}); });
+  T(465, 731, "Authorised Signatory", 9, {serif:true, b:true, w:97, exact:true});
+  const im = function(src, x, y2, w, h){ return '<image href="' + src + '" x="' + x + '" y="' + y2 + '" width="' + w + '" height="' + h + '" preserveAspectRatio="none"/>'; };
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 595.28 841.89" width="100%">'
+    + '<g transform="translate(0,8) scale(0.9726)" fill="#000">' + shHead() + SH_ART.rules
+    + (SH_IMG.qr ? im(SH_IMG.qr, 272.6, 646.6, 79.6, 79.5) : '') + (SH_IMG.forLine ? im(SH_IMG.forLine, 462, 660, 104, 18) : '') + (SH_IMG.sign ? im(SH_IMG.sign, 474.8, 681.1, 64.8, 35.8) : '')
+    + out.join("") + '</g></svg>';
+  return {svg:svg, warn:warn};
+}
+function challanText(F){
+  const multi = String((F||{})["Delivery note no(s)"]||"").trim();
+  const one = String((F||{})["Challan no"]||(F||{})["Challan"]||"").trim();
+  const v = multi || one;
+  if(!v) return "";
+  const parts = v.split(",").map(x=>x.trim()).filter(Boolean);
+  return parts.length > 1 ? v + "  (" + parts.length + " delivery notes)" : v;
+}
+function shCompany(){ return /spice\s*house/i.test(invFmtCompany()); }
+/* Company bill kab chalega: company Spice House, format "full" (ya chuna hi
+   nahi), item wala sale bill. PC ki shart bhi yahi hai. */
+function shVoucher(no){
+  if(!shCompany() || (invFmtNow() && invFmtNow() !== "full")) return null;
+  var v = invVoucherFor(no);
+  if(!v || !(v.items || []).length || /purchase|freight/i.test(String(v.type||""))) return null;
+  return v;
+}
+function shName(no){ return "invoice-" + String(no||"bill").replace(/[^A-Za-z0-9]+/g,"-"); }
+/* SVG -> A4 JPEG -> PDF. Ek baar bana to yaad, taaki Share dabate hi khule
+   (iPhone der se bulaya share sheet rok deta hai). */
+var SH_PDF = {key:"", bytes:null, job:null};
+function shPdf(v){
+  if(!SH_LOADED) return shLoad().then(function(){ return shPdf(v); });
+  var r = shBill(v), key = r.svg.length + "|" + v.no + "|" + r.svg.slice(-4000);
+  if(SH_PDF.key === key && SH_PDF.job) return SH_PDF.job;
+  SH_PDF = {key:key, bytes:null, job:null};
+  var slot = SH_PDF;
+  slot.job = new Promise(function(ok, no){
+    var W = 1786, H = 2526;
+    var img = new Image();
+    var url = URL.createObjectURL(new Blob([r.svg.replace('width="100%"', 'width="'+W+'" height="'+H+'"')], {type:"image/svg+xml"}));
+    var draw = function(){
+      try{
+        var c = document.createElement("canvas"); c.width = W; c.height = H;
+        var g = c.getContext("2d");
+        g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.drawImage(img, 0, 0, W, H);
+        var jpg = c.toDataURL("image/jpeg", 0.92);
+        URL.revokeObjectURL(url);
+        slot.bytes = pdfAssemble(["q 595.28 0 0 841.89 0 0 cm /ImBill Do Q"], [{name:"ImBill", uri:jpg, w:W, h:H}]);
+        ok(slot.bytes);
+      }catch(e){ slot.job = null; no(e); }
+    };
+    /* Safari SVG ke andar ki tasveerein thoda baad me kholta hai */
+    img.onload = function(){ setTimeout(draw, 250); };
+    img.onerror = function(e){ slot.job = null; no(e); };
+    img.src = url;
+  });
+  slot.job.catch(function(){});
+  return slot.job;
+}
+function shSendPdf(bytes, no){
+  var name = shName(no) + ".pdf", file = null;
+  try{ file = new File([new Blob([bytes], {type:"application/pdf"})], name, {type:"application/pdf"}); }catch(e){}
+  if(file && navigator.canShare && navigator.canShare({files:[file]}) && navigator.share){
+    navigator.share({files:[file], title: "Invoice " + no}).catch(function(e){
+      if(e && e.name === "NotAllowedError") shareDownload(bytes, name);
+    });
+  } else shareDownload(bytes, name);
+}
+function shFailed(){
+  appNotice({tone:"err", title:"The company bill PDF could not be made", text:"Press Print on the company bill, or try again."});
+}
+function shShare(v){
+  var job = shPdf(v);
+  if(SH_PDF.bytes){ shSendPdf(SH_PDF.bytes, v.no); return; }
+  job.then(function(b){ shSendPdf(b, v.no); }).catch(shFailed);
+}
+function shPrintSheet(v){
+  if(!SH_LOADED) return shLoad().then(function(){ return shPrintSheet(v); });
+  var r = shBill(v);
+  shPdf(v);
+  openPrintSheet({
+    html: r.svg, maxW: "820px",
+    pageRule: '@page{size:A4 portrait;margin:0}',
+    printCss: '#prSheet .prPage svg{width:210mm!important;height:296mm!important}'
+      + '#prSheet *{-webkit-print-color-adjust:exact;print-color-adjust:exact}',
+    fileName: shName(v.no),
+    share: function(){ shShare(v); }
+  });
+  if(r.warn.length){
+    var m = document.getElementById("prMsg");
+    if(m){ m.textContent = r.warn.join(" "); m.style.display = "block"; }
+  }
+}
+/* bill screen par: kaun sa bill chhapega, aur badalne ka raasta */
+function billFormatLineHTML(no){
+  if(!shCompany()) return "";
+  var name = shVoucher(no) ? "Company bill (Spice House letterhead)"
+    : (invFmtNow() && invFmtNow() !== "full" ? invFmtLabel(invFmtNow()) : "");
+  if(!name) return "";
+  return '<div class="sub" style="margin:8px 2px 0">Print and Share use: <b>' + esc(name) + '</b> '
+    + '<button class="bill-sm" id="billFmt" type="button" style="display:inline-block;width:auto;flex:none;min-height:0;padding:4px 12px;margin-left:6px">Change</button></div>';
 }
 function invModelFor(no){
   var inv = (D && D.invoices) ? D.invoices : null;
@@ -11038,6 +11378,8 @@ function billActionsHTML(){
     + '<div id="billMsg"></div>';
 }
 function billActionsWire(no){
+  var f = document.getElementById("billFmt"); if(f) f.onclick = function(){ openInvFormat(); };
+  var sv = shVoucher(no); if(sv) shPdf(sv);
   var p = document.getElementById("billPrint"); if(p) p.onclick = function(){ openFullBill(no); };
   var s = document.getElementById("billShare"); if(s) s.onclick = function(){ shareInvoice(no); };
   var c = document.getElementById("invCompact"); if(c) c.onclick = function(){ openCompactBill(no); };
@@ -11161,6 +11503,8 @@ function openFullBillLocal(no){
   setTimeout(function(){ try{ URL.revokeObjectURL(url); }catch(e){} }, 60000);
 }
 function openFullBill(no){
+  var sv = shVoucher(no);
+  if(sv){ shPrintSheet(sv); return; }
   // 9:58pm: hosted page par /print/spice hota hi nahi (wo PC ka raasta hai),
   // isliye wahan 404 aata tha. Ab wahi A4 invoice yahin banti hai - wahi
   // invPdf jo share karta hai, koi doosra renderer nahi.
@@ -11354,6 +11698,8 @@ function openCompactBill(no){
 try{ window.__ledOut = { pdf: function(){ return (CUR_LED_TABLE && CUR_LED_TABLE.rows && CUR_LED_TABLE.rows.length) ? ledgerPdf(CUR_LED_TABLE) : null; } }; }catch(e){}
 try{ window.__billOut = { reminder: billReminderText, compact: openCompactBill, full: openFullBill, local: openFullBillLocal, pdf: function(no){ return invPdf(invModelFor(no), invProfileFor()); } }; }catch(e){}
 function shareInvoice(no){
+  var sv = shVoucher(no);
+  if(sv){ shShare(sv); return; }
   var m = invModelFor(no);
   var pr = invProfileFor();
   if(!m){ invMissing(no); return; }
@@ -11529,7 +11875,7 @@ function openBill(v){
     // 10:29pm: chaar button ki row nahi - ek menu. Heading ek row hai jo
     // khulti hai, aur uske andar chaar poori rows. Pehli baar band, uske baad
     // wahi haal jo pichhli baar chhoda tha.
-    h += billActionsHTML();
+    h += billActionsHTML() + billFormatLineHTML(v.no);
     setTimeout(function(){ billActionsWire(v.no); }, 0);
     h += '<div class="glass" style="margin-top:12px">';
     h += '<div class="kv"><span>Party</span><b>'+esc(v.party||"-")+'</b></div>';
@@ -12287,13 +12633,13 @@ try{
 function invFmtNow(){ return String((D && D.invoice_format) || ""); }
 function invFmtCompany(){ return String((D && D.invoice_company) || (D && D.company) || ""); }
 function invFmtLabel(f){
-  return f === "pre" ? "Pre-printed paper" : f === "blue" ? "Blue GST Invoice" : "Spice House full page";
+  return f === "pre" ? "Pre-printed paper" : f === "blue" ? "Blue GST Invoice" : (shCompany() ? "Company bill" : "Spice House full page");
 }
 function invFmtNoteText(){
   var cur = invFmtNow(), co = invFmtCompany();
   return cur
     ? "In force now: " + invFmtLabel(cur) + ". The PC shows the same choice."
-    : "No format chosen for " + (co || "this company") + " yet, so a bill prints the Spice House full page.";
+    : "No format chosen for " + (co || "this company") + " yet, so a bill prints the " + invFmtLabel("full") + ".";
 }
 function openInvFormat(){
   push("Invoice format", function(){
@@ -12306,7 +12652,7 @@ function openInvFormat(){
       + '<div class="cf-p">' + (co ? 'For ' + esc(co) + '. ' : '')
       + 'The same choice is used on the PC, so a bill prints the same way from either side. This changes how a bill is printed, nothing in your books.</div>'
       + '<div class="fmtrowp">'
-      + one("full", "Spice House full page", "Letterhead, address, GSTIN and FSSAI")
+      + one("full", shCompany() ? "Company bill" : "Spice House full page", shCompany() ? "Use the company bill - Spice House letterhead, QR and sign" : "Letterhead, address, GSTIN and FSSAI")
       + one("blue", "Blue GST Invoice", "Navy and gold design - the same details")
       + one("pre", "Pre-printed paper", "Your letterhead is on the paper - top blank, GSTIN and FSSAI still printed")
       + '</div>'
@@ -13057,7 +13403,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.365</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.366</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
