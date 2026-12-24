@@ -11027,13 +11027,26 @@ const SH_ART = {rules:'<rect x="61.0" y="134.4" width="297.4" height="10.1" fill
 var SH_IMG = {logo:'', qr:'', sign:'', forLine:''}, SH_PR = null, SH_LOADED = false, SH_LOADING = null;
 var SH_TYPE = 1.08;
 function shAsset(k){ return fetch('/api/spice/asset?name='+k,{cache:'no-store'}).then(function(r){return r.ok?r.blob():null;}).then(function(b){ if(!b) return ''; return new Promise(function(res){var fr=new FileReader();fr.onload=function(){res(String(fr.result));};fr.readAsDataURL(b);}); }).catch(function(){return '';}); }
-function shLoad(){ if(SH_LOADED) return Promise.resolve(SH_PR); if(SH_LOADING) return SH_LOADING; SH_LOADING = fetch('/api/spice/profile',{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){ SH_PR = j||{}; var ks=['logo','qr','sign','for']; return Promise.all(ks.map(function(k){ return (SH_PR['has_'+k] ? shAsset(k) : Promise.resolve('')); })).then(function(v){ SH_IMG.logo=v[0]||''; SH_IMG.qr=v[1]||''; SH_IMG.sign=v[2]||''; SH_IMG.forLine=v[3]||''; SH_LOADED=true; return SH_PR; }); }).catch(function(){ SH_PR=SH_PR||{}; SH_LOADED=true; return SH_PR; }); return SH_LOADING; }
+/* 1.370b: github.io wale phone page par /api/spice/profile hai hi nahi, isliye
+   bill bina letterhead, bank, QR aur sign ke ban raha tha. PC yahi sab
+   D.invoice_profile me (lock karke) bhejta hai - wahan se lo. */
+function shFromD(){ var p = D && D.invoice_profile; if(!p || typeof p !== 'object') return false;
+  SH_PR = {}; for(var k in p){ if(Object.prototype.hasOwnProperty.call(p,k)) SH_PR[k] = p[k]; }
+  SH_IMG.logo = p.logo||''; SH_IMG.qr = p.qr||''; SH_IMG.sign = p.sign||''; SH_IMG.forLine = p['for']||''; return true; }
+function shLoad(){ if(SH_LOADED) return Promise.resolve(SH_PR); if(SH_LOADING) return SH_LOADING;
+  if(typeof HOSTED !== 'undefined' && HOSTED && shFromD()){ SH_LOADED = true; return Promise.resolve(SH_PR); }
+  SH_LOADING = fetch('/api/spice/profile',{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){ SH_PR = j||{};
+    if(!(SH_PR.name||SH_PR.gstin||SH_PR.bank||SH_PR.ac_no||SH_PR.has_logo) && shFromD()){ SH_LOADED=true; return SH_PR; }
+    var ks=['logo','qr','sign','for']; return Promise.all(ks.map(function(k){ return (SH_PR['has_'+k] ? shAsset(k) : Promise.resolve('')); })).then(function(v){ SH_IMG.logo=v[0]||''; SH_IMG.qr=v[1]||''; SH_IMG.sign=v[2]||''; SH_IMG.forLine=v[3]||''; SH_LOADED=true; return SH_PR; }); }).catch(function(){ if(!shFromD()) SH_PR=SH_PR||{}; SH_LOADED=true; return SH_PR; }); return SH_LOADING; }
 function shHead(){ var pr=SH_PR||{}, o=[];
   if(SH_IMG.logo) o.push('<image href="'+SH_IMG.logo+'" x="61" y="28" width="122" height="64" preserveAspectRatio="xMinYMin meet"/>');
   var co=String(pr.name||'').trim(); if(co) o.push('<text x="196" y="68" font-family="Georgia,serif" font-size="26" font-weight="bold" fill="#000">'+esc(co)+'</text>');
-  if(pr.address||pr.phone1||pr.phone2||pr.email){ var rib=[pr.phone1,pr.phone2,pr.email].filter(Boolean).join('   ');
+  /* 1.370b: PC ke bill ki tarah pata aur phone upar daayein, neeche patti me email. */
+  var ad=String(pr.address||'').split(/\r?\n/), al=[]; ad.forEach(function(x){ var cur=''; String(x).split(/,\s*/).forEach(function(w,i,arr){ var t=w+(i<arr.length-1?',':''); if(cur && (cur+' '+t).length>28){ al.push(cur); cur=t; } else cur=(cur?cur+' ':'')+t; }); if(cur) al.push(cur); });
+  al=al.concat([pr.phone1,pr.phone2].filter(Boolean)); al.slice(0,6).forEach(function(t,i){ o.push('<text x="433" y="'+(42+i*13)+'" font-family="Arial,Helvetica,sans-serif" font-size="9.5" fill="#000">'+esc(t)+'</text>'); });
+  if(pr.address||pr.phone1||pr.phone2||pr.email){ var rib=pr.email?String(pr.email):[pr.phone1,pr.phone2].filter(Boolean).join('   ');
     o.push('<rect x="27" y="776.3" width="557.5" height="13.7" fill="#4a4a4a"/>');
-    if(rib) o.push('<text x="34" y="785.4" font-size="7.5" fill="#fff">'+esc(rib)+'</text>'); }
+    if(rib) o.push('<text x="305" y="785.4" font-size="8" fill="#fff" text-anchor="middle">'+esc(rib)+'</text>'); }
   return o.join(''); }
 const BRK_NAME_KEYS = ["VCHSalesmanName","MSVCHSalesman","Broker","Broker Name","BrokerName","Salesman","Salesman Name","SalesmanName","Dalal","Dalal Name"];
 function udfNorm(x){
@@ -11167,15 +11180,16 @@ function shBill(v){
   [["No. Of","Bags",78.6],["Item","Description",218],["HSN","Code",357.8],["GST","%",389],["Nett","Kgs.",420.3],["Rate","",465],["Gross","Amount",528]]
     .forEach(function(h){ T(h[2], h[1] ? 233.5 : 233.5, h[0], 8.3, BC); T(h[2], 245, h[1], 8.3, BC); });
 
+  /* 1.370b: PC ke bill ki tarah item upar se shuru - beech me nahi. */
   let y = 259, sub = 0;
-  if(items.length === 1) y = 340;
-  else if(items.length === 2) y = 320;
-  else if(items.length === 3) y = 300;
+  /* PC ne jo invoice model banaya (bori ki ginti, nett, rate) wahi chhapo. */
+  const mdl = invModelFor(v.no), mits = (mdl && mdl.items && mdl.items.length === items.length) ? mdl.items : null;
   const rate0 = String(billVal(v, "GST %") || "").replace(/[\s%]/g, "");
   const groups = {};
-  items.forEach(function(it){
+  items.forEach(function(it, idx){
     const one = items.length === 1;
-    const bags = (it.bags || []).length || (one ? (W.bag_count || 0) : 0);
+    const mit = mits ? mits[idx] : null;
+    const bags = (it.bags || []).length || (one ? (W.bag_count || (W.bags_line ? String(W.bags_line).split(/,\s*/).filter(Boolean).length : 0)) : 0);
     const rate = (it.gst === "" || it.gst == null) ? rate0 : String(it.gst);
     /* 1.369: jo Tally ne bheja wahi chhape - quantity apni jagah, wazan apni
        jagah, aur rate bina unit ke. Ek bill me BAG aur KGS dono ho sakte hain. */
@@ -11184,19 +11198,22 @@ function shBill(v){
     var qunit = ((qtxt.match(/[A-Za-z.]+/) || [""])[0] || "").toUpperCase();
     var qIsBag = /BAG|BORA|BORI|BOX|CTN|CARTON|PKT|PCS|NOS/.test(qunit);
     var qIsWt = /KG|KGS|KILO|GM|GMS|GRAM|TON|MT/.test(qunit);
-    var bagCell = qIsBag ? qnum : (qnum && !qIsWt ? qnum : (bags || ""));
-    var wtCell = qIsWt ? qnum : (one && W.nett ? W.nett : "");
+    /* 1.370b: bina unit wali quantity (908.20) bori nahi, wazan hai. Bori ki
+       ginti sirf bori wali unit, PC ka model ya wazan ki list se. */
+    var bagCell = (mit && mit.bags_count) ? mit.bags_count : (qIsBag ? qnum : (bags || ""));
+    var wtCell = (mit && mit.nett) ? mit.nett : (qIsBag ? (one && W.nett ? W.nett : "") : (qnum || (one && W.nett ? W.nett : "")));
     T(78.6, y, bagCell || "", 8.9, BC);  T(98, y, it.item, 8.9, {w:238});
     T(357.8, y, it.hsn, 7.8, {a:"middle", w:35});  T(389, y, rate ? rate + " %" : "", 8.9, BC);
     T(420.3, y, wtCell || "", 7.5, {a:"middle", w:33});
-    T(465, y, it.rate ? billNum2(it.rate) : "", 8.9, {a:"middle", w:52});
+    T(465, y, (mit && mit.rate) ? mit.rate : (it.rate ? billNum2(it.rate) : ""), 8.9, {a:"middle", w:52});
     T(561.7, y, billNum2(it.amount), 8.9, E);
     sub += Number(it.amount) || 0;
     const k = (it.hsn || "") + "|" + rate;
     groups[k] = groups[k] || {hsn:it.hsn || "", rate:num(rate), amt:0};
     groups[k].amt += Number(it.amount) || 0;
     const w = (it.bags || []).length ? it.bags.map(function(b){ return String(b && b.weight != null ? b.weight : b); })
-      : (one && W.bags_line ? String(W.bags_line).split(/,\s*/) : []);
+      : (one && W.bags_line ? String(W.bags_line).split(/,\s*/)
+      : ((mit && (mit.bags || []).length) ? mit.bags.map(function(b){ return String(b && b.weight != null ? b.weight : b); }) : []));
     if(w.length){
       const n = Math.ceil(w.length / 6);
       out.push('<rect x="103.3" y="' + (y + 1.5) + '" width="177" height="' + (n * 9.7) + '" fill="#ededed"/>');
