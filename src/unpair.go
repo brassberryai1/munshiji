@@ -1,6 +1,6 @@
 package main
 
-// 1.356: "Remove this phone" - ek button jo asli kaam karta hai. Phone ki
+// 1.357: "Remove this phone" - ek button jo asli kaam karta hai. Phone ki
 // chaabi badal jaati hai, isliye purane phone ki bheji hui band entries is PC
 // par khulti hi nahi, aur jo code yaad rakhe gaye the wo bhi saaf ho jaate hain.
 // Naya phone ek baar code type karke judta hai - wahi ek baar jo aaj bhi karna
@@ -21,9 +21,10 @@ func unpairPhone() (string, error) {
 	st.settings.SyncKey = base64.StdEncoding.EncodeToString(b)
 	// purane code yaad nahi rakhe jaate: unse koi purani entry khul nahi sakti.
 	st.settings.PairCodes = nil
-	code := st.settings.PairCode
-	if len(code) < 8 {
-		code = genPairCode()
+	// 1.357: naya code bhi. Sirf chaabi badalna kaafi nahi - jo aadmi code dekh
+	// chuka hai wo dobara jud sakta tha. Ab phone hatane par screen par bhi
+	// naya code aata hai, isliye agla phone naya code padh kar judta hai.
+	if code := genPairCode(); code != "" {
 		st.settings.PairCode = code
 	}
 	saveSettingsFile(st.settings)

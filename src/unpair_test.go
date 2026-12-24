@@ -9,6 +9,7 @@ import "testing"
 func TestRemovingThePhoneLocksOutTheOldOne(t *testing.T) {
 	harkSetup(t)
 	oldKey := phoneSyncKey()
+	oldShown := phoneCode()
 	// purane phone ne is code se ek entry band ki
 	oldCode := pairCode() // the code the phone was paired with
 	blob := sealForTest(t, oldCode, `{"id":"old-entry","party":"X","amount":10}`)
@@ -23,5 +24,10 @@ func TestRemovingThePhoneLocksOutTheOldOne(t *testing.T) {
 	}
 	if _, err := decryptPairBlob(blob); err == nil {
 		t.Fatalf("an entry sealed by the removed phone still opens after removal")
+	}
+	// 1.357: the code on screen changes as well, so a person who saw the old
+	// one cannot pair a phone with it.
+	if phoneCode() == oldShown {
+		t.Fatalf("the code on screen did not change after removing the phone")
 	}
 }
