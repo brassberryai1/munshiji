@@ -1,8 +1,8 @@
 {
- "version": "1.370",
+ "version": "1.372",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.370.exe",
- "sha256": "a458c6742c37d51a06a4b2e87b1d35947050fadb0db956bef914e2e6353b3ad2",
- "size": 14230528,
- "notes": "1.370: a new \"Aaj ka haal\" card on the PC dashboard and the phone home shows today's sales, money received and paid, and this month against last month. A \"Next 30 days\" card shows money due to come in and go out from Tally's bill due dates. A normal sync now re-reads from the 1st of last month, so a backdated, changed or deleted entry shows up without a full sync, and auto sync runs a full sync once a week. Settings opens one tile at a time. Everything from 1.368 and 1.369 (company list, letterhead kept on rename, larger bill type, bill quantity in bags or kilos) is kept."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.372.exe",
+ "sha256": "561cbefb81de86fdd8d928bbd6ac282053574d5d1e3aee262d36e295fd1fcec6",
+ "size": 14952960,
+ "notes": "Invoice: new letterhead and branding, a UPI QR code, and a new bank and signature footer. Bags, weight and rate now come from the PC invoice model. The Today and Next 30 days cards are removed from the dashboard."
 }
