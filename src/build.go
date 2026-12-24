@@ -6,7 +6,7 @@ package main
 var BuildTag = "dev"
 
 // Version do hisson me: 1.<build number>. Teesra hissa nahi.
-var AppVersion = "1.364"
+var AppVersion = "1.365"
 
 // PROBE_VOUCHER_NO: 1.59 - khaali. Settings ka probe ab data ka sabse naya
 // voucher leta hai. Ek fixed number jo uski books me hi na ho, aisa control

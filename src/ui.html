@@ -15873,5 +15873,35 @@ html[data-warm][data-mode] #rail #railExit{color:#fff!important}
   function run(){ tiles(); rail(); exit(); }
   run(); setTimeout(run,800); setTimeout(run,2500); setInterval(run,5000);
 })();</script>
+<script>(function(){
+  var from = document.getElementById("fromDate"), to = document.getElementById("toDate");
+  if(!from || !to) return;
+  var now = new Date(), cur = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+  var lab = document.createElement("label"); lab.className = "muted"; lab.textContent = "Year ";
+  var sel = document.createElement("select"); sel.className = "input"; sel.style.width = "150px";
+  sel.add(new Option("Custom dates", ""));
+  for(var y = cur; y >= cur - 9; y--) sel.add(new Option("FY " + y + "-" + String((y+1) % 100).padStart(2,"0"), y));
+  lab.appendChild(sel);
+  from.parentNode.parentNode.insertBefore(lab, from.parentNode);
+  function show(){
+    if(document.activeElement === sel) return;
+    var y = String(from.value).slice(0,4);
+    sel.value = (from.value === y + "-04-01" && to.value === (+y + 1) + "-03-31") ? y : "";
+  }
+  sel.onchange = function(){
+    var y = +sel.value;
+    if(!y) return;
+    sel.blur();
+    var name = document.getElementById("companySel").value;
+    if(!name){ alert("Company is not loaded yet. Open it in Tally and check the connection first."); show(); return; }
+    if(document.getElementById("syncBtn").disabled){ alert("A sync is already running. Choose the year after it finishes."); show(); return; }
+    if(!confirm("Sync " + name + " for " + sel.options[sel.selectedIndex].text + " from Tally now?\nThe data shown in the app will change to this year.")){ show(); return; }
+    from.value = y + "-04-01"; to.value = (y + 1) + "-03-31";
+    periodAuto = (y === cur);
+    saveSettings();
+    startSync("full");
+  };
+  show(); setInterval(show, 1000);
+})();</script>
 </body>
 </html>
