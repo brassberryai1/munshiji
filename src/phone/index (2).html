@@ -965,7 +965,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.353 -->
+<!-- BUILD:1.355 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1341,7 +1341,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.353";                       // is page ka apna build
+var BUILD = "1.355";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -2609,8 +2609,8 @@ function openConnect(){
   push(title, function(){
     var h = '<div class="glass" style="padding:14px 16px">';
     if(SERVED){
-      h += '<div style="font-size:.9rem;line-height:1.6">This page came from your own PC, so the address is already right. On the PC, open Munimji and look at the Phone card: it shows a 4 digit code. Type that code here once.</div>';
-      h += '<input class="input" id="pcCode" inputmode="numeric" placeholder="4 digit code" style="width:100%;margin-top:12px" value="'+(PC && PC.code? esc(PC.code) : "")+'">';
+      h += '<div style="font-size:.9rem;line-height:1.6">This page came from your own PC, so the address is already right. On the PC, open Munimji and look at the Phone card: it shows the code for this phone. Type that code here once.</div>';
+      h += '<input class="input" id="pcCode" inputmode="text" autocapitalize="none" placeholder="code from the PC" style="width:100%;margin-top:12px" value="'+(PC && PC.code? esc(PC.code) : "")+'">';
     } else {
       h += '<div style="font-size:.9rem;line-height:1.6">On the PC, open Munimji and look at the Phone card. It shows one line, like <b>192.168.1.5&nbsp;&nbsp;4821</b>. Type that line here once. After this the phone gets the data by itself.</div>';
       h += '<input class="input" id="pcLine" placeholder="192.168.1.5  4821" style="width:100%;margin-top:12px" value="'+(PC? esc(PC.host+"  "+PC.code) : "")+'">';
@@ -2625,8 +2625,10 @@ function openConnect(){
       var msg = document.getElementById("pcMsg");
       var go = document.getElementById("pcGo");
       if(SERVED && go) go.onclick = function(){
-        var code = (document.getElementById("pcCode").value || "").replace(/\D/g, "");
-        if(code.length !== 4){ msg.textContent = "The code is the 4 digits shown on the PC."; return; }
+        // 1.354: code ab akshar bhi rakhta hai (8 akshar, crypto/rand se) - pehle
+        // yahan sirf ank bache the, isliye sahi code bhi khaali ho jaata tha.
+        var code = (document.getElementById("pcCode").value || "").replace(/[^A-Za-z0-9]/g, "");
+        if(code.length < 4){ msg.textContent = "The code is the one shown on the PC."; return; }
         msg.textContent = "Checking...";
         savePC({host: SERVED_HOST, port: SERVED_PORT, code: code});
         pullFromPC(false).then(function(ok){
@@ -2648,7 +2650,7 @@ function openConnect(){
         var host = ipm[1];
         var port = ipm[2] ? parseInt(ipm[2], 10) : 0;
         var code = codes.length ? codes[codes.length - 1] : "";
-        if(!code){ msg.textContent = "The line must end with the 4 digit code from the PC."; return; }
+        if(!code){ msg.textContent = "The line must end with the code from the PC."; return; }
         msg.textContent = "Looking for the PC...";
         findPC(host, port).then(function(found){
           found.code = code;
@@ -3127,7 +3129,7 @@ function entryLines(e){
   return out;
 }
 // 1.95: PC ne entry rad ki ho to kaaran yahan dikhta hai. Phone apni bheji
-// entries ka haal PC se poochhta hai (wahi 4-digit code).
+// entries ka haal PC se poochhta hai (wahi code jo PC dikhata hai).
 var ENTRY_STATUS = {};
 try{ ENTRY_STATUS = JSON.parse(localStorage.getItem("hisab_entry_status")||"{}")||{}; }catch(e){ ENTRY_STATUS={}; }
 function saveEntryStatus(){ try{ localStorage.setItem("hisab_entry_status", JSON.stringify(ENTRY_STATUS)); }catch(e){} }
@@ -3577,7 +3579,7 @@ function bookAmount(def){
   if(def.special === "parties") return (b.party_balances||[]).length + " parties";
   if(def.special === "types") return (b.type_counts||[]).length + " types";
   if(def.id === "day") return (t.count||0) + " vouchers";
-  if(def.id === "sales") return inr(t.sales);
+  if(def.id === "sales"){ var sg = b.sales_incl_gst; return sg ? (inr(sg.amount) + " " + sg.label) : inr(t.sales); }
   if(def.id === "purch") return inr(t.purchase);
   if(def.id === "bank") return inr((t.bank_receipt||0) + (t.payment||0));
   return "";
@@ -3759,7 +3761,7 @@ function renderNotConnected(){
   h += '<div class="glass" style="padding:14px 16px;font-size:.9rem;line-height:1.75">'+
        '1. Open <b>Munimji</b> on the Tally PC and leave it open.<br>'+
        '2. Keep the phone and the PC on the same WiFi.<br>'+
-       (SERVED ? '3. Type the 4 digit code the PC shows.' : '3. Type the line the PC shows: the address, then the 4 digit code.')+
+       (SERVED ? '3. Type the code the PC shows.' : '3. Type the line the PC shows: the address, then the code.')+
        '</div>';
   h += '<div class="actions"><button class="btn primary" id="ncGo">Connect to my PC</button></div>';
   h += '<div class="section-h">Already have a data file?</div>';
@@ -3777,10 +3779,15 @@ function homeHero(){
   }
   // Jo figure Tally ke rows se juda hai wahi bada dikhta hai. Jo nahi aaya,
   // uske liye card hi nahi banta - khaali 0 nahi.
-  var sales = hasRows(D.sales_monthly) ? sum(D.sales_monthly) : (typeof t.sales_mtd === "number" ? t.sales_mtd : null);
-  var salesSub = hasRows(D.sales_monthly)
-    ? (D.sales_monthly.length + (D.sales_monthly.length === 1 ? " month" : " months") + " in this sync")
-    : (typeof t.sales_mtd === "number" ? "this month" : "");
+  /* 1.354: PC aur phone ek hi field se Sales dikhate hain - server ka
+     sales_incl_gst - aur label bhi wahi jo server bhejta hai. */
+  var sg = (booksData() && booksData().sales_incl_gst) || null;
+  var sales = sg ? sg.amount : (hasRows(D.sales_monthly) ? sum(D.sales_monthly) : (typeof t.sales_mtd === "number" ? t.sales_mtd : null));
+  var salesSub = sg
+    ? ((sg.bills||0) + ((sg.bills||0) === 1 ? " bill" : " bills") + " · " + sg.label)
+    : (hasRows(D.sales_monthly)
+      ? (D.sales_monthly.length + (D.sales_monthly.length === 1 ? " month" : " months") + " in this sync")
+      : (typeof t.sales_mtd === "number" ? "this month" : ""));
   var coll = (D.debtors && typeof D.debtors.total === "number") ? D.debtors.total
            : (typeof t.receivables === "number" ? t.receivables : null);
   // 1.112: bade cards ab neeche ke tiles me hain - yahan dohra nahi.
@@ -6402,8 +6409,14 @@ function renderHomeAtelier(){
   var fC = figParts(Math.abs(bkSgn)), bkSide = sideWord(bkSgn);
   var fS = figParts(netSales), fR = figParts(nOf(rec.total)), fP = figParts(nOf(pay.total));
   h += '<div class="at-tiles">';
+  // 1.354: Sales wahi figure jo PC par hai - server ka sales_incl_gst, aur label
+  // bhi wahi. Pehle phone yahan net sales (GST ke bina) dikhata tha, isliye do
+  // screen par do rakam dikhti thin.
+  var sgHead = (booksData() && booksData().sales_incl_gst) || null;
+  var headSales = sgHead ? sgHead.amount : netSales;
+  var headSalesLabel = sgHead ? sgHead.label : "before GST";
   h += '<div class="at-tile t1" data-atgo="sales"><div class="ic">'+atIcon("sales")+'</div><div class="lb">Sales</div>'
-     + '<div class="vv">'+figTap(netSales, "", netSales < 0)+'</div><div class="ba">before GST</div></div>';
+     + '<div class="vv">'+figTap(headSales, "", headSales < 0)+'</div><div class="ba">'+esc(headSalesLabel)+'</div></div>';
   h += '<div class="at-tile t2" data-atgo="recv"><div class="ic">'+atIcon("recv")+'</div><div class="lb">Receivables</div>'
      + '<div class="vv">'+figTap(nOf(rec.total))+'</div><div class="ba">customers owe you, as in Tally</div></div>';
   h += '<div class="at-tile t3" data-atgo="bank"><div class="ic">'+atIcon("cash")+'</div><div class="lb">Bank and cash</div>'
@@ -13017,7 +13030,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.353</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.355</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
