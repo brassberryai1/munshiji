@@ -1,8 +1,8 @@
 {
- "version": "1.373",
+ "version": "1.374",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.373.exe",
- "sha256": "8216746d2469c0fe7302a15c67cbae5e26b492819aa71539de50a205f24f90bf",
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.374.exe",
+ "sha256": "f145978c43a9a43cf771af92a816fbdcad27b5035dca45ec81e44e7f6e2f46ff",
  "size": 15293440,
- "notes": "The app opens with a short logo animation on a black screen, then the Munimji cover; tap the logo to skip it. Two new looks join the theme list: Graphite 3D and Emerald 3D. A round + button on every screen opens a new entry. The read-only note is removed from the foot of the page and from the Home screens."
+ "notes": "The round + button now sits clear of the line at the foot of the page, so the last row of text is never hidden behind it, and the page scrolls a little further at the bottom."
 }
