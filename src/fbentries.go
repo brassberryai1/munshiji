@@ -91,6 +91,17 @@ func fbDocID(name string) string {
 // jabki entry cloud me thi. Ab poora collection page-dar-page padha jaata
 // hai, aur jitne documents dekhe wo ginti bhi wapas aati hai.
 func fbListPending(tok, project string) ([]fbDoc, error) {
+	// 1.355: pehle poora collection padha jaata tha - har 30 second me 3,600
+	// documents tak, chahe ek bhi entry waiting na ho. Ab Firestore se seedha
+	// wahi documents maange jaate hain jo abhi pending hain: quota sirf unhi ka
+	// lagta hai. Query fail ho (index, purana server) to neeche wala poora
+	// raasta waise hi chalta hai - kuch bhi chhoota nahi.
+	if docs, seen, err := fbQueryPending(tok, project); err == nil {
+		rxSeenSet(seen)
+		return docs, nil
+	} else {
+		logSync("Cloud: the pending-only query did not work (" + err.Error() + "), so the whole list was read instead")
+	}
 	keep := []fbDoc{}
 	token := ""
 	seen := 0
@@ -412,4 +423,47 @@ func plural2(n int, one, many string) string {
 		return one
 	}
 	return many
+}
+
+// fbQueryPending: sirf wo documents jo abhi pending hain (pending, edit_pending,
+// delete_pending). Ye ek hi request hai, koi page nahi, aur jo nahi mila uska
+// koi read nahi.
+func fbQueryPending(tok, project string) ([]fbDoc, int, error) {
+	q := `{"structuredQuery":{"from":[{"collectionId":"entries"}],` +
+		`"where":{"fieldFilter":{"field":{"fieldPath":"status"},"op":"IN",` +
+		`"value":{"arrayValue":{"values":[{"stringValue":"pending"},{"stringValue":"edit_pending"},{"stringValue":"delete_pending"}]}}}},` +
+		`"limit":300}}`
+	// wahi base jo list ka raasta use karta hai (test rig isse badalta hai)
+	u := FirestoreAPI + "/projects/" + url.PathEscape(project) + "/databases/(default)/documents:runQuery"
+	req, err := http.NewRequest("POST", u, strings.NewReader(q))
+	if err != nil {
+		return nil, 0, err
+	}
+	req.Header.Set("Authorization", "Bearer "+tok)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := (&http.Client{Timeout: 30 * time.Second}).Do(req)
+	if err != nil {
+		return nil, 0, fmt.Errorf("the cloud could not be reached: %v", err)
+	}
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	resp.Body.Close()
+	if resp.StatusCode/100 != 2 {
+		return nil, 0, fmt.Errorf("the pending-only query was refused: %s", strings.TrimSpace(string(b)))
+	}
+	var rows []struct {
+		Document *fbDoc `json:"document"`
+	}
+	if err := json.Unmarshal(b, &rows); err != nil {
+		return nil, 0, fmt.Errorf("the cloud sent something unexpected")
+	}
+	keep := []fbDoc{}
+	seen := 0
+	for _, r := range rows {
+		if r.Document == nil {
+			continue // a readTime-only row: the query matched nothing more
+		}
+		seen++
+		keep = append(keep, *r.Document)
+	}
+	return keep, seen, nil
 }
