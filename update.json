@@ -1,8 +1,8 @@
 {
- "version": "1.376",
+ "version": "1.377",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.376.exe",
- "sha256": "37b530d1cefed1f06c7b5b1f89686acc01d61c4c61863b705c94a2d51a7e8905",
- "size": 15296512,
- "notes": "The phone page now waits for the sign-in check to finish before it reads your books. Before, the read could go out while the sign-in was still being restored, and a refusal at that moment showed the not-allowed card even though the sign-in was fine. If the sign-in finishes later, the page reads the books again by itself, so the figures arrive without a card in between. A refusal that survives a fresh sign-in still shows its own message."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.377.exe",
+ "sha256": "79ab368b0f3989aae814dd413a3f7aae52563bbcaba0793d3faa63784ec317e3",
+ "size": 15297024,
+ "notes": "The sign-in now opens a Google sign-in window from the hosted page instead of sending the whole page to Google and back. On github.io the return trip could land on a page that had lost the answer, which left the page signed out again. A home-screen app still goes the redirect way, because no window can open there, and a blocked window falls back to it too. The Google account chooser now opens on the owner's account instead of listing every account on the phone."
 }

@@ -967,7 +967,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.376 -->
+<!-- BUILD:1.377 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1343,7 +1343,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.376";                       // is page ka apna build
+var BUILD = "1.377";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -1783,10 +1783,17 @@ function fbSignIn(){
     var auth = fbAuthObj();
     return fbPersist(auth).then(function(){
       var prov = new window.firebase.auth.GoogleAuthProvider();
-      prov.setCustomParameters({prompt:"select_account"});
-      /* Hosted (GitHub Pages) par popup pehle hi nahi kholte: redirect seedha
-         kaam karta hai - normal tab me bhi aur home screen se bhi. */
-      if(HOSTED){
+      /* 1.377: phone me kai Google account hain, isliye chooser har baar khulta
+         hai aur sahi account dhoondhna padta hai. login_hint usi account par
+         chooser khol deta hai - chunna phir bhi aapka hi hai. */
+      prov.setCustomParameters({prompt:"select_account", login_hint:"brassberry@gmail.com"});
+      /* 1.377: hosted page par bhi pehle popup. github.io par authDomain
+         doosri site ka hai, aur Chrome storage ko site ke hisaab se alag rakhta
+         hai - redirect se lautne par uska jawab kho jaata hai aur page khaali
+         haath reh jaata hai. Popup apna jawab seedha is page ko deta hai, isliye
+         woh is mod me chalta hai. Redirect sirf home screen app me (wahan popup
+         khulta hi nahi) - aur popup ruk jaane par fallback neeche hai. */
+      if(HOSTED && isStandalone()){
         return auth.signInWithRedirect(prov).then(function(){
           FBC.state = "redirecting"; draw(); return false;
         });
@@ -13612,7 +13619,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.376</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.377</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
