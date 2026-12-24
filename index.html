@@ -744,7 +744,7 @@ body.th-dark .seg2{background:rgba(255,255,255,.06)!important}
 #tabbar{
   position:fixed!important;left:0!important;right:0!important;bottom:0!important;
   height:76px!important;padding:8px 10px calc(8px + env(safe-area-inset-bottom))!important;
-  display:grid!important;grid-template-columns:repeat(4,1fr)!important;gap:4px!important;
+  display:grid!important;grid-template-columns:repeat(5,1fr)!important;gap:4px!important;
   background:linear-gradient(180deg,var(--ph-navy1),var(--ph-navy2))!important;
   border:0!important;border-radius:22px 22px 0 0!important;
   box-shadow:0 -8px 24px -12px rgba(11,18,38,.55),inset 0 1px 0 rgba(255,255,255,.12)!important;z-index:60!important;
@@ -961,14 +961,13 @@ setTimeout(function(){
 </script>
 
 <div id="logoIntro" style="position:fixed;inset:0;z-index:100000;background:#050505;display:flex;align-items:center;justify-content:center;transition:opacity .35s"><img src="intro.webp" alt="" style="width:100%;max-width:640px;-webkit-mask-image:radial-gradient(closest-side,#000 80%,transparent);mask-image:radial-gradient(closest-side,#000 80%,transparent)"></div>
-<button id="quickPlus" type="button" aria-label="New entry">+</button>
 <div id="coverSplash"><img src="cover.jpg" alt="">
   <div class="ldbox"><div class="ldwrap">
     <img class="ldtrack" src="splash-track.png" alt="">
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.383 -->
+<!-- BUILD:1.384 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1102,8 +1101,11 @@ body{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
 footer{padding-bottom:calc(132px + env(safe-area-inset-bottom))}
 #tabbar.dock{position:fixed;left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));border-radius:20px;
   padding:0;background:#fff;border:1px solid rgba(28,40,34,.10);box-shadow:0 10px 26px rgba(20,40,30,.14);
-  display:grid;grid-template-columns:1.55fr .82fr 62px .82fr .82fr;align-items:center;overflow:visible;
+  display:grid;grid-template-columns:1fr 1fr 58px 1fr 1fr;align-items:center;overflow:visible;
   grid-template-rows:46px;height:52px;z-index:30}
+/* 1.384: paanch slot - label chhota hone par bhi kata na jaye */
+#tabbar.dock button{min-width:0}
+#tabbar.dock button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #tabbar.dock .ind{position:absolute;top:0;height:3px;border-radius:0 0 3px 3px;background:#1D4ED8;
   transition:left .38s cubic-bezier(.2,.8,.2,1), width .38s cubic-bezier(.2,.8,.2,1)}
 #tabbar.dock button{background:none;border:0;font-family:inherit;cursor:pointer;height:46px;display:flex;
@@ -1344,7 +1346,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.383";                       // is page ka apna build
+var BUILD = "1.384";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -2962,6 +2964,7 @@ if(_pc) _pc.onclick = function(){ navGo("profile"); };
 document.getElementById("tabbar").addEventListener("click", function(e){
   var b = e.target && e.target.closest ? e.target.closest("button[data-t]") : null;
   if(!b) return;
+  if(b.dataset.t === "add"){ openNewSheet(); return; }
   navGo(b.dataset.t);
 });
 
@@ -5858,11 +5861,17 @@ function openInvoiceEntry(kind){
     return /duties|tax|indirect|direct/.test(g) || /round/i.test(l.name);
   });
   var roundLedger = allLedgerList().filter(function(l){ return /round/i.test(l.name); })[0] || null;
-  var S = {items:[{item:"",qty:"",unit:"",rate:"",amount:""}], charges:[], round:!!roundLedger};
+  var S = {mode:"item", items:[{item:"",qty:"",unit:"",rate:"",amount:"",bags:""}], charges:[], round:!!roundLedger};
   var today = todayLocal();
   push(T + " invoice", function(){
     var h = '<div class="glass vform" style="padding:14px 16px">';
     h += '<div class="vhead"><b>'+T+'</b><span>'+(isSale?'Bill to the party, items out':'Supplier\'s bill, items in')+'</span></div>';
+    /* 1.384: TallyPrime ka wahi teen raasta - item, accounting, voucher */
+    h += '<div class="ivmode" id="ivMode">'
+      + '<button type="button" class="ivm on" data-ivm="item">Item</button>'
+      + '<button type="button" class="ivm" data-ivm="accounting">Accounting</button>'
+      + '<button type="button" class="ivm" data-ivm="voucher">Voucher</button></div>';
+    h += '<div class="muted small" id="ivModeNote" style="margin:-6px 0 10px">Item invoice: stock items, bags and weight, GST.</div>';
     h += '<div class="vrow2"><div><label class="f">Date</label><input class="input" type="date" id="ivDate" value="'+today+'"></div>'
       + '<div><label class="f">'+(isSale?'Bill no. (optional)':'Supplier invoice no.')+'</label><input class="input" id="ivNo" spellcheck="false" autocomplete="off"></div></div>';
     h += '<label class="f">Party A/c name</label><input class="input" id="ivParty" autocomplete="off" spellcheck="false" placeholder="Type to search: party, cash or bank">'
@@ -5880,6 +5889,28 @@ function openInvoiceEntry(kind){
       h += '<label class="vchk"><input type="checkbox" id="ivRound" checked> Round off to the rupee <span>('+esc(roundLedger.name)+')</span></label>';
     }
     h += '<div class="vtot" id="ivTot"></div>';
+    /* 1.384: mockup ke chhote hisse - jo bharne hain bharo, warna band rehne do */
+    function sec(id, title, fields){
+      var x = '<details class="ivsec" id="ivSec-'+id+'"><summary>+ '+title+'</summary>';
+      fields.forEach(function(f){
+        x += '<label class="f">'+esc(f[1])+'</label><input class="input" id="iv'+id+'_'+f[0]+'" autocomplete="off" spellcheck="false"'
+          + (f[2]?' type="'+f[2]+'"':'') + '>';
+      });
+      return x + '</details>';
+    }
+    h += '<div class="ivpchips">';
+    h += '<button type="button" class="ivpchip" data-ivsec="buyer">+ Buyer</button>';
+    h += '<button type="button" class="ivpchip" data-ivsec="despatch">+ Despatch</button>';
+    h += '<button type="button" class="ivpchip" data-ivsec="eway">+ E-Way</button>';
+    if(isSale) h += '<button type="button" class="ivpchip" data-ivsec="order">+ Order</button>';
+    else h += '<button type="button" class="ivpchip" data-ivsec="billref">+ Bill Ref</button>';
+    h += '</div>';
+    h += sec('buyer','Buyer',[['name','Name'],['address','Address'],['city','City'],['state','State'],['gstin','GSTIN']]);
+    h += sec('despatch','Despatch',[['doc','Doc no.'],['through','Through'],['destination','Destination'],['lr','L.R. no.']]);
+    h += sec('eway','E-Way',[['no','E-way bill no.'],['date','Date','date']]);
+    if(isSale) h += sec('order','Order',[['no','Order no.'],['date','Date','date']]);
+    else h += sec('billref','Bill Ref',[['type','Type (New Ref / Agst Ref)'],['due','Due date','date']]);
+    h += '<div class="ivbar" id="ivBar"></div>';
     h += '<label class="f">Narration (optional)</label><input class="input" id="ivNar">';
     h += '<div class="actions" style="margin-bottom:76px"><button class="btn primary" id="ivSave">Save '+T+'</button></div>';
     h += '<div class="note">This goes to the PC with every line. Nothing from this phone is written into Tally.</div>';
@@ -5916,6 +5947,16 @@ function openInvoiceEntry(kind){
     if(t.round) h += '<div><span>Round off</span><b>'+inr(t.round)+'</b></div>';
     h += '<div class="g"><span>Bill total</span><b>'+inr(t.grand)+'</b></div>';
     el.innerHTML = h;
+    /* 1.384: mockup ki neeche wali patti - Net, GST (purchase par ITC), TOTAL */
+    var gstAmt = 0;
+    S.charges.forEach(function(c){ if(/gst/i.test(c.ledger||"")) gstAmt += chargeAmt(c); });
+    var bar = document.getElementById("ivBar");
+    if(bar){
+      var net = n2(t.items - gstAmt >= 0 ? t.items : t.items);
+      bar.innerHTML = '<div>Net <b>'+inr(net)+'</b></div>'
+        + '<div>'+(isSale?'GST':'ITC')+' <b>'+inr(n2(gstAmt))+'</b></div>'
+        + '<div>TOTAL <b>'+inr(t.grand)+'</b></div>';
+    }
     S.charges.forEach(function(c, i){
       var a = document.querySelector('[data-cam="'+i+'"]');
       if(a && c.pct !== "" && c.pct != null && document.activeElement !== a) a.value = amt2(chargeAmt(c));
@@ -5930,6 +5971,8 @@ function openInvoiceEntry(kind){
         + '<div class="picklist" data-itp="'+i+'"></div>'
         + '<div class="vline-n"><input class="input" data-iq="'+i+'" type="number" inputmode="decimal" placeholder="Qty" value="'+esc(r.qty)+'">'
         + '<span class="vunit">'+esc(r.unit||"")+'</span>'
+        + '<input class="input" data-ib="'+i+'" type="number" inputmode="decimal" placeholder="Bags" value="'+esc(r.bags==null?"":r.bags)+'">'
+        + '<input class="input" data-ig="'+i+'" type="number" inputmode="decimal" placeholder="GST %" value="'+esc(r.gst==null?"":r.gst)+'">'
         + '<input class="input" data-ir="'+i+'" type="number" inputmode="decimal" placeholder="Rate" value="'+esc(r.rate)+'">'
         + '<input class="input" data-ia="'+i+'" type="number" inputmode="decimal" placeholder="Amount" value="'+esc(r.amount)+'"></div>'
         + '</div>';
@@ -5943,6 +5986,9 @@ function openInvoiceEntry(kind){
       }, "Tally has not sent stock items to this phone. Type the item name as it is in Tally.");
       inp.addEventListener("input", function(){ r.item = inp.value; });
       var q = host.querySelector('[data-iq="'+i+'"]'), rt = host.querySelector('[data-ir="'+i+'"]'), am = host.querySelector('[data-ia="'+i+'"]');
+      var bg = host.querySelector('[data-ib="'+i+'"]'), gs = host.querySelector('[data-ig="'+i+'"]');
+      if(bg) bg.oninput = function(){ r.bags = bg.value; paintTot(); };
+      if(gs) gs.oninput = function(){ r.gst = gs.value; paintTot(); };
       q.oninput = function(){ r.qty = q.value; recalcLine(i); am.value = r.amount; paintTot(); };
       rt.oninput = function(){ r.rate = rt.value; recalcLine(i); am.value = r.amount; paintTot(); };
       am.oninput = function(){
@@ -6005,7 +6051,36 @@ function openInvoiceEntry(kind){
   };
   var rb = document.getElementById("ivRound");
   if(rb) rb.onchange = function(){ S.round = rb.checked; paintTot(); };
-  paintItems(); paintCharges(); paintTot();
+  /* 1.384: mode badalne par sirf wahi hisse dikhte hain jo us raaste me hain */
+  var MODE_NOTE = {item:"Item invoice: stock items, bags and weight, GST.",
+                   accounting:"Accounting invoice: party plus expense or service ledgers, no stock items.",
+                   voucher:"As voucher: Dr and Cr lines, for entries the other two do not fit."};
+  function applyMode(){
+    var m = S.mode;
+    var note = document.getElementById("ivModeNote"); if(note) note.textContent = MODE_NOTE[m];
+    var itemsHost = document.getElementById("ivItems"), addItem = document.getElementById("ivAddItem");
+    var showItems = (m === "item");
+    if(itemsHost) itemsHost.style.display = showItems ? "" : "none";
+    if(addItem) addItem.style.display = showItems ? "" : "none";
+    var secs = document.querySelectorAll('[data-ivm]');
+    for(var i=0;i<secs.length;i++) secs[i].className = "ivm" + (secs[i].getAttribute("data-ivm")===m ? " on" : "");
+    paintTot();
+  }
+  var modeBtns = document.querySelectorAll('[data-ivm]');
+  for(var mi=0; mi<modeBtns.length; mi++){
+    modeBtns[mi].onclick = function(){ S.mode = this.getAttribute("data-ivm"); applyMode(); };
+  }
+  var chips = document.querySelectorAll('[data-ivsec]');
+  for(var ci=0; ci<chips.length; ci++){
+    chips[ci].onclick = function(){
+      var d = document.getElementById("ivSec-" + this.getAttribute("data-ivsec"));
+      if(!d) return;
+      d.open = !d.open;
+      this.className = "ivpchip" + (d.open ? " on" : "");
+      if(d.open) d.scrollIntoView({block:"nearest"});
+    };
+  }
+  paintItems(); paintCharges(); paintTot(); applyMode();
 
   document.getElementById("ivSave").onclick = function(){
     var date = document.getElementById("ivDate").value;
@@ -6051,6 +6126,24 @@ function openInvoiceEntry(kind){
     var e = baseEntry(kind, date, party.name, t.grand, nar);
     e.form = "invoice";
     e.bill_no = billNo; e.ledger = head.name; e.items = lines; e.charges = charges; e.round_off = t.round;
+    /* 1.384: mockup aur spec ke naye khaane - PC inhe padhta hai, purane field waise hi
+       rehte hain taaki jo aaj chalta hai wo bhi chalta rahe. */
+    e.mode = S.mode || "item";
+    e.party_gstin = String(party.gstin || party.GSTIN || "");
+    if(!isSale){ e.supplier_inv_no = billNo; e.supplier_inv_date = date; }
+    function secVal(sec, f){ var el = document.getElementById("iv" + sec + "_" + f); return el ? String(el.value||"").trim() : ""; }
+    e.buyer = {name:secVal("buyer","name"), address:secVal("buyer","address"), city:secVal("buyer","city"),
+               state:secVal("buyer","state"), gstin:secVal("buyer","gstin")};
+    e.despatch = {doc_no:secVal("despatch","doc"), through:secVal("despatch","through"),
+                  destination:secVal("despatch","destination"), lr_no:secVal("despatch","lr")};
+    e.eway = {no:secVal("eway","no"), date:secVal("eway","date")};
+    if(isSale) e.order = {no:secVal("order","no"), date:secVal("order","date")};
+    else e.bill_ref = {type:secVal("billref","type"), due_date:secVal("billref","due")};
+    var gstSum = 0;
+    charges.forEach(function(c){ if(/gst/i.test(c.ledger||"")) gstSum += (parseFloat(c.amount)||0); });
+    e.gst_amount = n2(gstSum);
+    e.net_amount = n2(t.items);
+    e.amount = t.grand;
     var g = String(party.group||"").toLowerCase();
     if(g.indexOf("cash") === 0){ e.through = "cash"; }
     else if(g.indexOf("bank") === 0){ e.through = "bank"; e.bank_ledger = party.name; }
@@ -6411,7 +6504,9 @@ var NAV_ICONS = {
   ledger:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16"/><path d="M4 10h16"/><path d="M4 15h10"/><path d="M4 20h7"/></svg>',
   quick:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8.5v7"/><path d="M8.5 12h7"/></svg>',
   books:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h11.5A1.5 1.5 0 0 1 18 6v14H6.5A1.5 1.5 0 0 1 5 18.5z"/><path d="M8 8h7M8 12h7"/></svg>',
-  more:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>'
+  more:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+  /* 1.384: Outstanding apni jagah bar me aaya - rupee ka nishaan */
+  outstanding:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10"/><path d="M7 8h10"/><path d="M15.5 4c0 4-3.2 6-6.5 6H7l7 10"/></svg>'
 };
 var WA_SVG = '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.2 1.2-1.7 1.2-.5.1-1 .1-1.6-.1-.4-.1-.9-.3-1.6-.6-2.8-1.2-4.6-4-4.7-4.2-.2-.2-1.2-1.6-1.2-3s.7-2.1 1-2.4c.3-.3.6-.4.8-.4h.6c.2 0 .4 0 .7.5l.9 2.1c.1.2.1.4 0 .6l-.4.6c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.4.2.1.4.1.6-.1l.9-1c.2-.2.4-.2.6-.1l2 1c.2.1.4.2.4.3.1.2.1.8-.1 1.4z"/></svg>';
 function paintNav(){
@@ -6431,6 +6526,7 @@ function navGo(k){
   NAV_ACTIVE = k;
   stack.length = 0;
   if(k === "dash"){ draw(); return; }
+  if(k === "outstanding"){ openOutstanding(); return; }
   if(k === "books"){ phSheet("books"); return; }
   if(k === "more"){ phSheet("more"); return; }
   if(k === "sales") openSales();
@@ -8176,8 +8272,13 @@ function paintNav(){
   if(!bar) return;
   var onDash = (NAV_ACTIVE === "dash" || !stack.length);
   var h = "";
-  [["dash","Dashboard"],["books","Books"],["reports","Reports"],["more","More"]].forEach(function(it){
+  /* 1.384: bar paanch hisson ka - beech me utha hua + jo entry sheet kholta hai */
+  [["dash","Dashboard"],["outstanding","Outstanding"],["add",""],["reports","Reports"],["more","More"]].forEach(function(it){
     var k = it[0];
+    if(k === "add"){
+      h += '<button data-t="add" class="navadd" aria-label="New entry"><b>+</b></button>';
+      return;
+    }
     var on = (k === "dash") ? onDash : (NAV_ACTIVE === k);
     h += '<button data-t="'+k+'" class="'+(on ? "on" : "")+'">' + (NAV_ICONS[k]||"") + '<span>'+esc(it[1])+'</span></button>';
   });
@@ -13435,6 +13536,28 @@ body.th-dark .vtile span{color:#B7B2CE}
 .vsaved{margin:2px 0 10px;padding:10px 12px;border-radius:12px;background:rgba(22,163,74,.12);color:#166534;font-size:13px;font-weight:600}
 body.th-dark .vsaved{color:#86EFAC}
 .vhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px;padding-bottom:8px;border-bottom:1px solid rgba(15,23,42,.12)}
+/* 1.384: Item | Accounting | Voucher, dual quantity, and the collapsible invoice sections */
+.ivmode{display:flex;gap:4px;padding:4px;border-radius:14px;background:rgba(127,127,127,.22);margin:4px 0 12px}
+.ivmode .ivm{flex:1;border:0;background:transparent;font:inherit;font-size:13px;font-weight:700;color:var(--muted,#64748b);padding:9px 4px;border-radius:11px;cursor:pointer}
+.ivmode .ivm.on{background:#fff;color:#0f172a;box-shadow:0 1px 4px rgba(0,0,0,.3);font-weight:800}
+.ivpchips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.ivpchip{border:1px solid rgba(15,23,42,.18);background:transparent;border-radius:999px;padding:8px 13px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.ivpchip.on{background:rgba(15,23,42,.08)}
+.ivsec{border:1px solid rgba(15,23,42,.14);border-radius:12px;padding:0 10px;margin-top:8px}
+.ivsec>summary{cursor:pointer;padding:10px 0;font-size:13px;font-weight:700;list-style:none}
+.ivsec>summary::-webkit-details-marker{display:none}
+.ivsec[open]>summary{border-bottom:1px solid rgba(15,23,42,.1);margin-bottom:8px}
+.ivbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:12px 0 4px;padding:10px 12px;border-radius:12px;background:rgba(15,23,42,.06);font-size:13px}
+.ivbar b{font-size:15px}
+/* 1.384: the raised + in the middle of the dock, drawn like the mockup */
+#tabbar.dock>button.navadd{position:relative;top:-16px;flex:0 0 auto;width:56px;height:56px;margin:0 2px;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#D9815A,#A34E2B);color:#fff;box-shadow:inset 0 2px 1px rgba(255,255,255,.35),0 5px 0 #7A3719,0 12px 20px rgba(0,0,0,.28);cursor:pointer}
+#tabbar.dock>button.navadd b{font:300 32px/1 system-ui;margin-top:-2px}
+#tabbar.dock>button.navadd:active{transform:translateY(3px);box-shadow:inset 0 2px 1px rgba(255,255,255,.35),0 2px 0 #7A3719,0 6px 12px rgba(0,0,0,.25)}
+#tabbar.dock>button.navadd span{display:none}
+body:is(.th-graphite,.th-emerald) #tabbar.dock>button.navadd{background:var(--hero);box-shadow:inset 0 2px 1px rgba(255,255,255,.3),0 5px 0 var(--edge),0 12px 20px rgba(0,0,0,.32)}
+body.th-emerald #tabbar.dock>button.navadd{background:linear-gradient(160deg,#C4F76B,#7BCB2F);color:#063B2C;--edge:#4F8A17}
+body.th-folio #tabbar.dock>button.navadd{background:linear-gradient(180deg,#E4C579,#A8822F);color:#2A1509}
+body:has(input:focus,textarea:focus,select:focus) #tabbar.dock>button.navadd{opacity:.35}
 .vhead b{font-size:17px;font-weight:800}
 .vhead span{font-size:11.5px;color:var(--muted);text-align:right}
 .vrow2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -13445,8 +13568,13 @@ body.th-dark .vline{background:rgba(255,255,255,.06)}
 .vline-h{display:flex;gap:6px;align-items:center}
 .vline-h>span{font-size:12px;font-weight:800;min-width:16px;color:var(--muted)}
 .vline-h .input{flex:1;margin:0}
-.vline-n{display:flex;gap:6px;align-items:center;margin-top:6px}
-.vline-n .input{flex:1;min-width:0;margin:0}
+.vline-n{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.vline-n .input{flex:1 1 64px;min-width:0;margin:0}
+/* 1.384: item line - qty, bags, GST on the first row; rate and amount under them */
+#ivItems .vline-n{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;align-items:center}
+#ivItems .vline-n .input{width:100%;min-width:0}
+#ivItems .vline-n .input[data-ia]{grid-column:2 / span 2}
+#ivItems .vline-n .vunit{font-size:12px;opacity:.75;text-align:center}
 .vunit{font-size:11px;color:var(--muted);min-width:18px}
 .vx{border:0;background:rgba(192,57,43,.12);color:#a5342a;border-radius:10px;width:34px;height:34px;font-size:18px;cursor:pointer}
 .vside{border:0;border-radius:10px;width:44px;height:38px;font-weight:800;background:#1D4ED8;color:#fff;cursor:pointer}
@@ -13807,7 +13935,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.383</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.384</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
