@@ -12956,10 +12956,19 @@ function shBill(v){
     const one = items.length === 1;
     const bags = (it.bags || []).length || (one ? (W.bag_count || 0) : 0);
     const rate = (it.gst === "" || it.gst == null) ? rate0 : String(it.gst);
-    T(78.6, y, bags || "", 8.9, BC);  T(98, y, it.item, 8.9, {w:238});
+    /* 1.369: jo Tally ne bheja wahi chhape - quantity apni jagah, wazan apni
+       jagah, aur rate bina unit ke. Ek bill me BAG aur KGS dono ho sakte hain. */
+    var qtxt = String(it.qty == null ? "" : it.qty).trim();
+    var qnum = (qtxt.match(/-?[0-9][0-9,]*(?:\.[0-9]+)?/) || [""])[0];
+    var qunit = ((qtxt.match(/[A-Za-z.]+/) || [""])[0] || "").toUpperCase();
+    var qIsBag = /BAG|BORA|BORI|BOX|CTN|CARTON|PKT|PCS|NOS/.test(qunit);
+    var qIsWt = /KG|KGS|KILO|GM|GMS|GRAM|TON|MT/.test(qunit);
+    var bagCell = qIsBag ? qnum : (qnum && !qIsWt ? qnum : (bags || ""));
+    var wtCell = qIsWt ? qnum : (one && W.nett ? W.nett : "");
+    T(78.6, y, bagCell || "", 8.9, BC);  T(98, y, it.item, 8.9, {w:238});
     T(357.8, y, it.hsn, 7.8, {a:"middle", w:35});  T(389, y, rate ? rate + " %" : "", 8.9, BC);
-    T(420.3, y, one && W.nett ? W.nett + " KGS" : "", 7.5, {a:"middle", w:33});
-    T(465, y, it.rate ? billNum2(it.rate) + "/KGS" : "", 8.9, {a:"middle", w:52});
+    T(420.3, y, wtCell || "", 7.5, {a:"middle", w:33});
+    T(465, y, it.rate ? billNum2(it.rate) : "", 8.9, {a:"middle", w:52});
     T(561.7, y, billNum2(it.amount), 8.9, E);
     sub += Number(it.amount) || 0;
     const k = (it.hsn || "") + "|" + rate;
@@ -13027,7 +13036,7 @@ function shBill(v){
     T(562, y2, billNum2(t1 + t2), 8.3, o);
   };
   line(635, E);  T(389, 635, rt, 8.3, C);  if(!ig) T(461, 635, rt, 8.3, C);
-  T(374 - 46, 645, "Total", 8.3, BE);  line(645, BE);
+  T(374 - 62, 645, "Total", 8.3, BE);  line(645, BE);
   const due = ig || cg;
   if(Math.abs(t1 - due) > 1 || (r0 && Math.abs(tx * r0 / (ig ? 100 : 200) - due) > 1)) warn.push("The tax table does not match Tally's GST amount. Check before giving this bill.");
 
