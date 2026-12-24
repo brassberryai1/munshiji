@@ -401,6 +401,13 @@ html[data-screen="queue"] #colR{display:none}
 .qdot{width:8px;height:8px;border-radius:50%;margin-top:6px;flex:0 0 8px;background:#2e9e5b}
 .qdot.warn{background:#d99a00}.qdot.fail{background:#c0392b}.qdot.done{background:#7a7f9a}
 .qhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px}
+.qbillhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:2px 0 10px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.qbillgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;margin-bottom:10px}
+.qbilltbl{width:100%;font-size:13px;margin-bottom:8px}
+.qbilltot{display:flex;flex-wrap:wrap;gap:14px;align-items:baseline;margin:10px 0;padding:9px 11px;border-radius:10px;background:var(--card2)}
+.qbillgrand{font-weight:800}
+.qbillblk{display:flex;gap:10px;margin:6px 0;font-size:13px}
+.qbillblk .muted{min-width:74px}
 .qmodes{display:flex;gap:6px;margin-bottom:10px}
 .qmodes button{border:1px solid var(--edge);background:transparent;color:inherit;border-radius:8px;padding:6px 10px;font:inherit;font-size:12.5px;cursor:pointer}
 .qmodes button.on{background:rgba(95,69,200,.12);border-color:transparent;font-weight:650}
@@ -3121,7 +3128,7 @@ html[data-mode="light"][data-theme="K"],html[data-mode="light"][data-theme="K"] 
         </div>
       </div>
       <div class="qright card">
-        <div class="qmodes" id="qRightModes"><button data-qr="checks" class="on">Checks</button><button data-qr="xml">Tally XML</button></div>
+        <div class="qmodes" id="qRightModes"><button data-qr="checks" class="on">Checks</button><button data-qr="draft">Draft bill</button><button data-qr="xml">Tally XML</button></div>
         <div id="qRight" class="qbody"></div>
       </div>
     </div>
@@ -15269,6 +15276,52 @@ function paintQueueRight(){
   if(!r){ host.innerHTML = '<div class="muted">Pick an entry on the left.</div>'; return; }
   if(QRIGHT === "xml"){
     host.innerHTML = r.xml ? '<div class="qxml">'+qEsc(r.xml)+'</div>' : '<div class="muted">'+(r.xml_error ? qEsc(r.xml_error) : "No XML for this entry.")+'</div>';
+    return;
+  }
+  /* 1.384: the bill as the phone typed it. Read only - nothing here is sent. */
+  if(QRIGHT === "draft"){
+    const d = r.draft;
+    if(!d){ host.innerHTML = '<div class="muted">This entry carries no bill draft. Only Sales and Purchase invoices made on the phone in 1.384 or later have one.</div>'; return; }
+    const money = v => "\u20b9" + (Math.round((Number(v)||0)*100)/100).toLocaleString("en-IN");
+    const row = (k, v) => v ? '<div class="qfield"><span class="muted">'+qEsc(k)+'</span><b>'+qEsc(v)+'</b></div>' : "";
+    let h = '<div class="qbillhead"><b>'+qEsc(d.mode === "item" ? "Item invoice" : (d.mode === "accounting" ? "Accounting invoice" : "As voucher"))+'</b>'
+      + '<span>'+qEsc(r.type === "purchase" ? "Purchase" : "Sales")+' \u00b7 '+qEsc(r.date||"")+'</span></div>';
+    h += '<div class="qbillgrid">' + row("Party", d.party) + row("GSTIN", d.party_gstin)
+      + row(r.type === "purchase" ? "Supplier bill" : "Bill no.", d.bill_no || d.supplier_inv_no)
+      + row("Supplier bill date", d.supplier_inv_date) + row(r.type === "purchase" ? "Purchase ledger" : "Sales ledger", d.main_ledger) + '</div>';
+    if(d.lines && d.lines.length){
+      h += '<table class="tbl qbilltbl"><thead><tr><th>Item</th><th>Qty</th><th>Bags</th><th class="num">Rate</th><th class="num">GST</th><th class="num">Amount</th></tr></thead><tbody>';
+      d.lines.forEach(function(l){
+        h += '<tr><td>'+qEsc(l.item)+'</td><td>'+qEsc((l.qty||"")+(l.unit?" "+l.unit:""))+'</td><td>'+qEsc(l.bags||"")+'</td>'
+          + '<td class="num">'+qEsc(l.rate||"")+'</td><td class="num">'+qEsc(l.gst_pct?l.gst_pct+"%":"")+'</td>'
+          + '<td class="num">'+money(l.amount)+'</td></tr>';
+      });
+      h += '</tbody></table>';
+    }
+    if(d.charges && d.charges.length){
+      h += '<table class="tbl qbilltbl"><tbody>';
+      d.charges.forEach(function(c){
+        h += '<tr><td>'+qEsc(c.ledger||"(ledger not picked)")+(c.pct?' @ '+qEsc(c.pct)+'%':'')+'</td><td class="num">'+money(c.amount)+'</td></tr>';
+      });
+      h += '</tbody></table>';
+    }
+    h += '<div class="qbilltot"><span>Net <b>'+money(d.net)+'</b></span>'
+      + '<span>'+qEsc(r.type === "purchase" ? "ITC" : "GST")+' <b>'+money(d.gst)+'</b></span>'
+      + (d.round_off ? '<span>Round off <b>'+money(d.round_off)+'</b></span>' : '')
+      + '<span class="qbillgrand">TOTAL <b>'+money(d.total)+'</b></span></div>';
+    var blocks = [["Buyer", d.buyer && [d.buyer.name, d.buyer.address, d.buyer.city, d.buyer.state, d.buyer.gstin]],
+      ["Despatch", d.despatch && [d.despatch.doc_no, d.despatch.through, d.despatch.destination, d.despatch.lr_no]],
+      ["E-way", d.eway && [d.eway.no, d.eway.date]],
+      ["Order", d.order && [d.order.no, d.order.date]],
+      ["Bill ref", d.bill_ref && [d.bill_ref.type, d.bill_ref.due_date]]];
+    blocks.forEach(function(b){
+      var vals = (b[1]||[]).filter(function(x){ return x && String(x).trim(); });
+      if(!vals.length) return;
+      h += '<div class="qbillblk"><span class="muted">'+b[0]+'</span><div>'+vals.map(function(x){ return qEsc(String(x)); }).join(" \u00b7 ")+'</div></div>';
+    });
+    if(d.narration) h += '<div class="qbillblk"><span class="muted">Narration</span><div>'+qEsc(d.narration)+'</div></div>';
+    h += '<div class="muted" style="margin-top:8px">Draft only. Nothing is written into Tally until you approve it here.</div>';
+    host.innerHTML = h;
     return;
   }
   var icon = {pass:"\u2713", warn:"!", fail:"\u00d7", unknown:"?"};

@@ -229,6 +229,45 @@ func phoneEntryFromPairMap(m map[string]interface{}) phoneEntry {
 		// 1.383: phone ka bill total aur "to" ledger bhi saath aate hain,
 		// warna PC par entry adhoori dikhti thi.
 		BillTotal: num("bill_total"), ToLedger: str("to_ledger"),
+		// 1.384: the invoice draft the new phone form sends.
+		Mode: str("mode"), PartyGSTIN: str("party_gstin"),
+		SupplierInvNo: str("supplier_inv_no"), SupplierInvDate: str("supplier_inv_date"),
+		Godown: str("godown"), GSTAmount: num("gst_amount"), NetAmount: num("net_amount"),
+	}
+	// 1.384: buyer / despatch / e-way / order blocks, agar phone ne bheje hain.
+	blk := func(k string) map[string]interface{} {
+		if v, ok := m[k]; ok && v != nil {
+			if mm, ok2 := v.(map[string]interface{}); ok2 {
+				return mm
+			}
+		}
+		return nil
+	}
+	bs := func(b map[string]interface{}, k string) string {
+		if b == nil {
+			return ""
+		}
+		if v, ok := b[k]; ok && v != nil {
+			return strings.TrimSpace(fmt.Sprint(v))
+		}
+		return ""
+	}
+	if b := blk("buyer"); b != nil {
+		e.Buyer = phonePartyBlock{Name: bs(b, "name"), Address: bs(b, "address"), City: bs(b, "city"),
+			State: bs(b, "state"), GSTIN: bs(b, "gstin")}
+	}
+	if b := blk("despatch"); b != nil {
+		e.Despatch = phoneDespatchBlock{DocNo: bs(b, "doc_no"), Through: bs(b, "through"),
+			Destination: bs(b, "destination"), LRNo: bs(b, "lr_no")}
+	}
+	if b := blk("eway"); b != nil {
+		e.Eway = phoneEwayBlock{No: bs(b, "no"), Date: bs(b, "date")}
+	}
+	if b := blk("order"); b != nil {
+		e.Order = phoneOrderBlock{No: bs(b, "no"), Date: bs(b, "date")}
+	}
+	if b := blk("bill_ref"); b != nil {
+		e.BillRef = phoneBillRefBlock{Type: bs(b, "type"), DueDate: bs(b, "due_date")}
 	}
 	if raw, ok := m["lines"]; ok && raw != nil {
 		b, _ := json.Marshal(raw)

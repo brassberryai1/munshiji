@@ -228,8 +228,8 @@ type phoneEntry struct {
 	BillTotal      float64           `json:"bill_total,omitempty"`
 	OnAccount      float64           `json:"on_account,omitempty"`
 	// 1.186: cash ya bank (ledger Tally ka), instrument aur uska number.
-	Through        string `json:"through,omitempty"`
-	BankLedger     string `json:"bank_ledger,omitempty"`
+	Through    string `json:"through,omitempty"`
+	BankLedger string `json:"bank_ledger,omitempty"`
 	// 1.347: entry kis statement se aayi, uska bank - jaise "Kotak Mahindra Bank".
 	// Jab Tally me theek ek ledger mile to BankLedger khud bhar jaata hai; do ya
 	// zyada mile to yahi naam screen par dikhta hai, taaki poora list na dekhna pade.
@@ -241,6 +241,78 @@ type phoneEntry struct {
 	// sent this as to_ledger; this struct was dropping it on receipt, so the
 	// second side of a Contra or Journal never reached the PC at all.
 	ToLedger string `json:"to_ledger,omitempty"`
+	// 1.384: the sales/purchase invoice draft. Mode, the party's GSTIN, the
+	// supplier's own bill on a purchase, and the four sections the phone can
+	// fill in. Every field is optional: an entry made before this build simply
+	// has none of them.
+	Mode            string  `json:"mode,omitempty"`
+	PartyGSTIN      string  `json:"party_gstin,omitempty"`
+	SupplierInvNo   string  `json:"supplier_inv_no,omitempty"`
+	SupplierInvDate string  `json:"supplier_inv_date,omitempty"`
+	Godown          string  `json:"godown,omitempty"`
+	GSTAmount       float64 `json:"gst_amount,omitempty"`
+	NetAmount       float64 `json:"net_amount,omitempty"`
+	// 1.384: the invoice itself - the phone has always sent these, the PC was
+	// dropping them and showing only the label/value lines.
+	Form       string               `json:"form,omitempty"`
+	BillNo     string               `json:"bill_no,omitempty"`
+	MainLedger string               `json:"ledger,omitempty"`
+	Items      []phoneInvoiceItem   `json:"items,omitempty"`
+	Charges    []phoneInvoiceCharge `json:"charges,omitempty"`
+	RoundOff   float64              `json:"round_off,omitempty"`
+	Buyer      phonePartyBlock      `json:"buyer,omitempty"`
+	Despatch   phoneDespatchBlock   `json:"despatch,omitempty"`
+	Eway       phoneEwayBlock       `json:"eway,omitempty"`
+	Order      phoneOrderBlock      `json:"order,omitempty"`
+	BillRef    phoneBillRefBlock    `json:"bill_ref,omitempty"`
+}
+
+// 1.384: one line of the phone's invoice, and one tax/charge line.
+type phoneInvoiceItem struct {
+	Item   string  `json:"item"`
+	Qty    string  `json:"qty,omitempty"`
+	Unit   string  `json:"unit,omitempty"`
+	Rate   string  `json:"rate,omitempty"`
+	Amount float64 `json:"amount,omitempty"`
+	Bags   string  `json:"bags,omitempty"`
+	GSTPct string  `json:"gst_pct,omitempty"`
+}
+
+type phoneInvoiceCharge struct {
+	Ledger string  `json:"ledger"`
+	Pct    string  `json:"pct,omitempty"`
+	Amount float64 `json:"amount,omitempty"`
+}
+
+// 1.384: the small blocks the phone's invoice form can fill in.
+type phonePartyBlock struct {
+	Name    string `json:"name,omitempty"`
+	Address string `json:"address,omitempty"`
+	City    string `json:"city,omitempty"`
+	State   string `json:"state,omitempty"`
+	GSTIN   string `json:"gstin,omitempty"`
+}
+
+type phoneDespatchBlock struct {
+	DocNo       string `json:"doc_no,omitempty"`
+	Through     string `json:"through,omitempty"`
+	Destination string `json:"destination,omitempty"`
+	LRNo        string `json:"lr_no,omitempty"`
+}
+
+type phoneEwayBlock struct {
+	No   string `json:"no,omitempty"`
+	Date string `json:"date,omitempty"`
+}
+
+type phoneOrderBlock struct {
+	No   string `json:"no,omitempty"`
+	Date string `json:"date,omitempty"`
+}
+
+type phoneBillRefBlock struct {
+	Type    string `json:"type,omitempty"`
+	DueDate string `json:"due_date,omitempty"`
 }
 
 // phoneBill: ek bill jo phone ne chuna. Naam Tally ka hi hota hai.

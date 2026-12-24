@@ -40,6 +40,48 @@ type pcQueueRow struct {
 	Unknown    int       `json:"unknown_count"`
 	XML        string    `json:"xml"`
 	XMLError   string    `json:"xml_error,omitempty"`
+	// 1.384: the phone's invoice draft, so the PC shows the bill itself and
+	// not only the label/value lines.
+	Draft *pcDraft `json:"draft,omitempty"`
+}
+
+// 1.384: the draft invoice as the PC approval inbox shows it.
+type pcDraft struct {
+	Mode            string             `json:"mode"`
+	Party           string             `json:"party"`
+	PartyGSTIN      string             `json:"party_gstin,omitempty"`
+	SupplierInvNo   string             `json:"supplier_inv_no,omitempty"`
+	SupplierInvDate string             `json:"supplier_inv_date,omitempty"`
+	MainLedger      string             `json:"main_ledger,omitempty"`
+	BillNo          string             `json:"bill_no,omitempty"`
+	Lines           []pcDraftLine      `json:"lines"`
+	Charges         []pcDraftCharge    `json:"charges"`
+	Buyer           phonePartyBlock    `json:"buyer"`
+	Despatch        phoneDespatchBlock `json:"despatch"`
+	Eway            phoneEwayBlock     `json:"eway"`
+	Order           phoneOrderBlock    `json:"order"`
+	BillRef         phoneBillRefBlock  `json:"bill_ref"`
+	Narration       string             `json:"narration,omitempty"`
+	Net             float64            `json:"net"`
+	GST             float64            `json:"gst"`
+	RoundOff        float64            `json:"round_off"`
+	Total           float64            `json:"total"`
+}
+
+type pcDraftLine struct {
+	Item   string  `json:"item"`
+	Qty    string  `json:"qty,omitempty"`
+	Unit   string  `json:"unit,omitempty"`
+	Rate   string  `json:"rate,omitempty"`
+	Bags   string  `json:"bags,omitempty"`
+	GSTPct string  `json:"gst_pct,omitempty"`
+	Amount float64 `json:"amount"`
+}
+
+type pcDraftCharge struct {
+	Ledger string  `json:"ledger"`
+	Pct    string  `json:"pct,omitempty"`
+	Amount float64 `json:"amount"`
 }
 
 // pcEnv is what the PC knows right now. Empty fields mean "not known", and a
@@ -238,6 +280,24 @@ func queueRowFor(e phoneEntry, env pcEnv) pcQueueRow {
 		case "unknown":
 			row.Unknown++
 		}
+	}
+	if e.Form == "invoice" {
+		d := &pcDraft{Mode: e.Mode, Party: e.Party, PartyGSTIN: e.PartyGSTIN,
+			SupplierInvNo: e.SupplierInvNo, SupplierInvDate: e.SupplierInvDate,
+			MainLedger: e.MainLedger, BillNo: e.BillNo, Buyer: e.Buyer, Despatch: e.Despatch,
+			Eway: e.Eway, Order: e.Order, BillRef: e.BillRef, Narration: e.Narration,
+			Net: e.NetAmount, GST: e.GSTAmount, RoundOff: e.RoundOff, Total: e.Amount}
+		if d.Mode == "" {
+			d.Mode = "item"
+		}
+		for _, it := range e.Items {
+			d.Lines = append(d.Lines, pcDraftLine{Item: it.Item, Qty: it.Qty, Unit: it.Unit, Rate: it.Rate,
+				Bags: it.Bags, GSTPct: it.GSTPct, Amount: it.Amount})
+		}
+		for _, c := range e.Charges {
+			d.Charges = append(d.Charges, pcDraftCharge{Ledger: c.Ledger, Pct: c.Pct, Amount: c.Amount})
+		}
+		row.Draft = d
 	}
 	if legs, err := voucherLegs(e.Type, e.Party, secondLedger(e, env)); err != nil {
 		row.XMLError = err.Error()
