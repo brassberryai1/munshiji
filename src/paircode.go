@@ -13,6 +13,7 @@ import (
 	"crypto/cipher"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -67,6 +68,18 @@ func decryptPairBlob(b64 string) ([]byte, error) {
 	// apna jaana-maana code aazmaata hai: apna abhi ka code, PC par dikhaya gaya
 	// 4 ank ka code, aur wo codes jo pehle kisi entry ko khol chuke. Jo chale,
 	// wahi aage ke liye yaad rakh liya jaata hai.
+	// 1.356: naya tareeqa - entry PC ki apni sync key se band hoti hai, jo phone
+	// ne ek baar pairing par li thi. Code ab sirf pairing ka hai, taala nahi.
+	if k := syncKeyBytes(); len(k) == 32 {
+		if block, err := aes.NewCipher(k); err == nil {
+			if g, err := cipher.NewGCM(block); err == nil {
+				if plain, err := g.Open(nil, raw[:12], raw[12:], nil); err == nil {
+					return plain, nil
+				}
+			}
+		}
+	}
+	// purani entries (code se band) ab bhi khulti hain
 	for _, code := range pairCodeCandidates() {
 		block, err := aes.NewCipher(pairKeyFromCode(code))
 		if err != nil {
@@ -325,4 +338,12 @@ func pairInboxLoop() {
 			}
 		}()
 	}
+}
+
+// pairCheck: cloud me code ki jagah yahi jaata hai - code ka ek nishaan.
+// Isse code wapas nahi banta, isliye document padhne wala kuch khol nahi sakta.
+func pairCheck(code string) string {
+	norm := strings.ToUpper(strings.Join(strings.Fields(code), ""))
+	h := sha256.Sum256([]byte("munimji-pair-check|" + norm))
+	return hex.EncodeToString(h[:])
 }

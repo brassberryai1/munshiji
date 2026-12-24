@@ -386,11 +386,11 @@ func fbPush() error {
 		// pichhla poora hi dikhaye.
 		"sections": fbSectionsOf(raw),
 		"complete": "1",
-		// 1.337: PC ka abhi ka pairing code, usi document me jise phone pehle se
-		// padhta hai. Phone isi se apni padi entries dobara band karke bhejta
-		// hai - kuch type kiye bina, WiFi ke bina. Code uske apne account wale
-		// document me hi rehta hai; rules ko chhua nahi jaata.
-		"pair_code": pairCode(),
+		// 1.356: code ki jagah sirf uska nishaan. Phone isse dekh leta hai ki
+		// pairing wahi hai; kholne ke liye uske paas apni sync key hai jo usne
+		// ek baar pairing par li thi. Document me aisa kuch nahi jaata jisse
+		// koi entry khul sake.
+		"pair_check": pairCheck(phoneCode()),
 	}
 	if len(chunks) == 0 {
 		fields["json"] = string(raw)
@@ -426,7 +426,9 @@ func fbWritePairCode() error {
 	if !on {
 		return nil
 	}
-	code := pairCode()
+	// 1.356: nishaan usi code ka jo phone ke paas hai (PC par dikhne wala
+	// code), taaki mel na khane ka matlab ho "is PC ka code badal gaya".
+	code := phoneCode()
 	if code == "" {
 		return nil
 	}
@@ -456,10 +458,14 @@ func fbWritePairCode() error {
 	if resp.StatusCode/100 != 2 {
 		return fmt.Errorf("the cloud refused the look: %s", resp.Status)
 	}
+	// 1.356: code ki jagah uska nishaan (pair_check). Document me aisa kuch
+	// nahi rehta jisse koi entry khul sake. Purana pair_code field bhi isi
+	// patch me hata diya jaata hai - updateMask me naam ho aur body me field na
+	// ho, to Firestore use delete kar deta hai.
 	body, _ := json.Marshal(map[string]interface{}{"fields": map[string]interface{}{
-		"pair_code": map[string]string{"stringValue": code},
+		"pair_check": map[string]string{"stringValue": pairCheck(code)},
 	}})
-	req2, err := http.NewRequest("PATCH", fbDocURL(k.ProjectID, "books/latest")+"?updateMask.fieldPaths=pair_code", bytes.NewReader(body))
+	req2, err := http.NewRequest("PATCH", fbDocURL(k.ProjectID, "books/latest")+"?updateMask.fieldPaths=pair_check&updateMask.fieldPaths=pair_code", bytes.NewReader(body))
 	if err != nil {
 		return err
 	}

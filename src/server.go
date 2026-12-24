@@ -1297,6 +1297,18 @@ func settingsHandler(w http.ResponseWriter, r *http.Request) {
 		if s.HostSite == "" {
 			s.HostSite = st.settings.HostSite
 		}
+		// 1.356: phone ki chaabi aur code Save se nahi mitte. Pehle jo field
+		// bheji hi nahi jaati thi wo khaali ho jaati thi - yaani ek aadha
+		// settings POST chupchaap phone ko unpaired kar deta tha.
+		if strings.TrimSpace(s.SyncKey) == "" {
+			s.SyncKey = st.settings.SyncKey
+		}
+		if strings.TrimSpace(s.PairCode) == "" {
+			s.PairCode = st.settings.PairCode
+		}
+		if len(s.PairCodes) == 0 {
+			s.PairCodes = st.settings.PairCodes
+		}
 		s.HostURL, s.HostLastAt, s.HostLastOK, s.HostLastMsg = st.settings.HostURL, st.settings.HostLastAt, st.settings.HostLastOK, st.settings.HostLastMsg
 		st.settings = s
 		st.mu.Unlock()
@@ -1930,6 +1942,8 @@ func startServer() (string, error) {
 	mux.HandleFunc("/api/party/info", partyInfoHandler)
 	// 1.204: phone par ek baar likhne wala code.
 	mux.HandleFunc("/api/phone/paircode", pairCodeHandler)
+	// 1.356: "Remove this phone" - chaabi badal kar purana phone bahar.
+	mux.HandleFunc("/api/phone/unpair", unpairPhoneHandler)
 	// 1.323: report screen se seedha Tally se report padhna.
 	mux.HandleFunc("/api/report/read", reportReadHandler)
 	mux.HandleFunc("/api/spice/asset", spiceAssetHandler)
