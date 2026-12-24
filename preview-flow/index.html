@@ -89,7 +89,7 @@ td.num,th.num{text-align:right}
 </head>
 <body>
 <div class="bar">
-  <div class="t">Munimji - entry, OCR, PC queue, write-back <span>&middot; preview only, the app is unchanged at 1.293</span></div>
+  <div class="t">Munimji - entry, OCR, PC queue, write-back <span>&middot; preview only, the app is unchanged at 1.354</span></div>
   <div class="seg" id="seg">
     <button data-s="hub" class="on">Phone entry hub</button>
     <button data-s="form">Entry form</button>
@@ -183,10 +183,24 @@ td.num,th.num{text-align:right}
 
     <!-- BILL OCR -->
     <section class="screen" id="s-ocr">
-      <div class="head"><h1>Purchase bill OCR</h1><span class="sub">read on the phone, mapped to Tally items</span></div>
+      <div class="head"><h1>Purchase bill OCR</h1><span class="sub">read on the PC, mapped to Tally items</span></div>
       <div class="grid2">
         <div class="sect"><h2>Bill</h2><div class="s">photo or PDF of the supplier's bill</div>
-          <div class="empty">No bill is attached in this preview. The reader runs on the phone and nothing is uploaded; the fields it fills are the ones below.</div>
+          <div class="empty" style="text-align:left">
+            <b>Which reader, and why the PC one is drawn here.</b> The photo is read on your own PC by Windows OCR. It is already on the machine, so it costs nothing for each bill, it works with the internet off, and the bill never leaves your computer. That is the route this preview is drawn on, because you have said you want it free.<br><br>
+            <b>The other option is shown beside it, not hidden:</b> a cloud reader reads faint or crumpled photos better, but it needs the internet and it charges for each page. If you pick that one later, only this panel changes - the fields below, the mapping to Tally items and the queue after it stay exactly as drawn here.
+          </div>
+          <div class="grid2" style="margin-top:10px">
+            <div class="card" style="border-color:var(--mint)">
+              <div class="k">Windows OCR on this PC <span class="pill on">what I assumed</span></div>
+              <div class="m">Free &middot; offline &middot; nothing leaves the machine &middot; no per-page cost</div>
+            </div>
+            <div class="card">
+              <div class="k">Cloud reader <span class="pill">the other option</span></div>
+              <div class="m">Better on faint photos &middot; needs internet &middot; charged per page</div>
+            </div>
+          </div>
+          <div class="empty" style="margin-top:10px">No bill is attached in this preview, so nothing is read here. The fields the reader fills are the ones below.</div>
           <div class="row" style="border-top:1px solid var(--div);margin-top:10px"><div class="nm">Supplier<i>matched to a Sundry Creditors ledger</i></div><div class="am">&mdash;</div></div>
           <div class="row"><div class="nm">Bill no. and date</div><div class="am">&mdash;</div></div>
           <div class="row"><div class="nm">Taxable, tax, total</div><div class="am">&mdash;</div></div>
@@ -301,7 +315,7 @@ td.num,th.num{text-align:right}
 </div></div>
 
 <div class="note">
-  Preview only. The app itself is unchanged at 1.293; this page is one file at /preview-flow/ and writes nothing anywhere.
+  Preview only. The app itself is unchanged at 1.354; this page is one file at /preview-flow/ and writes nothing anywhere. Write-back is inert: the queue and the checks are drawn, and no voucher can be posted from this page.
   Figures shown are either the demo book that ships with Munimji (labelled as such) or the Kotak statement already tested with him - no figure is invented.
   The UDF registry is shown by name only for the fields verified in our own source (VCHSalesmanName, TDLFREIGHT, SHGRANDTOTAL, SHWEIGHTLESS, VMETERTOTAL, VAIBHTOTALTHAN, BASICSHIPPEDBY, BASICFINALDESTINATION); his full 21-field TDL list is not reproduced here rather than guessed.
   Left out of this preview: the mockup's invented ledgers and sample vouchers, the Sync Monitor panel, and the audit log table - they repeat the queue or invent data.
