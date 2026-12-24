@@ -1,8 +1,8 @@
 {
- "version": "1.366",
+ "version": "1.367",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.366.exe",
- "sha256": "4d52212d794bdf357aeb47b6cad2a829d91c77e5a92fead042fa8fc6d965d931",
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.367.exe",
+ "sha256": "ed97e0110f27e2f5dd47d5ffd4ac074881fed59f52c4a8a46b9cefbfb3dcf121",
  "size": 14181888,
  "notes": "1.366: the Spice House bill, printed the way your own paper has it. On a sale voucher, the Spice House format now opens your bill - GST invoice with your letterhead, Billed To and reference blocks, bags and item table with HSN Code, GST %, Nett Kgs., Rate and Gross Amount, sub total, packing, labour, dalali, CGST and SGST, amount in words, the HSN tax table, terms, bank details, declaration, QR and signature, on A4. The phone prints and shares the same page as a PDF from Print and Share. Company details, GSTIN, FSSAI, bank, QR, logo and signature come from Settings, so they are never written into the app itself."
 }
