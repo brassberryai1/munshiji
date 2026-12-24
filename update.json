@@ -1,8 +1,8 @@
 {
- "version": "1.375",
+ "version": "1.376",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.375.exe",
- "sha256": "89d378f75c7d56929346ab4a15f6bdf2a19e24edb0dbc05292d7d4f3ec61a278",
- "size": 15294976,
- "notes": "If the cloud refuses the sign-in the phone is holding, the page now fetches a fresh sign-in once and reads again before it says anything. An expired sign-in gets its own message and a Sign in again button, separate from the message for an account that is not allowed. The raw http 403 line is gone from under the card."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.376.exe",
+ "sha256": "37b530d1cefed1f06c7b5b1f89686acc01d61c4c61863b705c94a2d51a7e8905",
+ "size": 15296512,
+ "notes": "The phone page now waits for the sign-in check to finish before it reads your books. Before, the read could go out while the sign-in was still being restored, and a refusal at that moment showed the not-allowed card even though the sign-in was fine. If the sign-in finishes later, the page reads the books again by itself, so the figures arrive without a card in between. A refusal that survives a fresh sign-in still shows its own message."
 }

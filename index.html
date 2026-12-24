@@ -967,7 +967,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.375 -->
+<!-- BUILD:1.376 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1343,7 +1343,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.375";                       // is page ka apna build
+var BUILD = "1.376";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -1816,8 +1816,16 @@ function fbSignIn(){
     return false;
   });
 }
+/* 1.376: auth ka faisla hone se pehle books ka read nahi hota. Pehle page
+   apne aap ko signed-out maan kar books maangta tha, jawab 401/403 aata tha,
+   aur wahin "account allowed nahi" ka card chipak jaata tha - jabki sign-in
+   theek hi tha. Ab read sirf auth ke faisle ke baad, aur auth badalne par
+   khud dobara chalta hai. */
+var AUTH_READY = false;
+var FB_RETRIED = {};   /* 1.376: retry ka nateeja - chain ise aage nahi le jaati */
 function fbAfterSignIn(user){
   FBC.user = user;
+  AUTH_READY = true;
   FBC.state = "loading";
   draw();
   return fbRead(true);
@@ -1832,7 +1840,17 @@ function fbWatchAuth(){
           if(done) return;
           done = true;
           FBC.user = u || null;
+          AUTH_READY = true;
           res(!!u);
+        });
+        /* 1.376: auth baad me badle (sign-in poora hua) to books ka read
+           khud dobara - card pehle se pada ho to bhi hat jaaye. */
+        auth.onAuthStateChanged(function(u){
+          if(!u) return;
+          FBC.user = u; AUTH_READY = true;
+          if(!D && (FBC.state === "signin" || FBC.state === "forbidden" || FBC.state === "expired" || FBC.state === "offline")){
+            try{ fbRead(true); }catch(e){}
+          }
         });
         setTimeout(function(){ if(!done){ done = true; res(!!auth.currentUser); } }, 4000);
       });
@@ -1860,6 +1878,13 @@ function fbBoot(){
   }).catch(function(){ return false; });
 }
 function fbRead(redraw, retried){
+  /* 1.376: auth ka jawab aane se pehle koi read nahi - warna woh 401/403
+     laata hai aur uska card galat baat kehta hai. */
+  if(!AUTH_READY && !FBC.user){
+    FBC.state = "loading";
+    if(redraw !== false && !D){ stack.length = 0; draw(); }
+    return Promise.resolve(false);
+  }
   FBC.state = "loading";
   if(redraw !== false && !D){ stack.length = 0; draw(); }
   return fbToken().then(function(t){
@@ -1869,13 +1894,18 @@ function fbRead(redraw, retried){
        token hi wajah ho sakta hai, aur us par "account allowed nahi" kehna
        galat jawaab hota hai. Doosri baar bhi ruk gaya to phir card. */
     if((r.status === 401 || r.status === 403) && !retried && FBC.user && FBC.user.getIdToken){
+      /* Dobara padha gaya read apna faisla khud kar chuka hai - uska nateeja
+         isi chain me aage nahi jaata, warna 401 "nofile" ban jaata hai. */
       return FBC.user.getIdToken(true).then(function(){
         return fbRead(redraw, true);
-      }).catch(function(){ return r; });
+      }).then(function(){ return FB_RETRIED; }).catch(function(){ return r; });
     }
+    if(r === FB_RETRIED) return false;
     if(!r.ok) return r.text().then(function(tx){ throw new Error("http " + r.status); });
     return r.json();
   }).then(function(j){
+    /* 1.376: retry ne apna faisla khud kar liya - yahan dobaara mat samjho. */
+    if(j === FB_RETRIED) return false;
     var f = (j && j.fields) || {};
     var txt = f.json && f.json.stringValue;
     var nch = parseInt((f.chunks && f.chunks.stringValue) || "0", 10) || 0;
@@ -1892,6 +1922,9 @@ function fbRead(redraw, retried){
     return fbApply(txt, f);
   }).catch(function(e){
     var m = String((e && e.message) || e);
+    /* 1.376: auth abhi tay nahi hua to ye failure card nahi banata; auth ka
+       event aane par read khud dobara chalega. */
+    if(!AUTH_READY) return false;
     /* 1.375: 403/401 par card khud poora jawaab deta hai - "http 403" jaisi
        kachi line uske neeche nahi dikhni chahiye. */
     FBC.err = (m.indexOf("http 403") === 0 || m.indexOf("http 401") === 0) ? "" : m;
@@ -13579,7 +13612,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.375</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.376</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
