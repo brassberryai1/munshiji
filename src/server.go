@@ -775,6 +775,7 @@ func syncHandler(w http.ResponseWriter, r *http.Request) {
 	go func() {
 		started := time.Now()
 		CUR_COMPANY = body.Company
+		go recordCompanyList()
 		// Khaali dates ka matlab: period Tally ki company se nikaalo. Purane
 		// run ki value yahan nahi chipakni chahiye.
 		FROM_DATE = ""

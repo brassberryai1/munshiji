@@ -12857,6 +12857,8 @@ const SH_ART = {rules:'<rect x="61.0" y="134.4" width="297.4" height="10.1" fill
    signature, and this repo is public, so they are read from Settings
    instead, the same way the three print formats already do. */
 var SH_IMG = {logo:'', qr:'', sign:'', forLine:''}, SH_PR = null, SH_LOADED = false, SH_LOADING = null;
+/* 1.368: chhota type bada - HSN header 5.5pt par tha, wo customer ka bill hai. */
+var SH_TYPE = 1.08;
 function shAsset(k){ return fetch('/api/spice/asset?name='+k,{cache:'no-store'}).then(function(r){return r.ok?r.blob():null;}).then(function(b){ if(!b) return ''; return new Promise(function(res){var fr=new FileReader();fr.onload=function(){res(String(fr.result));};fr.readAsDataURL(b);}); }).catch(function(){return '';}); }
 function shLoad(){ if(SH_LOADED) return Promise.resolve(SH_PR); if(SH_LOADING) return SH_LOADING; SH_LOADING = fetch('/api/spice/profile',{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){ SH_PR = j||{}; var ks=['logo','qr','sign','for']; return Promise.all(ks.map(function(k){ return (SH_PR['has_'+k] ? shAsset(k) : Promise.resolve('')); })).then(function(v){ SH_IMG.logo=v[0]||''; SH_IMG.qr=v[1]||''; SH_IMG.sign=v[2]||''; SH_IMG.forLine=v[3]||''; SH_LOADED=true; return SH_PR; }); }).catch(function(){ SH_PR=SH_PR||{}; SH_LOADED=true; return SH_PR; }); return SH_LOADING; }
 function shHead(){ var pr=SH_PR||{}, o=[];
@@ -12898,6 +12900,7 @@ function shBill(v){
     ctx.font = (o.i ? "italic " : "") + (o.b ? "bold " : "") + size + "px " + fam;
     const w = ctx.measureText(s).width;
     const fit = (o.w && (o.exact || w > o.w)) ? ' textLength="' + o.w + '" lengthAdjust="spacingAndGlyphs"' : "";
+    size = Math.round(size * SH_TYPE * 10) / 10;
     out.push('<text xml:space="preserve" x="' + x + '" y="' + y + '" font-family="' + fam + '" font-size="' + size + '"'
       + (o.b ? ' font-weight="bold"' : "") + (o.i ? ' font-style="italic"' : "") + (o.a ? ' text-anchor="' + o.a + '"' : "") + fit + '>' + esc(s) + '</text>');
   };
@@ -12944,6 +12947,9 @@ function shBill(v){
     .forEach(function(h){ T(h[2], h[1] ? 233.5 : 233.5, h[0], 8.3, BC); T(h[2], 245, h[1], 8.3, BC); });
 
   let y = 259, sub = 0;
+  if(items.length === 1) y = 340;
+  else if(items.length === 2) y = 320;
+  else if(items.length === 3) y = 300;
   const rate0 = String(billVal(v, "GST %") || "").replace(/[\s%]/g, "");
   const groups = {};
   items.forEach(function(it){

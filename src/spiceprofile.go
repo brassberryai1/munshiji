@@ -101,8 +101,14 @@ func adoptLegacyProfile(company string) {
 	if json.Unmarshal(raw, &all) != nil || all == nil {
 		return
 	}
+	// 1.368: naam badalne par profile chhoot na jaye. Par sirf tab jab purani
+	// company Tally ki aakhri list me na ho - warna wo doosri company hai aur
+	// uske bill par pehli company ka bank account kabhi nahi jaana chahiye.
+	// List hi nahi pata to bhi chhod do: bina sabooot ke copy nahi.
 	if c := strings.TrimSpace(asStr(all["company"])); c != "" && !sameName(c, company) {
-		return
+		if companyStillOpen(c) || len(knownCompanyNames()) == 0 {
+			return
+		}
 	}
 	all["company"] = company
 	b, err := json.MarshalIndent(all, "", "  ")
