@@ -226,6 +226,9 @@ func phoneEntryFromPairMap(m map[string]interface{}) phoneEntry {
 		Through: str("through"), BankLedger: str("bank_ledger"),
 		Instrument: str("instrument"), InstrumentRef: str("instrument_ref"),
 		InstrumentDate: str("instrument_date"), OnAccount: num("on_account"),
+		// 1.383: phone ka bill total aur "to" ledger bhi saath aate hain,
+		// warna PC par entry adhoori dikhti thi.
+		BillTotal: num("bill_total"), ToLedger: str("to_ledger"),
 	}
 	if raw, ok := m["lines"]; ok && raw != nil {
 		b, _ := json.Marshal(raw)

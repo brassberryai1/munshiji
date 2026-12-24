@@ -167,8 +167,10 @@ func planRun(mode, company string) (walkFrom string, skip bool) {
 func sameCompany(a, b string) bool {
 	a, b = strings.TrimSpace(a), strings.TrimSpace(b)
 	if a == "" || b == "" {
-		// Company ka naam nahi mila: cache ko usi company ka maano.
-		return true
+		// 1.383: dono khaali ho to hi ek maano. Ek khaali aur ek bhara hua
+		// do alag company hain - pehle yahan har khaali naam cache ko apna
+		// maan leta tha, isliye doosri company ka data pehli me ghus jaata tha.
+		return a == "" && b == ""
 	}
 	return strings.EqualFold(a, b)
 }
@@ -225,7 +227,13 @@ type changeRecord struct {
 func changePath() string { return filepath.Join(BASE_DIR, PRIVATE_DIR, "last-changes.json") }
 
 func changeKey(r map[string]string) string {
-	return strings.Join([]string{pick(r, "date"), pick(r, "vouchernumber"), pick(r, "partyledgername")}, "|")
+	// 1.383: Tally ki apni pehchan ho to wahi; warna type aur amount bhi
+	// shaamil hain, taaki ek hi din/number/party par Receipt aur Payment
+	// ek hi change na dikhein.
+	if id := voucherIdentity(r); id != "" {
+		return "id|" + id
+	}
+	return strings.Join([]string{pick(r, "date"), pick(r, "vouchernumber"), pick(r, "partyledgername"), pick(r, "vouchertypename", "vouchertype"), pick(r, "amount")}, "|")
 }
 
 func sameRow(a, b map[string]string) bool {

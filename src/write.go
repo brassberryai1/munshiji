@@ -1353,6 +1353,14 @@ func writePhoneEntry(e phoneEntry, how string) writeOutcome {
 		}
 		rec.At = nowStamp()
 		led.Entries[i] = rec
+		// 1.383: Raasta B ka natija bhi phone tak. Pehle sirf Raasta A push
+		// karta tha, isliye Day Book se settle hui entry phone par hamesha
+		// "Pending" dikhti rehti thi.
+		if e.CloudDoc != "" {
+			fbPushEntryState(e.CloudDoc, map[string]string{
+				"status": "written", "written_voucher": rec.VoucherNo, "written_at": rec.At,
+			})
+		}
 		if err := saveWriteLedger(led); err != nil {
 			return writeOutcome{Unknown: true, Message: "Outcome unknown. Check this entry in Tally's Day Book before trying again."}
 		}

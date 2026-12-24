@@ -155,9 +155,15 @@ func tagBlocksAfter(xml, tag string) []string {
 }
 
 // SMALL_BOOK_LEDGERS: itne se zyada ledger wale book me collection ke closing
-// balance par bharosa nahi kiya jaata (quirks #5a: whole-book balance pull
-// Tally ko minute bhar ke liye jam kar deta hai).
-const SMALL_BOOK_LEDGERS = 500
+// balance seedhe nahi liye jaate (quirks #5a: whole-book balance pull Tally ko
+// minute bhar ke liye jam kar deta hai).
+//
+// 1.383: pehle 500 tha aur usse bade book me balances chup-chaap hata diye
+// jaate the - screen par naam, figure khaali, aur wajah sirf log me. Ab hadd
+// 4000 hai, aur usse bade book par pehle Tally se asli closing balance maanga
+// jaata hai (readLedgersByFetch); tab bhi na mile to hi balance hatta hai, aur
+// tab wajah screen par bhi likhi jaati hai (BALANCE_PROBE), sirf log me nahi.
+const SMALL_BOOK_LEDGERS = 4000
 
 // tbRowsAsLedgerRows: report ke rows ko usi shakal me jo baaki app padhta hai.
 func tbRowsAsLedgerRows(rows []TBRowOne) []map[string]string {

@@ -781,7 +781,8 @@ func exportData(encrypted bool, password string) error {
 	WALK_STOPPED_DATE = ""
 	INC_WALK_OK = false
 	INC_DAYS_OK = map[string]bool{}
-	HIST_ONLY = false
+	// 1.383: HIST_ONLY ka faisla planRun se pehle hota hai (server.go). Yahan
+	// reset karne se history-only ka nishaan sync ke beech me ud jaata tha.
 	st.mu.Lock()
 	HIST_FROM = strings.TrimSpace(st.settings.HistFrom)
 	st.mu.Unlock()
@@ -1051,9 +1052,25 @@ func exportData(encrypted bool, password string) error {
 	// BALANCE_SOURCE khaali - yaani jo line log me hai, wahi screen par hai.
 	collectionTooBig := balFrom == "List of Accounts" && len(ledgers) > SMALL_BOOK_LEDGERS
 	if collectionTooBig {
-		logSync(fmt.Sprintf("Balances: the collection carried %d ledgers, more than the %d this app takes closing balances for, so its closing balances are not used", len(ledgers), SMALL_BOOK_LEDGERS))
-		ledgers = namesWithoutBalances(ledgers)
-		balFrom = ""
+		// 1.383: bade book par pehle asli balance maango, seedha hatao nahi.
+		logSync(fmt.Sprintf("Balances: the collection carried %d ledgers, more than the %d this app takes from the collection, so the ledger balance fetch is used instead", len(ledgers), SMALL_BOOK_LEDGERS))
+		if fr, fnote := readLedgersByFetch(); len(fr) > 0 && rowsHaveBalances(fr) > 0 {
+			got := rowsHaveBalances(fr)
+			ledgers = fr
+			balFrom = "a ledger fetch that asks for the closing balance"
+			collectionTooBig = false
+			logSync(fmt.Sprintf("Balances: the ledger fetch gave %d ledgers, %d with a closing balance", len(fr), got))
+			if got < len(fr) {
+				logSync(fmt.Sprintf("Balances: %d of those %d ledgers came back without a closing balance - Tally sent none for them", len(fr)-got, len(fr)))
+			}
+		} else {
+			if fnote != "" {
+				logSync("Balances: " + fnote)
+			}
+			logSync(fmt.Sprintf("Balances: no closing balance could be read for this %d-ledger book, so balances are left out - names and groups are complete", len(ledgers)))
+			ledgers = namesWithoutBalances(ledgers)
+			balFrom = ""
+		}
 	}
 	// Closing balance: sirf wahi raasta jo Day Book par saabit hua - Tally ke
 	// apne report id ke saath, date static variable ke saath. Kuch bhi answer
@@ -1113,7 +1130,7 @@ func exportData(encrypted bool, password string) error {
 		}
 	}
 	if collectionTooBig && BALANCE_SOURCE == "" && BALANCE_PROBE == "" {
-		BALANCE_PROBE = fmt.Sprintf("the collection carried %d ledgers, more than the %d this app takes closing balances for, and no other report gave one", len(ledgers), SMALL_BOOK_LEDGERS)
+		BALANCE_PROBE = fmt.Sprintf("this book has %d ledgers, and Tally gave no closing balance for them in this sync (the collection and the ledger balance fetch both came back without one)", len(ledgers))
 		logSync("Balances: " + BALANCE_PROBE)
 	}
 	// 1.130: ledger ka group wahin se jahan se ledger aata hai. Balances wali

@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"os"
+	"testing"
+)
 
 // 1.262: statement padhna - CSV aur PDF, dono par asli shakl.
 func TestParseStatementCSV(t *testing.T) {
@@ -58,6 +61,11 @@ func TestParseAmount(t *testing.T) {
 }
 
 func TestParseStatementPDF(t *testing.T) {
+	// 1.383: sample PDF har machine par nahi hota - na ho to test skip,
+	// fail nahi.
+	if _, err := os.Stat("/tmp/kotak-sample.pdf"); err != nil {
+		t.Skip("sample statement PDF is not on this machine: " + err.Error())
+	}
 	res := parseStatementPDF("/tmp/kotak-sample.pdf")
 	if len(res.Rows) < 4 {
 		t.Fatalf("read %d rows from the sample PDF: %s", len(res.Rows), res.Note)

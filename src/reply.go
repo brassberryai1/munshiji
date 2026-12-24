@@ -735,10 +735,17 @@ func distinctDates(rows []map[string]string) int {
 
 // dedupVouchers: walk me ek voucher do baar na aaye.
 func dedupVouchers(rows []map[string]string) []map[string]string {
-	idx := map[string]int{}
+	// 1.383: pehchan pehle Tally ki apni (GUID / ALTERID). Uske bina
+	// date|number|party|amount par group, par merge sirf tab jab type bhi
+	// ek ho - warna ek hi din, ek hi number, ek hi party aur ek hi amount
+	// wala Receipt aur Payment ek ho jaate the.
+	groups := map[string][]int{}
 	out := make([]map[string]string, 0, len(rows))
 	for _, r := range rows {
-		k := strings.Join([]string{pick(r, "date"), pick(r, "vouchernumber"), pick(r, "partyledgername"), pick(r, "amount")}, "|")
+		k := voucherIdentity(r)
+		if k == "" {
+			k = strings.Join([]string{pick(r, "date"), pick(r, "vouchernumber"), pick(r, "partyledgername"), pick(r, "amount")}, "|")
+		}
 		// 1.59: khaali key par dedupe khatarnak hai. Agar number aur amount
 		// dono khaali hain to key ka matlab hi nahi - aise row ko alag rakho.
 		// (Isi se ek voucher doosre ka number le leta tha.)
@@ -746,11 +753,25 @@ func dedupVouchers(rows []map[string]string) []map[string]string {
 			out = append(out, r)
 			continue
 		}
-		if i, ok := idx[k]; ok {
+		rt := strings.TrimSpace(pick(r, "vouchertypename", "vouchertype"))
+		merged := false
+		for _, i := range groups[k] {
+			ot := strings.TrimSpace(pick(out[i], "vouchertypename", "vouchertype"))
+			if !(ot == rt || ot == "" || rt == "") {
+				continue
+			}
 			// Ek hi voucher do baar: jis copy me zyada lines hain wahi rakho.
 			// Pehle cache wali copy jeet jaati thi, isliye incremental sync ke
 			// baad voucher bina lines ka reh jaata tha.
 			if rowLineCount(r) > rowLineCount(out[i]) {
+				// type khaali ho to naye record se bhar do
+				if ot == "" && rt != "" {
+					if _, has := r["vouchertypename"]; has {
+						out[i]["vouchertypename"] = r["vouchertypename"]
+					} else if _, has := r["vouchertype"]; has {
+						out[i]["vouchertype"] = r["vouchertype"]
+					}
+				}
 				out[i] = r
 			} else {
 				// Sirf line data copy karo - number, date, party, amount kabhi
@@ -768,9 +789,13 @@ func dedupVouchers(rows []map[string]string) []map[string]string {
 				out[i]["_fields"] = unionLines(out[i]["_fields"], r["_fields"])
 				out[i]["_udf"] = unionLines(out[i]["_udf"], r["_udf"])
 			}
+			merged = true
+			break
+		}
+		if merged {
 			continue
 		}
-		idx[k] = len(out)
+		groups[k] = append(groups[k], len(out))
 		out = append(out, r)
 	}
 	return out

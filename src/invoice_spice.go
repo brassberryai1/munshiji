@@ -797,7 +797,11 @@ body { margin:0; background:#eef1f5; font-family: "DejaVu Sans", Arial, sans-ser
 	if !pre {
 		b.WriteString(`<div class="hdr">
   <div class="logo">`)
-		if logo != "" {
+		if logo != "" && strings.TrimSpace(pr.Name) != "" {
+			// 1.383: logo ke saath naam bhi - warna bill par company ka naam
+			// hi nahi chhapta tha.
+			b.WriteString(`<div style="display:flex;align-items:center;gap:3mm"><img src="` + logo + `" style="max-width:26mm;max-height:22mm;width:auto;height:auto;flex:none"><div class="coname">` + h(pr.Name) + `</div></div>`)
+		} else if logo != "" {
 			b.WriteString(`<img src="` + logo + `">`)
 		} else {
 			b.WriteString(`<div class="coname">` + h(pr.Name) + `</div>`)

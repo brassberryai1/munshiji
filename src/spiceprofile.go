@@ -112,13 +112,15 @@ func adoptLegacyProfile(company string) {
 	}
 	all["company"] = company
 	b, err := json.MarshalIndent(all, "", "  ")
+	// 1.383: marshal fail ho to file ko chhedo hi nahi. Pehle yahan nil bytes
+	// likh diye jaate the aur profile khaali ho jaati thi.
+	if err != nil {
+		return
+	}
 	// Purani file par bhi company likh do. Warna doosri company bhi usi purani
 	// file ko apna maan legi - aur uske bill par pehli company ka bank chhap
 	// jayega. Ek hi profile, ek hi company.
 	_ = os.WriteFile(spiceProfilePath(), b, 0o644)
-	if err != nil {
-		return
-	}
 	dst := spiceDirFor(company)
 	if err := os.MkdirAll(dst, 0o755); err != nil {
 		return

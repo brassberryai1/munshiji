@@ -92,7 +92,7 @@ func dayBookRangeXML(from, to string) string {
 // voucher period ke bahar hai wo girta hai aur ginti me aata hai - screen par
 // bhi, log me bhi.
 func dayBookWholePeriod(from, to string) []map[string]string {
-	rows, _, el, err := askTally(dayBookRangeXML(from, to), dayTimeout)
+	rows, _, el, err := askTally(dayBookRangeXML(from, to), 90*time.Second)
 	if err != nil {
 		verdict(fmt.Sprintf("Day Book, whole period (%s to %s): %s after %s",
 			tallyDate(from), tallyDate(to), firstChars(err.Error(), 70), secsText(el.Seconds())))
@@ -194,6 +194,7 @@ func historyOnly() []map[string]string {
 	start := time.Now()
 	all := []map[string]string{}
 	hits := 0
+	anyErr := false // 1.383: ek bhi din fail hua to history aage nahi badhti
 	oldest := ""
 	for i, d := range hdays {
 		if i%15 == 0 {
@@ -201,6 +202,7 @@ func historyOnly() []map[string]string {
 		}
 		r, _, _, err := askTally(daybookOnDayXML(d), dayTimeout)
 		if err != nil {
+			anyErr = true
 			if isOffline() {
 				break
 			}
@@ -223,10 +225,10 @@ func historyOnly() []map[string]string {
 		}
 		time.Sleep(25 * time.Millisecond)
 	}
-	if oldest != "" {
+	if oldest != "" && !anyErr {
 		markHistFrom(oldest)
 	}
-	if hits < dayStopAt {
+	if hits < dayStopAt && !anyErr {
 		INC_WALK_OK = true // cache save ho, warna ye din agle run me phir maange jayenge
 	}
 	all = dedupVouchers(all)
@@ -341,9 +343,11 @@ func dayBookRoute() []map[string]string {
 		withData = 1
 	}
 	hits, stopDay := 0, ""
+	anyErr := false // 1.383: koi din fail hua to history ka nishaan aage nahi badhta
+	probedFirst := len(days) > 0 && days[0] == from
 	start := time.Now()
 	for i, d := range days {
-		if i == 0 {
+		if i == 0 && probedFirst {
 			continue // pehla din probe se hi aa gaya
 		}
 		if i%15 == 0 {
@@ -351,6 +355,7 @@ func dayBookRoute() []map[string]string {
 		}
 		r, _, dtook, err := askTally(daybookOnDayXML(d), dayTimeout)
 		if err != nil {
+			anyErr = true
 			if isOffline() {
 				// Tally hi nahi jawab de raha: din ginne ka koi matlab nahi.
 				stopDay = tallyDate(d) + " (Tally stopped answering)"
@@ -384,12 +389,12 @@ func dayBookRoute() []map[string]string {
 		time.Sleep(25 * time.Millisecond)
 	}
 	all = dedupVouchers(all)
-	if stopDay == "" {
+	if stopDay == "" && !anyErr {
 		INC_WALK_OK = true
 	}
 	// Kitna peeche tak dekh liya: yaad rakho, taaki agla sync wahin se aage
 	// badhe aur poori history thodi-thodi baar me bhar jaye.
-	if len(days) > 0 {
+	if len(days) > 0 && !anyErr {
 		oldest := days[0]
 		for _, d := range days {
 			if d < oldest {

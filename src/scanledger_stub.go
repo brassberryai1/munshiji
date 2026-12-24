@@ -14,3 +14,8 @@ func scanLedgerCreateHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func savedNamesForScan() map[string]string { return map[string]string{} }
+
+// 1.383: read-only build me ledger cache ka koi raasta nahi - dono naam
+// maujood hone chahiye warna scan code compile hi nahi hota.
+func dropLedgerCache() {}
+func knownLedgers() (map[string]string, error) { return tallyNamesForScan() }

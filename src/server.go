@@ -806,6 +806,7 @@ func syncHandler(w http.ResponseWriter, r *http.Request) {
 			SYNC_FULL = true
 			SYNC_MODE = "full" // pehli baar: poora period
 		}
+		HIST_ONLY = false
 		INC_FROM, INC_SKIP = planRun(SYNC_MODE, body.Company)
 		if INC_SKIP {
 			// 1.124: aaj ka kuch naya nahi, par purani history abhi poori nahi
@@ -1687,6 +1688,7 @@ func autoSyncLoop() {
 				SYNC_FULL = true
 				SYNC_MODE = "full"
 			}
+			HIST_ONLY = false
 			INC_FROM, INC_SKIP = planRun(SYNC_MODE, CUR_COMPANY)
 			if INC_SKIP {
 				INC_SKIP, HIST_ONLY, INC_FROM = false, true, ""

@@ -544,7 +544,11 @@ func parseLedgerFetchReply(resp string) map[string]string {
 // Inke liye Tally ka apna "Ledger" export, ek-ek naam se - wahi jawab jisme
 // PARENT hota hai. Cap lagaya gaya hai taaki ek kharab book poori sync na roke.
 
-const parentLookupCap = 40
+// 1.383: pehle 40 par cap tha - usse zyada bina group wale ledger chup-chaap
+// bina group ke reh jaate the. Ab cap nahi: sab poochhe jaate hain, par ek
+// samay-seema hai taaki kharab book poora sync na roke. Jo samay khatam hone
+// tak bache, wo "still" me wapas jaate hain aur log me naam se likhe jaate hain.
+const parentLookupBudget = 90 * time.Second
 
 func ledgerByNameRequest(name string) string {
 	sv := svBlock()
@@ -593,12 +597,15 @@ func fillParentsByName(ledgers []map[string]string) (int, []string) {
 	if len(missing) == 0 {
 		return 0, nil
 	}
-	if len(missing) > parentLookupCap {
-		missing = missing[:parentLookupCap]
-	}
 	filled := 0
 	still := []string{}
+	deadline := time.Now().Add(parentLookupBudget)
 	for _, name := range missing {
+		if time.Now().After(deadline) {
+			// samay khatam: baaki naam bina group ke, par gum nahi - naam ke saath wapas
+			still = append(still, name)
+			continue
+		}
 		p := readOneLedgerParent(name)
 		if p == "" {
 			still = append(still, name)
