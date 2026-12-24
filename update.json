@@ -1,8 +1,8 @@
 {
- "version": "1.377",
+ "version": "1.383",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.377.exe",
- "sha256": "79ab368b0f3989aae814dd413a3f7aae52563bbcaba0793d3faa63784ec317e3",
- "size": 15297024,
- "notes": "The sign-in now opens a Google sign-in window from the hosted page instead of sending the whole page to Google and back. On github.io the return trip could land on a page that had lost the answer, which left the page signed out again. A home-screen app still goes the redirect way, because no window can open there, and a blocked window falls back to it too. The Google account chooser now opens on the owner's account instead of listing every account on the phone."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.383.exe",
+ "sha256": "c5101a3a4ce64e18457109ff41687b89c232eabd1490f00b2eeeff72d791346c",
+ "size": 16756224,
+ "notes": "1.383: the bill now prints your company name next to the logo instead of the logo alone, weights like 12.5 KGS are read as weight and CARTON is no longer read as TON, the phone page and the PC app now carry one version number, and a voucher whose Day Book check settles it is marked written on the phone too."
 }
