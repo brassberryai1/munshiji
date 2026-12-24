@@ -1344,7 +1344,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.380";                       // is page ka apna build
+var BUILD = "1.381";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -4276,7 +4276,7 @@ function renderHome(){
   if(tdView() === "tally") return tdSwitchHTML() + tallyDashHTML();
   /* naye do theme ka apna home - tiles, donut, bars, ring */
   var th0 = themeNow();
-  if(th0 === "th-warm" || th0 === "th-navy" || th0 === "th-graphite" || th0 === "th-emerald") return tdSwitchHTML() + renderHomeAtelier() + phTodayHTML() + phForecastHTML();
+  if(th0 === "th-warm" || th0 === "th-navy" || th0 === "th-graphite" || th0 === "th-emerald" || th0 === "th-folio") return tdSwitchHTML() + renderHomeAtelier() + phTodayHTML() + phForecastHTML();
   return tdSwitchHTML() + renderHome172() + phTodayHTML() + phForecastHTML();
 }
 /* 1.367: Aaj ka haal - PC ka "today" (today.go). PC aur phone par ek hi figure. */
@@ -4524,7 +4524,7 @@ function renderHome172(){
 function renderHomeOld(){
   if(!D) return renderNotConnected();
   var th = themeNow();
-  if(th === "th-warm" || th === "th-navy"){ setTimeout(bindFab, 0); return renderHomeAtelier(); }
+  if(th === "th-warm" || th === "th-navy" || th === "th-folio"){ setTimeout(bindFab, 0); return renderHomeAtelier(); }
   if(th === "th-dark"){ setTimeout(bindFab, 0); return renderHomeDark(); }
   if(th === "th-light"){ setTimeout(bindFab, 0); return renderHomeRef(); }
   if(th === "th-tally"){ setTimeout(bindFab, 0); return renderHomeClassic(); }
@@ -8210,7 +8210,8 @@ var THEMES = [
   {id:"th-tally", name:"Classic Tally", note:"Dense green-header table, 36px rows, no cards - the Tally register look."},
   {id:"th-paper", name:"Audit Paper", note:"Ink on white, dotted leaders and ruled sections - a printed statement with no cards at all."},
   {id:"th-warm", name:"Warm Paper", note:"Cream paper with sand and terracotta shapes, four stat tiles, a donut, monthly bars and a progress ring."},
-  {id:"th-navy", name:"Navy Executive", note:"The same tile, donut and ring layout in deep navy, with cream figures and rust accents."}
+  {id:"th-navy", name:"Navy Executive", note:"The same tile, donut and ring layout in deep navy, with cream figures and rust accents."},
+  {id:"th-folio", name:"Folio 3D", note:"The reel look: cream paper, a dark leather bar with a gold mark, embossed cards, a brass dial and ruled pads. Bolder type."}
 ];
 function themeNow(){
   try{
@@ -8227,7 +8228,7 @@ function applyTheme(id){
   var b = document.body;
   THEMES.forEach(function(t){ b.classList.remove(t.id); });
   b.classList.add(id);
-  if(id === "th-graphite" || id === "th-emerald") b.classList.add("th-warm");
+  if(id === "th-graphite" || id === "th-emerald" || id === "th-folio") b.classList.add("th-warm");
   try{ localStorage.setItem("munshiji_theme", id); }catch(e){}
 }
 try{ applyTheme(themeNow()); }catch(e){}
@@ -13188,6 +13189,150 @@ try{
 }catch(e){}
 /* ===================== 1.292 end ===================== */
 
+/* ===================== 1.381: entrance motion (from the FB reel) =====================
+   Screen opens: cards fade up 18px, groups 40ms apart, whole build under 0.6s.
+   Figures count up, the donut draws, the bars grow. Every original string and
+   inline style is restored at the end, so no figure can change.
+   Runs once when a screen opens; a data refresh (draw with no navigation) never
+   animates. prefers-reduced-motion turns all of it off. */
+var MJ_NAV = true;                       /* the first draw after boot animates */
+var MJ_SEL = '.at-tile,.at-card,.at-ringcard,.kpi,.blk,.glass,.share,.ref-row,.plrow,.tile';
+function mjReduce(){
+  try{ return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }catch(e){ return false; }
+}
+function mjMotion(root){
+  if(!root || mjReduce()) return;
+  if(root.getAttribute && root.getAttribute('data-mj') === 'on') return;
+  var nodes = [].slice.call(root.querySelectorAll(MJ_SEL));
+  var vh = window.innerHeight || 800;
+  var keep = [], inList = [];
+  for(var i=0;i<nodes.length && keep.length<16;i++){
+    var n = nodes[i];
+    if(n.closest && n.closest('table')) continue;      /* table rows stay put */
+    if(n.closest && n.closest('.mj-rise')) continue;
+    var r = n.getBoundingClientRect();
+    if(!r.height) continue;
+    if(r.bottom < -40 || r.top > vh + 80) continue;    /* visible rows only */
+    var nested = false;
+    for(var j=0;j<keep.length;j++){ if(keep[j].contains(n)){ nested = true; break; } }
+    if(nested) continue;
+    keep.push(n);
+  }
+  if(!keep.length) return;
+  if(root.setAttribute) root.setAttribute('data-mj','on');
+  var groups = keep.map(function(n, i){ return Math.min(320, i*40); });
+  keep.forEach(function(n, i){
+    n.style.animationDelay = groups[i] + 'ms';
+    n.classList.remove('mj-rise'); void n.offsetWidth; n.classList.add('mj-rise');
+  });
+
+  /* ---- figures: capture, count up, restore the exact original text ---- */
+  var NUMSEL = '.at-tile .vv,.at-donut span,.at-key b,.kpi .kv,.at-hello + .at-sub b,.plrow b,.at-tile .ba b';
+  var nums = [].slice.call(root.querySelectorAll(NUMSEL)).slice(0, 24).map(function(el, i){
+    var raw = el.textContent;
+    var m = /^([^0-9\-]*)(-?[\d,]+(?:\.\d+)?)(.*)$/.exec(raw);
+    if(!m) return null;
+    var num = parseFloat(m[2].replace(/,/g, ''));
+    if(!isFinite(num) || Math.abs(num) < 100) return null;   /* only real money */
+    var dec = (m[2].split('.')[1] || '').length;
+    return {el: el, raw: raw, pre: m[1], suf: m[3], num: num, dec: dec,
+            start: Math.min(320, i*20) + 60};
+  }).filter(Boolean);
+
+  function inr(n, dec){
+    var s = (dec ? n.toFixed(dec) : String(Math.round(n))).split('.');
+    var x = s[0], last3 = x.slice(-3), rest = x.slice(0, -3);
+    if(rest) rest = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',');
+    return (rest ? rest + ',' : '') + last3 + (s[1] ? '.' + s[1] : '');
+  }
+
+  /* ---- donut: draw the conic gradient from nothing, then restore ---- */
+  var donuts = [].slice.call(root.querySelectorAll('.at-donut')).slice(0, 2).map(function(el){
+    var bg = el.style.background || '';
+    var stops = [];
+    var re = /(#[0-9a-fA-F]{3,8}|rgba?\([^)]*\)|var\([^)]*\))\s+([\d.]+)%\s+([\d.]+)%/g, m;
+    while((m = re.exec(bg))) stops.push({c: m[1], a: parseFloat(m[2]), b: parseFloat(m[3])});
+    return stops.length >= 2 ? {el: el, bg: bg, stops: stops} : null;
+  }).filter(Boolean);
+
+  /* ---- bars: grow each column from zero, then restore ---- */
+  var bars = [].slice.call(root.querySelectorAll('.at-bm .cols i')).slice(0, 16).map(function(el, i){
+    var hs = el.style.height || '';
+    return {el: el, hs: hs, start: 120 + Math.floor(i/2)*28};
+  });
+
+  var COUNT = 520, DRAW = 560, BAR = 460;
+  /* clock: a fixed __mjT lets a capture harness sample one frame; otherwise real time */
+  function now(){
+    try{ if(window.__mjT != null) return window.__mjT; }catch(e){}
+    return (window.performance && performance.now) ? performance.now() : Date.now();
+  }
+  var T0 = now();
+  function ease(p){ return 1 - Math.pow(1 - p, 3); }
+  function cl(p){ return p < 0 ? 0 : p > 1 ? 1 : p; }
+
+  function frame(){
+    var t = now() - T0;
+    nums.forEach(function(c){
+      var p = ease(cl((t - c.start) / COUNT));
+      c.el.textContent = c.pre + inr(c.num * p, c.dec) + c.suf;
+    });
+    donuts.forEach(function(d){
+      var p = ease(cl(t / DRAW));
+      var acc = 0, out = [];
+      d.stops.forEach(function(s){
+        var w = (s.b - s.a) * p;
+        if(w > 0.01) out.push(s.c + ' ' + acc.toFixed(2) + '% ' + (acc + w).toFixed(2) + '%');
+        acc += w;
+      });
+      if(acc < 99.9) out.push('#E7D9BB ' + acc.toFixed(2) + '% 100%');
+      d.el.style.background = 'conic-gradient(' + out.join(',') + ')';
+    });
+    bars.forEach(function(b){
+      var p = ease(cl((t - b.start) / BAR));
+      b.el.style.height = (parseFloat(b.hs || '0') * p).toFixed(1) + '%';
+    });
+    if(t < 700 && (function(){ try{ return window.__mjT == null; }catch(e){ return true; } })()){ requestAnimationFrame(frame); return; }
+    /* ---- restore every original, exactly ---- */
+    nums.forEach(function(c){ c.el.textContent = c.raw; });
+    donuts.forEach(function(d){ d.el.style.background = d.bg; });
+    bars.forEach(function(b){ b.el.style.height = b.hs; });
+  }
+  try{ window.__mjRun = frame; }catch(e){}
+  requestAnimationFrame(frame);
+}
+/* animate the screen that is about to appear, once, when its content lands */
+function mjWatch(){
+  var v = document.getElementById('view');
+  if(!v) return;
+  var done = false;
+  function go(){
+    if(done) return;
+    done = true;
+    try{ if(mo) mo.disconnect(); }catch(e){}
+    mjMotion(v);
+  }
+  var mo = null;
+  try{
+    mo = new MutationObserver(function(){
+      if(done) return;
+      if(v.querySelectorAll('*').length > 6) go();
+    });
+    mo.observe(v, {childList:true, subtree:true});
+  }catch(e){}
+  setTimeout(go, 260);
+}
+var mj_draw = draw, mj_push = push, mj_pop = pop, mj_nav = navGo;
+draw = function(){
+  var r = mj_draw.apply(this, arguments);
+  if(MJ_NAV){ MJ_NAV = false; try{ mjWatch(); }catch(e){} }
+  return r;
+};
+push = function(){ MJ_NAV = true; return mj_push.apply(this, arguments); };
+pop  = function(){ MJ_NAV = true; return mj_pop.apply(this, arguments); };
+navGo = function(){ MJ_NAV = true; return mj_nav.apply(this, arguments); };
+/* ===================== 1.381 motion end ===================== */
+
 setInterval(phModePaint, 2000);
 })();
 </script>
@@ -15306,6 +15451,117 @@ body:is(.th-graphite,.th-emerald) #quickPlus{background:var(--hero);box-shadow:i
 body.th-emerald #quickPlus{background:linear-gradient(160deg,#C4F76B,#7BCB2F);color:#063B2C;--edge:#4F8A17}
 .thumb .tp.th-graphite{background:#E9EAEC}.thumb .tp.th-graphite i{background:#232428}
 .thumb .tp.th-emerald{background:#E6F4EE}.thumb .tp.th-emerald i{background:#0D5A41}
+
+/* ===================== 1.381: motion + Folio 3D theme ===================== */
+@keyframes mjRise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+.mj-rise{animation:mjRise 330ms cubic-bezier(.2,.7,.3,1) both;will-change:transform,opacity}
+@media (prefers-reduced-motion:reduce){.mj-rise{animation:none!important;opacity:1!important;transform:none!important}}
+
+/* ---------- Folio 3D: the reel look, a selectable theme ---------- */
+body.th-folio{
+  --fb-paper:#F2E7CE; --fb-ink:#2E2115; --fb-ink2:#6B543A;
+  --fb-leather1:#54301D; --fb-leather2:#2A1509; --fb-gold:#C9A24B;
+  --at-teal:#2F6B4F; --at-rust:#A8492A; --at-gold:#B98B2E; --at-blue:#4A6E8A;
+  --at-card:#FFFBF0; --at-ink:#2E2115; --at-soft:#F0E4C8; --at-line:rgba(94,66,35,.22);
+  --at-chip:#EFDFBC;
+  --txt:#2E2115; --muted:#6B543A; --accent:#8C6B22; --accent-soft:#F3E7C9;
+  --card:#FFFBF0; --card-brd:rgba(94,66,35,.24);
+  background:radial-gradient(120% 90% at 50% 0%,#F8EFD9 0%,#EFE2C4 55%,#E5D4AF 100%) fixed;
+  color:var(--fb-ink);
+  font-weight:500;
+}
+body.th-folio::after{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.42;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='160' height='160' filter='url(%23g)' opacity='.30'/></svg>");
+}
+body.th-folio #view,body.th-folio #tabbar,body.th-folio header,body.th-folio #foot{position:relative;z-index:1}
+
+/* leather bar with the gold mark */
+body.th-folio .at-bg{display:none!important}
+body.th-folio header{
+  background:linear-gradient(180deg,#5A3520,#3A2013 58%,#281408)!important;
+  border-bottom:1px solid #1B0E06!important;
+  box-shadow:inset 0 1px 0 rgba(255,214,150,.24),inset 0 -1px 0 rgba(0,0,0,.5),0 10px 20px -12px rgba(40,20,8,.85)!important;
+}
+body.th-folio #badgeWrap > *{background:linear-gradient(180deg,#FDF3CF,#F6E5AE)!important;border:1px solid #D9BE79!important;color:#5B431A!important;box-shadow:0 2px 0 #E3D2AE,0 6px 12px -8px rgba(74,43,27,.6)!important}
+body.th-folio header::after{content:"";position:absolute;left:10px;right:10px;bottom:5px;border-top:1px dashed rgba(255,214,150,.34);pointer-events:none}
+body.th-folio header,body.th-folio header .ttl,body.th-folio header b,body.th-folio header strong,body.th-folio header .hd,body.th-folio header .hd *{color:#F7E9C8!important}
+body.th-folio header #title,body.th-folio header .ttl{color:#F7E9C8!important;text-shadow:0 1px 0 rgba(0,0,0,.45);letter-spacing:.03em;font-weight:800}
+body.th-folio header #hdrTag,body.th-folio header .tag{color:#E6CC93!important;font-weight:700}
+body.th-folio header .verpill{color:#F0D9A6!important}
+body.th-folio header .mark{box-shadow:0 0 0 2px var(--fb-gold),0 3px 8px rgba(0,0,0,.55);border-radius:50%}
+body.th-folio header .back{color:#E8CFA0}
+body.th-folio header .verpill{background:rgba(201,162,75,.18)!important;color:#F0D9A6!important;border:1px solid rgba(201,162,75,.55)!important;font-weight:700}
+body.th-folio header .profchip{background:linear-gradient(180deg,#C9A24B,#8C6B22);color:#2A1509;font-weight:800;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 2px 5px rgba(0,0,0,.45)}
+
+/* embossed cards */
+body.th-folio .at-tile,body.th-folio .at-card,body.th-folio .at-ringcard,
+body.th-folio .blk,body.th-folio .glass,body.th-folio .kpi,body.th-folio .share,body.th-folio .tile{
+  background:linear-gradient(180deg,#FFFDF6,#F7EDD8)!important;
+  border:1px solid #D9C7A3!important;
+  border-radius:14px!important;
+  box-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 rgba(150,120,70,.20),0 2px 0 #E3D2AE,0 12px 22px -14px rgba(74,43,27,.55)!important;
+}
+/* layout change: the four tiles become one ledger strip, label left, money right */
+body.th-folio .at-tiles{display:block!important}
+body.th-folio .at-tile{display:flex!important;align-items:center;gap:11px;margin:0 0 8px!important;padding:11px 13px!important}
+body.th-folio .at-tile .ic{order:1;width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(180deg,#FBE9B4,#E9CE83);color:#5B431A;font-weight:800;
+  box-shadow:inset 0 1px 0 #fff,0 1px 2px rgba(90,60,20,.35);transform:rotate(-1.4deg)}
+body.th-folio .at-tile:nth-child(even) .ic{transform:rotate(1.2deg)}
+body.th-folio .at-tile .lb{order:2;flex:1;min-width:0;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#6B543A}
+body.th-folio .at-tile .vv{order:3;font-size:19px;font-weight:800;font-variant-numeric:tabular-nums;color:#2E2115;text-align:right}
+body.th-folio .at-tile .ba{order:4;flex-basis:100%;display:none}
+
+/* brass dial around the donut */
+body.th-folio .at-donut{position:relative;box-shadow:0 0 0 5px #E8D9B8,0 0 0 6px #C9A24B,0 10px 18px -8px rgba(74,43,27,.6)!important}
+body.th-folio .at-donut::before{content:"";position:absolute;inset:-13px;border-radius:50%;z-index:-1;
+  background:conic-gradient(from 205deg,#F4E8C9,#B9A072,#F9F1DD,#8D7442,#F1E3C0,#C9B184,#F4E8C9);
+  -webkit-mask:radial-gradient(circle,transparent 0 61%,#000 62%);
+  mask:radial-gradient(circle,transparent 0 61%,#000 62%);
+  filter:drop-shadow(0 6px 8px rgba(74,43,27,.35))}
+body.th-folio .at-donutrow{gap:18px}
+body.th-folio .at-donut span{font-weight:800;font-variant-numeric:tabular-nums;color:#2E2115}
+
+/* ruled legal pad for lists and rows */
+body.th-folio .ref-list,body.th-folio .at-tbl,body.th-folio .mod-list{
+  background:
+    repeating-linear-gradient(180deg,rgba(120,90,40,.18) 0 1px,transparent 1px 30px),
+    linear-gradient(180deg,#FFF8DC,#FBEFC8)!important;
+  border:1px solid #DCC79A!important;border-radius:12px!important;
+  box-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 rgba(150,120,70,.18),0 10px 20px -14px rgba(74,43,27,.5)!important;
+}
+body.th-folio .ref-row,body.th-folio .plrow{border-bottom:1px dashed rgba(120,90,40,.3)!important;font-weight:600}
+body.th-folio .plrow b,body.th-folio .at-key b{font-weight:800;font-variant-numeric:tabular-nums}
+
+/* bars sit in an embossed trough */
+body.th-folio .at-bars{background:linear-gradient(180deg,#F0E2C0,#FBF3DE)!important;border-radius:10px;padding:8px 6px 4px;
+  box-shadow:inset 0 2px 4px rgba(120,90,40,.25),inset 0 -1px 0 #fff!important}
+
+/* leather tab bar, gold plus */
+body.th-folio #tabbar,body.th-folio #tabbar.dock{background:linear-gradient(180deg,#4E2C1A,#2A1509)!important;border-top:1px solid #1B0E06!important;border:0!important;border-top:1px solid #1B0E06!important;border-radius:0!important;
+  box-shadow:inset 0 1px 0 rgba(255,214,150,.22),0 -8px 18px -12px rgba(40,20,8,.9)!important}
+body.th-folio #tabbar button{color:#D9C08A!important;font-weight:700}
+body.th-folio #tabbar button.on{color:#FFE9AE!important;background:rgba(201,162,75,.20)!important;border-radius:14px!important}
+body.th-folio #tabbar button.on svg{color:#FFE9AE!important}
+body.th-folio #tabbar .ind{background:rgba(201,162,75,.25)!important}
+body.th-folio #quickPlus,body.th-folio .ph-plus{background:linear-gradient(180deg,#E4C579,#A8822F)!important;color:#2A1509!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 4px 10px rgba(40,20,8,.6)!important}
+
+/* bolder type, this theme only; money keeps tabular figures */
+body.th-folio .at-hello{font-weight:800;letter-spacing:-.015em}
+body.th-folio .at-hello b,body.th-folio .at-hello strong{font-weight:800}
+body.th-folio .at-ch h4,body.th-folio .section-h,body.th-folio .ref-row .rn,body.th-folio .nm b{font-weight:800}
+body.th-folio .at-cap,body.th-folio .sub,body.th-folio .note,body.th-folio .at-sub{font-weight:500;color:#6B543A}
+body.th-folio .kv,body.th-folio .tv,body.th-folio .at-tbl td.num,body.th-folio .plrow b{font-variant-numeric:tabular-nums}
+body.th-folio .at-tile .lb,body.th-folio .at-ch span{letter-spacing:.06em}
+
+/* theme thumb in Settings */
+.thumb .tp.th-folio{background:linear-gradient(180deg,#F3E8CF,#E4D3AE)}
+.thumb .tp.th-folio i{background:#3A2013}
+.thumb .tp.th-folio i:nth-child(2){background:#C9A24B}
+.thumb .tp.th-folio i:nth-child(3){background:#FFFBF0}
+/* ===================== 1.381 end ===================== */
 </style>
 </body>
 </html>
