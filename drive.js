@@ -133,6 +133,7 @@
       headers: { Authorization: "Bearer " + st.token, "Content-Type": "multipart/related; boundary=" + boundary },
       body: body
     });
+    if (r.status === 401) { st.token = ""; ls(LS_TOKEN, null); throw new Error("Google sign-in has expired. Connect again."); }
     var j = null;
     try { j = await r.json(); } catch (e) {}
     if (!r.ok) {

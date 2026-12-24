@@ -968,7 +968,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.382 -->
+<!-- BUILD:1.383 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1344,7 +1344,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.382";                       // is page ka apna build
+var BUILD = "1.383";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -11116,7 +11116,14 @@ function shLoad(){ if(SH_LOADED) return Promise.resolve(SH_PR); if(SH_LOADING) r
 function shHead(){ var pr=SH_PR||{}, o=[];
   if(SH_IMG.logo){
     o.push('<image href="'+SH_IMG.logo+'" x="80" y="240" width="440" height="360" opacity="0.05" preserveAspectRatio="xMidYMid meet"/>');
-    o.push('<image href="'+SH_IMG.logo+'" x="34" y="14" width="262" height="78" preserveAspectRatio="xMinYMid meet"/>');
+    /* 1.383: logo ke saath company ka naam bhi hamesha. Pehle logo hota to
+       naam gayab ho jaata tha aur bill par sirf nishaan reh jaata tha. */
+    if(pr.name){
+      o.push('<image href="'+SH_IMG.logo+'" x="34" y="14" width="110" height="78" preserveAspectRatio="xMinYMid meet"/>');
+      o.push('<text x="154" y="59" font-family="Georgia,serif" font-size="'+(String(pr.name).length>22?19:24)+'" font-weight="bold">'+esc(pr.name)+'</text>');
+    } else {
+      o.push('<image href="'+SH_IMG.logo+'" x="34" y="14" width="262" height="78" preserveAspectRatio="xMinYMid meet"/>');
+    }
   } else if(pr.name) o.push('<text x="61" y="60" font-family="Georgia,serif" font-size="26" font-weight="bold">'+esc(pr.name)+'</text>');
   var al=[]; String(pr.address||'').split(/\r?\n/).forEach(function(x){ var cur=''; x.split(/\s+/).forEach(function(w){ if(cur && (cur+' '+w).length>26){ al.push(cur); cur=w; } else cur=(cur?cur+' ':'')+w; }); if(cur) al.push(cur); });
   al=al.concat([pr.phone1,pr.phone2].filter(Boolean)).slice(0,6);
@@ -11311,9 +11318,12 @@ function shBill(v){
        jagah, aur rate bina unit ke. Ek bill me BAG aur KGS dono ho sakte hain. */
     var qtxt = String(it.qty == null ? "" : it.qty).trim();
     var qnum = (qtxt.match(/-?[0-9][0-9,]*(?:\.[0-9]+)?/) || [""])[0];
-    var qunit = ((qtxt.match(/[A-Za-z.]+/) || [""])[0] || "").toUpperCase();
-    var qIsBag = /BAG|BORA|BORI|BOX|CTN|CARTON|PKT|PCS|NOS/.test(qunit);
-    var qIsWt = /KG|KGS|KILO|GM|GMS|GRAM|TON|MT/.test(qunit);
+    /* 1.383: unit sirf akshar - pehle "." bhi match hota tha, isliye "12.5 KGS"
+       me unit "." ban jaati thi aur wazan bori gin liya jaata tha. Aur CARTON
+       me "TON" match ho jaata tha, isliye ab poora shabd dekhte hain. */
+    var qunit = ((qtxt.match(/[A-Za-z]+/) || [""])[0] || "").toUpperCase();
+    var qIsBag = /^(?:BAG|BAGS|BORA|BORAS|BORI|BOX|BOXES|CTN|CTNS|CARTON|CARTONS|PKT|PKTS|PCS|NOS)$/.test(qunit);
+    var qIsWt = !qIsBag && /^(?:KG|KGS|KILO|KILOS|GM|GMS|GRAM|GRAMS|TON|TONS|MT|MTS|QTL|QTLS)$/.test(qunit);
     /* 1.370b: bina unit wali quantity (908.20) bori nahi, wazan hai. Bori ki
        ginti sirf bori wali unit, PC ka model ya wazan ki list se. */
     var unit = String(it.unit || "").trim();
@@ -13797,7 +13807,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.382</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.383</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.

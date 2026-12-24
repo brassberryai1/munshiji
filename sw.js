@@ -1,4 +1,4 @@
-var CACHE = "munimji-1.380";
+var CACHE = "munimji-1.383";
 var FILES = ["./", "./index.html", "./data.js", "./drive.js", "./manifest.webmanifest",
              "./icon-192.png", "./icon-512.png", "./cover.jpg", "./intro.webp",
              "./splash-track.png", "./splash-fill.png"];
@@ -69,8 +69,12 @@ self.addEventListener("fetch", function(e){
   if(u.indexOf("securetoken") !== -1) return;
   e.respondWith(
     fetch(e.request).then(function(resp){
-      var copy = resp.clone();
-      caches.open(CACHE).then(function(c){ c.put(e.request, copy); }).catch(function(){});
+      // 1.383: sirf asli jawab cache karo. 401/404/500 ko cache karna hi wo
+      // galti thi jisse purana khaali jawab phone par chipak jaata tha.
+      if(resp && resp.ok){
+        var copy = resp.clone();
+        caches.open(CACHE).then(function(c){ c.put(e.request, copy); }).catch(function(){});
+      }
       return resp;
     }).catch(function(){
       return caches.match(e.request).then(function(r){ return r || caches.match("./index.html"); });
