@@ -771,14 +771,17 @@ func fbPublishPage() (string, error) {
 	}
 	// 1.170: publish apni hi exe host par rakhta hai, phir update.json likhta
 	// hai - dono ek hi press me, isliye feed kabhi peeche nahi chhoot sakta.
+	// 1.419: exe ab GitHub Release "v<version>" ki asset hai, repo me commit nahi.
 	exeURL, exeSHA, exeNote := "", "", ""
+	var exeSize int64
 	if exePath, err := os.Executable(); err == nil {
 		if b, err := os.ReadFile(exePath); err == nil && len(b) > 0 {
 			name := "Munshi-" + AppVersion + ".exe"
-			if err := ghPutFile(sec.Token, owner, repo, branch, name, b, "Munimji "+AppVersion+" program"); err != nil {
-				exeNote = "the program could not be put on the host: " + firstChars(err.Error(), 120)
+			if u, err := ghPutReleaseAsset(sec.Token, owner, repo, branch, "v"+AppVersion, name, b); err != nil {
+				exeNote = "the program could not be put on GitHub Releases: " + firstChars(err.Error(), 120)
 			} else {
-				exeURL = "https://" + strings.ToLower(owner) + ".github.io/" + strings.ToLower(repo) + "/" + name
+				exeURL = u
+				exeSize = int64(len(b))
 				if sum, err := fileSHA256(exePath); err == nil {
 					exeSHA = sum
 				}
@@ -789,12 +792,15 @@ func fbPublishPage() (string, error) {
 		exeURL = strings.TrimSpace(s.CloudUpdateZip)
 		exeSHA = strings.TrimSpace(s.CloudUpdateSHA)
 	}
-	man := map[string]string{
+	man := map[string]interface{}{
 		"version":      AppVersion,
 		"exe_url":      exeURL,
 		"zip_url":      "",
 		"sha256":       exeSHA,
 		"published_at": nowStamp(),
+	}
+	if exeSize > 0 {
+		man["size"] = exeSize
 	}
 	mb, _ := json.MarshalIndent(man, "", "  ")
 	if err := ghPutFile(sec.Token, owner, repo, branch, "update.json", mb, "Munimji update feed "+AppVersion); err != nil {
@@ -803,7 +809,7 @@ func fbPublishPage() (string, error) {
 	url := "https://" + strings.ToLower(owner) + ".github.io/" + strings.ToLower(repo) + "/"
 	msg := fmt.Sprintf("Sent %d files and the update feed (version %s). Your phone page is %s (Pages takes a minute or two the first time).", done, AppVersion, url)
 	if exeURL != "" {
-		msg += " This build's own program is on the host too, so the next update installs itself."
+		msg += " This build's own program is on GitHub Releases too, so the next update installs itself."
 	}
 	if exeNote != "" {
 		msg += " " + exeNote
