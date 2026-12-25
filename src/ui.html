@@ -9094,7 +9094,7 @@ async function mdShowParty(name){
     if(!found || (!dr && !cr)){ leftOut++; return; }
     run += dr - cr;
     const other = (v.ledgers || []).filter(function(l){ return l && String(l.name||"").trim().toLowerCase() !== String(name).trim().toLowerCase() && !!l.dr !== (dr > cr); }).map(function(l){ return l.name; });
-    rows.push({date:v.date, type:v.type, no:v.no, dr:dr, cr:cr, run:run, part:other.slice(0,3).join(", ") || v.type || "-", note:String(v.narration||"")});
+    rows.push({date:v.date, type:v.type, no:v.no, dr:dr, cr:cr, run:run, part:other.slice(0,3).join(", ") || v.type || "-", note:String(v.narration||""), vch:v});
   });
   const lastRun = run;
   /* 1.180: opening - Tally ke closing se peeche ka hisaab. Sirf tab jab Tally
@@ -9128,9 +9128,13 @@ async function mdShowParty(name){
     note += '<div class="muted" style="margin-top:8px;font-size:12.5px">This balance is added up from the vouchers saved on this PC. It has no opening balance before the first synced date and leaves out anything outside the synced period.</div>';
   }
   const per = (b && b.totals && b.totals.from ? b.totals.from + " to " + b.totals.to : "Synced period");
-  const slip = lmSlipModel(name, per, rows, openWb);
+  // 1.411: dono roop ek saath - Debit | Credit aur Running balance.
+  const pinfo = lmInfoLines(((typeof DASH !== "undefined" && DASH && DASH.party_place) || {})[name]);
+  const models = {t:lmSlipModel(name, per, rows, openWb), run:lmRunModel(name, per, rows, openWb)};
+  models.t.info = pinfo; models.run.info = pinfo;
+  const slip = models[lmViewPref()];
   const info = lmPartyInfoHTML(name, per);
-  const table = rows.length ? lmSlipHTML(slip)
+  const table = rows.length ? lmViewHTML() + lmSlipHTML(slip)
     : '<div class="empty" style="margin-top:12px">No voucher in this sync moves money on this party\'s own ledger, so there is no statement to show. That is what came from Tally, not a nil balance.</div>';
   let foot = "";
   if(nonMoney) foot += '<div class="muted" style="margin-top:6px;font-size:12.5px">'+esc(nonMoney + (nonMoney===1 ? " voucher" : " vouchers"))+' here '+(nonMoney===1?"is":"are")+' not an accounting voucher (Delivery Note, order, challan). Tally does not put '+(nonMoney===1?"it":"them")+' in any ledger, so '+(nonMoney===1?"it is":"they are")+' left out of this balance.</div>';
@@ -9142,7 +9146,7 @@ async function mdShowParty(name){
       + '</div>';
   }
   box.innerHTML = head + info + table + note + foot;
-  if(rows.length){ const t = box.querySelector(".lmslip"); if(t) t.lmModel = slip; }
+  if(rows.length){ const t = box.querySelector(".lmslip"); if(t){ t.lmModel = slip; t.lmModels = models; } }
   lmBar();
 }
 
@@ -17062,7 +17066,9 @@ html[data-warm][data-mode] #rail #railExit{color:#fff!important}
 #mdDetail:has(.lmslip)>.muted{color:#44597a!important;-webkit-text-fill-color:#44597a!important}
 html body #mdDetail#mdDetail:has(.lmslip) button#mdDetail_x,html body #mdDetail#mdDetail:has(.lmslip) button{background:#cfe2fc!important;color:#0b2a55!important;-webkit-text-fill-color:#0b2a55!important}
 @media (max-width:600px){.lmslip table#lmT{font-size:9.5px}.lmslip table#lmT th,.lmslip table#lmT td{padding:3px!important;overflow-wrap:anywhere}.lmslip table#lmT .num{overflow-wrap:normal}}
-.lmslip table#lmT thead th:nth-child(3n+1){width:9%}.lmslip table#lmT thead th:nth-child(3n+2){width:29%}.lmslip table#lmT thead th:nth-child(3n){width:12%}
+/* 1.411: column chaudai colgroup se (T me 8, running me 7 column) */
+.lmview{display:flex;gap:6px;margin-top:10px}.lmview button{border:1px solid #4a7fc4;background:#fff;color:#0b2a55;border-radius:8px;padding:5px 12px;font-weight:700;font-size:12.5px;cursor:pointer}.lmview button.on{background:#1f4e8c;color:#fff}
+.lmslip table#lmT{table-layout:fixed}.lmslip table#lmT td,.lmslip table#lmT th{overflow-wrap:anywhere}.lmslip table#lmT .num{overflow-wrap:normal}
 /* dark mode me bhi poori report safed: beech ya aas-paas kaala nahi */
 html #mdDetail:has(.lmslip){background:#fff!important}
 html #mdDetail:has(.lmslip) :is(h2,.sub2,.muted,.muted b,.bigline){color:#12233d!important;-webkit-text-fill-color:#12233d!important}
@@ -17072,28 +17078,118 @@ html #mdDetail:has(.lmslip) :is(h2,.sub2,.muted,.muted b,.bigline){color:#12233d
 <script id="lm-js">
 /* Debit / Credit slip, aur har table par PDF, Share, Excel. */
 function lmAmt(n){ return Number(n).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2}); }
+var LM_SHORT_DATE = false;
+/* 1.411: ledger ke do roop - Debit | Credit (T) aur Running balance (Tally
+   jaisa: Date, Particulars, Vch Type, Vch No, Debit, Credit, Balance). Dono me
+   Vch No ka apna column. Particulars: Sales/Purchase ke saath item ka naam,
+   Receipt/Payment ke saath bank ya cash ka naam, aur narration me NEFT/RTGS/
+   IMPS/UPI/Cheque likha ho to wo mode. Tally jo nahi bhejta wo banaya nahi jaata. */
+function lmMode(v){
+  var s = String((v && v.narration) || "");
+  var m = /\b(NEFT|RTGS|IMPS|UPI)\b/i.exec(s);
+  if(m) return m[1].toUpperCase();
+  m = /\b(?:cheque|chq|cheq)\b\.?\s*(?:no\.?|#)?\s*:?\s*(\d{3,})?/i.exec(s);
+  if(m) return "Cheque" + (m[1] ? " " + m[1] : "");
+  return "";
+}
+function lmPart(r){
+  var v = r.vch || {}, t = String(r.type || v.type || ""), other = String(r.part || "");
+  if(other === t || other === "-") other = "";
+  if(/sales|purchase|credit note|debit note/i.test(t)){
+    var seen = {}, names = [];
+    (v.items || []).forEach(function(it){
+      var n = String((it && it.item) || "").trim(), k = n.toLowerCase();
+      if(n && !seen[k]){ seen[k] = 1; names.push(n); }
+    });
+    var lb = /note/i.test(t) ? t : (/sales/i.test(t) ? "Sales" : (/purchase/i.test(t) ? "Purchase" : t));
+    if(names.length) return lb + " - " + names.slice(0, 3).join(", ") + (names.length > 3 ? " +" + (names.length - 3) + " more" : "");
+    return lb + (other ? " - " + other : "");
+  }
+  if(/receipt|payment|contra/i.test(t)){
+    var lb2 = /receipt/i.test(t) ? "Receipt" : (/payment/i.test(t) ? "Payment" : t);
+    var cash = /\bcash\b/i.test(other), mode = cash ? "" : lmMode(v);
+    if(cash && /^cash(\s+(a\/c|account|in hand))?$/i.test(other)) other = "";
+    return (cash ? "Cash " + lb2 : lb2) + (other ? " - " + other : "") + (mode ? " (" + mode + ")" : "");
+  }
+  return (t || "-") + (other ? " - " + other : "");
+}
+function lmInfoLines(pl){
+  pl = pl || {};
+  var out = [], addr = [pl.address, pl.city, [pl.state, pl.pincode].filter(Boolean).join(" - ")]
+    .map(function(x){ return String(x || "").trim(); }).filter(Boolean).join(", ");
+  if(pl.gstin) out.push("GSTIN: " + pl.gstin);
+  if(addr) out.push("Address: " + addr);
+  var ct = [];
+  if(pl.contact) ct.push("Contact: " + pl.contact);
+  if(pl.phone) ct.push("Phone: " + pl.phone);
+  if(pl.email) ct.push("Email: " + pl.email);
+  if(ct.length) out.push(ct.join("  |  "));
+  return out;
+}
 function lmSlipModel(name, per, rows, open){
   var dr=[], cr=[], td=0, tc=0;
-  function add(side, date, part, amt, v){ (side==="dr"?dr:cr).push({c:[date, part, lmAmt(amt)], v:v}); if(side==="dr") td+=amt; else tc+=amt; }
-  if(open) add(open>0?"dr":"cr", "", "Opening balance", Math.abs(open));
+  function add(side, date, no, part, amt, v){ (side==="dr"?dr:cr).push({c:[date, no, part, lmAmt(amt)], v:v}); if(side==="dr") td+=amt; else tc+=amt; }
+  if(open) add(open>0?"dr":"cr", "", "", "Opening balance", Math.abs(open));
   rows.forEach(function(r){
-    /* Sirf bill number; paisa aaya-gaya ho to bank ka naam bhi. */
-    var no = String(r.no||""), p = /receipt|payment|contra|journal/i.test(r.type) ? r.part + (no ? " - " + no : "") : (no || r.type);
-    if(r.dr) add("dr", r.date, p, r.dr, r.v); if(r.cr) add("cr", r.date, p, r.cr, r.v); });
-  var bal = td - tc, open_ = Math.abs(bal) > 0.004, total = lmAmt(Math.max(td,tc)), out=[], tap=[], none=["","",""];
+    var p = lmPart(r), no = String(r.no || "");
+    if(r.dr) add("dr", r.date, no, p, r.dr, r.v); if(r.cr) add("cr", r.date, no, p, r.cr, r.v); });
+  var bal = td - tc, open_ = Math.abs(bal) > 0.004, total = lmAmt(Math.max(td,tc)), out=[], tap=[], none=["","","",""];
   for(var i=0;i<Math.max(dr.length,cr.length);i++){
     out.push((dr[i]?dr[i].c:none).concat(cr[i]?cr[i].c:none));
     tap.push([dr[i]&&dr[i].v, cr[i]&&cr[i].v]);
   }
-  return {title:name, sub:"Ledger statement  |  " + per, parts:[{name:"", head:["Date","Particulars","Debit","Date","Particulars","Credit"], rows:out, tap:tap, foot:[["","",lmAmt(td),"","",lmAmt(tc)], ["",bal<0&&open_?"Closing Balance":"",bal<0&&open_?lmAmt(-bal):"","",bal>0&&open_?"Closing Balance":"",bal>0&&open_?lmAmt(bal):""], ["","Total",total,"","Total",total]]}]};
+  var cbL = bal<0&&open_?"Closing Balance":"", cbR = bal>0&&open_?"Closing Balance":"";
+  return {title:name, sub:"Ledger statement  |  " + per, kind:"t", parts:[{name:"", head:["Date","Vch No","Particulars","Debit","Date","Vch No","Particulars","Credit"], rows:out, tap:tap,
+    foot:[["","","",lmAmt(td),"","","",lmAmt(tc)], ["","",cbL,cbL?lmAmt(-bal):"","","",cbR,cbR?lmAmt(bal):""], ["","","Total",total,"","","Total",total]]}]};
+}
+function lmRunModel(name, per, rows, open){
+  var run = open || 0, td = 0, tc = 0, out = [], tap = [];
+  function bal(n){ return Math.abs(n) < 0.005 ? "0.00" : lmAmt(Math.abs(n)) + (n > 0 ? " Dr" : " Cr"); }
+  if(open){ out.push(["", "Opening balance", "", "", open>0?lmAmt(open):"", open<0?lmAmt(-open):"", bal(open)]); tap.push([undefined]); }
+  rows.forEach(function(r){
+    var d = r.dr || 0, c = r.cr || 0; if(!d && !c) return;
+    run += d - c; td += d; tc += c;
+    out.push([r.date || "", lmPart(r), String(r.type || ""), String(r.no || ""), d?lmAmt(d):"", c?lmAmt(c):"", bal(run)]);
+    tap.push([r.v]);
+  });
+  return {title:name, sub:"Ledger statement (running balance)  |  " + per, kind:"run", parts:[{name:"", head:["Date","Particulars","Vch Type","Vch No","Debit","Credit","Balance"], rows:out, tap:tap,
+    foot:[["","Total","","",lmAmt(td),lmAmt(tc),""], ["","Closing Balance","","","","",bal(run)]]}]};
+}
+function lmViewPref(){ try{ return localStorage.getItem("munimji_ledger_view") === "run" ? "run" : "t"; }catch(e){ return "t"; } }
+function lmViewHTML(){
+  var v = lmViewPref();
+  return '<div class="lmview" role="group" aria-label="Ledger layout">'
+    + '<button type="button" data-lmview="t" class="'+(v==="t"?"on":"")+'">Debit | Credit</button>'
+    + '<button type="button" data-lmview="run" class="'+(v==="run"?"on":"")+'">Running balance</button></div>';
 }
 function lmSlipHTML(m){
-  var p=m.parts[0];
+  var p=m.parts[0], run = m.kind === "run", k = run ? p.head.length : p.head.length/2;
+  var cols = run ? [9,35,11,11,11,11,12] : (k === 4 ? [8,9,22,11,8,9,22,11] : null);
   function tr(r, tag, v){ return "<tr>" + r.map(function(c,i){
-    var id = v ? v[i<3?0:1] : undefined, cls = (i%3===2?"num ":"") + (i===3?"mid ":"") + (id!==undefined?"tap":"");
-    return "<"+tag+' class="'+cls+'"'+(id!==undefined?' data-v="'+id+'"':"")+">"+esc(c)+"</"+tag+">"; }).join("") + "</tr>"; }
-  return '<div class="lmslip"><table id="lmT"><thead>' + tr(p.head,"th") + "</thead><tbody>" + p.rows.map(function(r,i){ return tr(r,"td",p.tap[i]); }).join("") + "</tbody><tfoot>" + p.foot.map(function(f){ return tr(f,"td"); }).join("") + "</tfoot></table></div>";
+    var id = v ? v[run ? 0 : (i<k?0:1)] : undefined;
+    var num = run ? i >= 4 : (i%k === k-1);
+    var cls = (num?"num ":"") + (!run && i===k ? "mid ":"") + (id!==undefined?"tap":"");
+    var txt = String(c==null?"":c);
+    if(LM_SHORT_DATE && i%k === 0) txt = txt.replace(/^(\d\d-\d\d)-\d\d$/,"$1");
+    return "<"+tag+' class="'+cls+'"'+(id!==undefined?' data-v="'+id+'"':"")+">"+esc(txt)+"</"+tag+">"; }).join("") + "</tr>"; }
+  return '<div class="lmslip'+(run?' lmrun':' lmw')+'"><table id="lmT">'
+    + (cols ? "<colgroup>" + cols.map(function(w){ return '<col style="width:'+w+'%">'; }).join("") + "</colgroup>" : "")
+    + "<thead>" + tr(p.head,"th") + "</thead><tbody>" + p.rows.map(function(r,i){ return tr(r,"td",p.tap?p.tap[i]:undefined); }).join("") + "</tbody><tfoot>" + (p.foot||[]).map(function(f){ return tr(f,"td"); }).join("") + "</tfoot></table></div>";
 }
+/* Layout badalne par data dobara nahi padhte - dono roop pehle se bane hain. */
+document.addEventListener("click", function(e){
+  var b = e.target && e.target.closest && e.target.closest("[data-lmview]"); if(!b) return;
+  var want = b.dataset.lmview === "run" ? "run" : "t";
+  try{ localStorage.setItem("munimji_ledger_view", want); }catch(_){}
+  var bar = b.closest(".lmview"), old = null, n = bar ? bar.nextElementSibling : null;
+  while(n && !old){ if(n.classList && n.classList.contains("lmslip")) old = n; else n = n.nextElementSibling; }
+  if(bar) [].forEach.call(bar.querySelectorAll("[data-lmview]"), function(x){ x.classList.toggle("on", x.dataset.lmview === want); });
+  if(!old || !old.lmModels) return;
+  var tmp = document.createElement("div"); tmp.innerHTML = lmSlipHTML(old.lmModels[want]);
+  var nu = tmp.firstChild; nu.lmModel = old.lmModels[want]; nu.lmModels = old.lmModels; nu.lmAfter = old.lmAfter;
+  old.parentNode.replaceChild(nu, old);
+  if(typeof nu.lmAfter === "function") nu.lmAfter(nu);
+});
 function lmFind(){
   var shown = function(e){ return e.getClientRects().length > 0; };
   var slip = [].filter.call(document.querySelectorAll(".lmslip"), shown)[0];
@@ -17111,11 +17207,13 @@ function lmPages(m){
   var W=1754, H=1240, M=50, pages=[], cv, g, y;
   function page(){ cv=document.createElement("canvas"); cv.width=W; cv.height=H; g=cv.getContext("2d"); pages.push(cv);
     g.fillStyle="#fff"; g.fillRect(0,0,W,H); g.fillStyle="#cfe2fc"; g.fillRect(0,0,W,110);
-    g.fillStyle="#0b2a55"; g.font="bold 36px Arial"; g.fillText(m.title, M, 55); g.font="22px Arial"; g.fillText(m.sub, M, 90); y=140; }
+    var info=m.info||[], hh=110+info.length*28; g.fillStyle="#cfe2fc"; g.fillRect(0,0,W,hh);
+    g.fillStyle="#0b2a55"; g.font="bold 36px Arial"; g.fillText(m.title, M, 55); g.font="22px Arial"; g.fillText(m.sub, M, 90);
+    g.font="20px Arial"; info.forEach(function(t,i){ g.fillText(String(t).slice(0,150), M, 118+i*28); }); y=hh+30; }
   function wrap(text, w){ var out=[], cur=""; String(text).split("").forEach(function(ch){ if(g.measureText(cur+ch).width > w){ var k=cur.lastIndexOf(" "); if(k>0){ out.push(cur.slice(0,k)); cur=cur.slice(k+1)+ch; } else { out.push(cur); cur=ch; } } else cur+=ch; }); out.push(cur); return out; }
   page();
   var two = m.parts.length===2, total = W-2*M;
-  function widths(p, w){ if(p.tap) return [w*.09,w*.29,w*.12,w*.09,w*.29,w*.12]; if(two) return [w*.17, w*.59, w*.24]; var len=p.head.map(function(h,i){ return Math.max.apply(null,[String(h).length,6].concat(p.rows.map(function(r){ return Math.min(40,String(r[i]||"").length); }))); }); var s=len.reduce(function(a,b){return a+b;},0); return len.map(function(l){ return w*l/s; }); }
+  function widths(p, w){ if(p.tap && p.head.length===8) return [w*.08,w*.10,w*.21,w*.11,w*.08,w*.10,w*.21,w*.11]; if(p.tap && p.head.length===6) return [w*.09,w*.29,w*.12,w*.09,w*.29,w*.12]; if(p.tap && p.head.length===7) return [w*.09,w*.35,w*.11,w*.11,w*.11,w*.11,w*.12]; if(two) return [w*.17, w*.59, w*.24]; var len=p.head.map(function(h,i){ return Math.max.apply(null,[String(h).length,6].concat(p.rows.map(function(r){ return Math.min(40,String(r[i]||"").length); }))); }); var s=len.reduce(function(a,b){return a+b;},0); return len.map(function(l){ return w*l/s; }); }
   /* Debit aur Credit saath-saath, har panna dono taraf se chalta hai */
   var cols = m.parts.map(function(p,i){ var w = two ? (total-20)/2 : total; return {p:p, x:M+i*(w+20), w:widths(p,w), i:0, done:false}; });
   var size = two ? 19 : (m.parts[0].head.length > 7 ? 15 : 19), lh = size+7;

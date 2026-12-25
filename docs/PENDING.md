@@ -1,6 +1,9 @@
 # PENDING.md - the one pending list for Munshiji
 
 ## Reported by the owner - do first
+- [x] **Ledger statement: two layouts + Vch No** (25 Dec 2026) - done in 1.411, PC (`src/ui.html` `mdShowParty`) and phone (`openLedgerDetail`). Switch "Debit | Credit" / "Running balance" above the table (key `munimji_ledger_view`). Running = Date, Particulars, Vch Type, Vch No, Debit, Credit, Balance. Both have a Vch No column. Particulars (`lmPart`): Sales/Purchase - item names (3 + "more"), Receipt/Payment - bank ledger, "Cash Receipt" for cash, mode NEFT/RTGS/IMPS/UPI/Cheque (no.) read from the narration only (Tally's bank-allocation transaction type is not synced yet). PDF header now carries GSTIN, address, contact, phone (`lmInfoLines`). Excel export takes whichever layout is shown.
+- [ ] **Check 1.411 ledger layouts on a real PC and phone** (not seen in a browser in the build session; phone T layout scrolls sideways at 640px).
+- [ ] Payment mode from Tally itself: sync the bank allocation TRANSACTIONTYPE / instrument no. so mode does not depend on the narration.
 - [x] **Charts do not respond to touch** (25 Dec 2026) - done in 1.409. PC (`src/ui.html` `dtipInit`): on a touch screen the first tap on a bar / chart month shows the same tooltip as mouse hover (month, amount, change vs last month and vs same month last year, "Tap again to open"); a second tap on the same month opens it; a tap elsewhere or a scroll hides it. Phone (`src/phone/index.html` `h172lines`): Profit trend tap shows Sales, Purchases, change vs last month and vs same month last year; `.h172hit` now has `cursor:pointer` so iPhone Safari delivers the tap. Phone Monthly sales bars already opened the month on tap (rows with the amount printed).
 - [ ] **Check 1.409 on a real touch PC, an iPhone and an Android phone** (could not be run in a browser in the build session).
 - [ ] **Phone parity for the PC dashboard features** - partly done in 1.409: phone Profit trend now has the last-year line and a second tap opens that month's Sales (like PC 1.406). Still pending: the phone home has no Cash & Bank month chart at all, so the PC's Cash & Bank last-year tooltip has nothing to sit on there yet; decide whether to add a small Cash & Bank trend on the phone home.
@@ -11,12 +14,12 @@ Show the owner the "Next up" items and ask which one to do before changing any c
 At the end of a session, update this file in the same push: tick what you finished (with commit + version),
 move new work in, and write "Where the last session stopped".
 
-Last updated: 25 Dec 2026, after 1.410. Older handoff issues: #2 to #9.
+Last updated: 25 Dec 2026, after 1.411. Older handoff issues: #2 to #9.
 
 ## Where the last session stopped
-After 1.410 (Hark session, 25 Dec 2026). Done: overdue warning on party pick in the phone Sales invoice (see Stage 1 below), released
-as 1.410 with a read-only exe. Nothing half-written was committed. Next up: check 1.409 touch + 1.410 banner on a real phone, then
-the credit limit part (sync CreditLimit from Tally) or the Last Selling Price toggle.
+After 1.411 (Hark session, 25 Dec 2026). Done: 1.410 overdue warning on phone party pick; 1.411 two ledger layouts (owner's ask, see
+"Reported by the owner"). Both released with a read-only exe. Stopped at ~75% of the daily budget. Nothing half-written was committed.
+Next up: check 1.409 / 1.410 / 1.411 on a real PC and phone, then the credit limit sync or the Last Selling Price toggle.
 
 ## Next up (MunimJi AI feature blueprint)
 

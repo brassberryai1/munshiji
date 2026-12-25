@@ -1,8 +1,8 @@
 {
- "version": "1.410",
+ "version": "1.411",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.410.exe",
- "sha256": "92313ae9245046e667d36e99ea81f88c607da3f2f7e5f607bb263b28a0c8ca7c",
- "size": 14611456,
- "notes": "1.410: Phone par Sales invoice me party chunte hi uska baaki aur sabse purana bill dikhta hai. Purana bill 45 din (30/45/60 chun sakte hain) se zyada ho to laal chetavni. Sirf chetavni, bill rukta nahi. Tally me kuch nahi likha jaata."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.411.exe",
+ "sha256": "2573d0ed706f86908913107a91687e9990a5d48bf28dd0920121168acbae7359",
+ "size": 14624256,
+ "notes": "1.411: Party/ledger statement ke do roop - Debit | Credit aur Running balance (Date, Particulars, Vch Type, Vch No, Debit, Credit, Balance). Dono me Vch No column. Particulars me Sales/Purchase ke saath item, Receipt/Payment ke saath bank ya cash, narration me NEFT/RTGS/Cheque ho to wo bhi. PDF ke upar GSTIN, pata, contact, phone. PC aur phone dono. Tally me kuch nahi likha jaata."
 }
