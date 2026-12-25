@@ -23,7 +23,7 @@ move new work in, and write "Where the last session stopped".
 Last updated: 25 Dec 2026, after 1.418 (+ JS check, leak-check script). Older handoff issues: #2 to #9.
 
 ## Where the last session stopped
-After 1.418 + checks (Hark session, 25 Dec 2026). Done, no app release (no screen change, no exe, version still 1.418): phone page added to the JS parse check; data-leak check script added (`scripts/leak-check.sh`); adding it to CI is pending (token had no workflow scope). go vet (both tags), go test and go test -tags write pass.
+After 1.418 + checks (Hark session, 25 Dec 2026). Done, no app release (no screen change, no exe, version still 1.418): phone page added to the JS parse check; duplicates removed (src/pages, src/mock-tally.py, trial repo copies); data-leak check script added (`scripts/leak-check.sh`); adding it to CI is pending (token had no workflow scope). go vet (both tags), go test and go test -tags write pass.
 Next up, in list order: add leak-check to ci.yml (needs a token with workflow scope or a manual edit), device check of 1.409-1.418 on a real PC and phone (and a fresh sync on live Tally for 1.417), then credit limit sync (needs a live Tally), then the Last Selling Price PC toggle (decide where it lives), then phone Cash & Bank trend. From the Hark list: Exe to GitHub Releases, then Bank auto-match (BRS).
 
 ## Next up (MunimJi AI feature blueprint)
@@ -60,7 +60,7 @@ Medium
 
 Low - cleanup
 - [ ] **Daily 9 pm summary on the phone** (sales, receipts, cash, who to chase tomorrow).
-- [ ] **Remove duplicates**: `src/pages/` (old phone page copy), `src/mock-tally.py` (same as `src/dummybooks/mock-tally.py`) - check with `git grep` first, separate `chore:` commit.
+- [x] **Remove duplicates** - done 7c1f489 (Hark, 25 Dec 2026): deleted `src/pages/` (old 1.373 phone page copy, unreferenced) and `src/mock-tally.py` (identical to `src/dummybooks/mock-tally.py`).
 - [ ] **gofmt** `src/reply.go` and `src/main.go` (pre-existing), separate `chore:` commit.
 
 ## Needs a decision from the owner
@@ -85,4 +85,4 @@ Low - cleanup
 - [ ] Cost centre P&L, godown-wise stock, batch/expiry, reorder level
 - [ ] Interest on overdue bills, budget vs actual
 - [ ] Edit log (which voucher changed when)
-- [ ] Delete duplicate files in munshiji-1.264-trial: index (2), (3), (4).html, sw (2).js, version (2).json
+- [x] Delete duplicate files in munshiji-1.264-trial - done 25 Dec 2026 (Hark): index (2), (3), (4).html, sw (2).js, version (2).json, unreferenced Munshi-1.266.exe and a stray 1-byte file named after the README text.
