@@ -1,5 +1,9 @@
 # PENDING.md - the one pending list for Munshiji
 
+## Reported by the owner - do first
+- [ ] **Charts do not respond to touch** (25 Dec 2026): tapping a bar / candle / chart point on mobile shows nothing. Phone page charts and the PC dashboard on a touch screen should show the same tooltip as mouse hover (month, amount, change vs last month and vs same month last year) on tap, and open the month on a second tap. Check `src/phone/index.html` (barsHTML, h172lines, Profit trend) and `src/ui.html` (hoverCols, #dtip: hover-only today).
+- [ ] **Phone parity for the PC dashboard features**: last-year comparison on Cash & Bank and Profit trend on the phone (1.408 added it only to Monthly sales), and Profit trend month tap opening that month's Sales like the PC (1.406).
+
 **Every AI (Claude, Codex, Gemini, Copilot, Cursor, Hark) reads this first, at the start of every session.**
 Show the owner the "Next up" items and ask which one to do before changing any code (see `AGENTS.md` section 0).
 At the end of a session, update this file in the same push: tick what you finished (with commit + version),
@@ -10,10 +14,6 @@ Last updated: 25 Dec 2026, after 1.408 (8b7730a). Older handoff issues: #2, #3, 
 ## Where the last session stopped
 After 1.408. Done that session: previous-year sales feed (`sales_monthly_prev`, 1.407) and the
 last-year line on the phone's Monthly sales (1.408). Nothing half-written was committed.
-
-## Reported by the owner - do first
-- [ ] **Charts do not respond to touch** (25 Dec 2026): tapping a bar / candle / chart point on mobile shows nothing. Phone page charts and the PC dashboard on a touch screen should show the same tooltip as mouse hover (month, amount, change vs last month and vs same month last year) on tap, and open the month on a second tap. Check `src/phone/index.html` (barsHTML, h172lines, Profit trend) and `src/ui.html` (hoverCols, #dtip: hover-only today).
-- [ ] **Phone parity for the PC dashboard features**: last-year comparison on Cash & Bank and Profit trend on the phone (1.408 added it only to Monthly sales), and Profit trend month tap opening that month's Sales like the PC (1.406).
 
 ## Next up (MunimJi AI feature blueprint)
 
