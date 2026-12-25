@@ -1,8 +1,8 @@
 {
- "version": "1.419",
+ "version": "1.420",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.419/Munshi-1.419.exe",
- "sha256": "b457760a639a6ef6ce559ac31e303b1d457f34740a8a1c6a8c9822e90c709054",
- "size": 14674432,
- "notes": "1.419: Alerts card par GST due (GSTR-1 11 ko, GSTR-3B 20 ko) aur Cash & payments - Low cash aur Big payment, seema 50k/1L/5L. Cloud publish ab exe GitHub Releases par rakhta hai. PC aur phone dono."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.420/Munshi-1.420.exe",
+ "sha256": "0879ab51071855c52ec1e14eadbcad9281bc24fdc18c7da66c855c892aa55bb2",
+ "size": 14661120,
+ "notes": "1.420: phone home se Aaj ka haal aur Agle 30 din cards hataye (owner ka kehna). PC par ye cards pehle se nahi dikhte the; unka bekaar code bhi hataya."
 }

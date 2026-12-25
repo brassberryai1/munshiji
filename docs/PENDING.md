@@ -1,6 +1,8 @@
 # PENDING.md - the one pending list for Munshiji
 
 ## Reported by the owner - do first
+- [x] **Remove Aaj ka haal and Agle 30 din cards** (owner, 25 Dec 2026, screenshots) - done in 1.420. Phone home (`src/phone/index.html`): `phTodayHTML` and `phForecastHTML` and their calls removed from both home layouts. PC (`src/ui.html`): `todayCardHTML` / `forecastCardHTML` were already not painted anywhere, so the dead functions were deleted. Go endpoints `today.go` / `forecast.go` stay: the Alerts card (Cash & payments) still reads `today`. Leftover: PC evening-summary click handlers (`eveWa` / `eveNotify`, 1.404) now have no buttons on screen - decide whether to bring the evening summary back somewhere or delete the handlers.
+- [ ] **Check 1.420 phone home on a real phone** (both themes: the two cards are gone, Alerts card still shows).
 - [x] **Particulars: only "Sales - item" for GST INVOICE vouchers** (owner, 25 Dec 2026) - done in 1.416, PC and phone (`lmPart`). The 1.412 filter only ran when the voucher type said "Sales"/"Purchase"; a type like "GST INVOICE" fell through and showed the packing / labour / dalali ledgers. Now any type with "invoice" is Sales (Purchase if it says purchase), showing only the item names; no item = just "Sales".
 - [x] **Charts animated + party ledger monthly graph** (owner, 25 Dec 2026) - done in 1.415, PC and phone. Animation: charts grow when they scroll into view (phone `mjChartsInView`: Cash by month bars, Monthly sales bars, home Money in and out bars, Receivables donut draws; PC inline script: dashboard `.dbar` bars and `.hbar` bars). Before 1.415 the phone donut/bars animated on screen open while still below the fold, so the owner never saw it. Party ledger: new monthly graph above the statement - debtor = Sales vs Received, creditor = Purchase vs Payment (phone `partyMonthChart` in `openLedgerDetail`, by ledger group; PC `pcPartyMonthChart` in `mdShowParty`, by which side has more money). Tap/hover a month for its figures.
 - [ ] **Check 1.415 animations and the party graph on a real PC and phone.**
@@ -20,10 +22,10 @@ Show the owner the "Next up" items and ask which one to do before changing any c
 At the end of a session, update this file in the same push: tick what you finished (with commit + version),
 move new work in, and write "Where the last session stopped".
 
-Last updated: 25 Dec 2026, after 1.419. Older handoff issues: #2 to #9.
+Last updated: 25 Dec 2026, after 1.420. Older handoff issues: #2 to #9.
 
 ## Where the last session stopped
-After 1.419 (Hark session, 25 Dec 2026, ~22:55 IST). 1.419 released: GST due + Cash & payments rows on the Alerts card (PC and phone), Cloud publish exe to GitHub Releases (75837db), lmPart and alerts PC/phone drift tests. Release v1.419 carries Munshi-1.419.exe. CI leak-check line still blocked (token has no Workflows permission). History rewrite (old exes, ~400 MB -> ~4.5 MB) prepared, paused by the owner.
+After 1.420 (Hark session, 25 Dec 2026, ~23:15 IST). 1.420 released: Aaj ka haal and Agle 30 din cards removed from the phone home (owner's ask), dead PC copies deleted. Release v1.420 carries Munshi-1.420.exe. Earlier today 1.419: GST due + Cash & payments alerts. CI leak-check line still blocked (token has no Workflows permission). History rewrite paused by the owner.
 Next up, in list order: add leak-check to ci.yml (token with Workflows write, or a manual edit), device check of 1.409-1.419 on a real PC and phone (and a fresh sync on live Tally for 1.417), then credit limit sync (needs a live Tally), then the Last Selling Price PC toggle (decide where it lives), then phone Cash & Bank trend. From the Hark list: Bank auto-match (BRS).
 
 ## Next up (MunimJi AI feature blueprint)
