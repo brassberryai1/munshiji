@@ -20,12 +20,11 @@ Show the owner the "Next up" items and ask which one to do before changing any c
 At the end of a session, update this file in the same push: tick what you finished (with commit + version),
 move new work in, and write "Where the last session stopped".
 
-Last updated: 25 Dec 2026, after 1.418. Older handoff issues: #2 to #9.
+Last updated: 25 Dec 2026, after 1.418 (+ JS check, leak-check script). Older handoff issues: #2 to #9.
 
 ## Where the last session stopped
-After 1.418 (Hark session, 25 Dec 2026). 1.418: dashboard Alerts card (inactive parties + dead stock, day chips), PC and phone. 1.417: Receipt/Payment mode from Tally's bank allocation, cash receipt number. Both released with a read-only exe.
-Tests pass (go vet both tags, go test, go test -tags write; phone scripts pass node --check, alert card checked in node with sample data). Stopped near the daily budget; nothing half-written was committed.
-Next up, in list order: device check of 1.409-1.418 on a real PC and phone (and a fresh sync on live Tally for 1.417), then credit limit sync (needs a live Tally), then the Last Selling Price PC toggle (decide where it lives), then phone Cash & Bank trend.
+After 1.418 + checks (Hark session, 25 Dec 2026). Done, no app release (no screen change, no exe, version still 1.418): phone page added to the JS parse check; data-leak check script added (`scripts/leak-check.sh`); adding it to CI is pending (token had no workflow scope). go vet (both tags), go test and go test -tags write pass.
+Next up, in list order: add leak-check to ci.yml (needs a token with workflow scope or a manual edit), device check of 1.409-1.418 on a real PC and phone (and a fresh sync on live Tally for 1.417), then credit limit sync (needs a live Tally), then the Last Selling Price PC toggle (decide where it lives), then phone Cash & Bank trend. From the Hark list: Exe to GitHub Releases, then Bank auto-match (BRS).
 
 ## Next up (MunimJi AI feature blueprint)
 
@@ -49,8 +48,8 @@ Stage 3 - automation
 ## Hark suggestions, by priority (owner said add them, 25 Dec 2026)
 High - do first
 - [ ] **Exe to GitHub Releases**: stop committing `Munshi-*.exe` (each ~14.6 MB, repo ~465 MB); `update.json` points at the release asset. Update AGENTS.md section 4 to match.
-- [ ] **Data-leak check in CI**: fail if a GSTIN, PAN, phone number, `hisab-data.json` or settings file is staged (repo is public).
-- [ ] **Phone page in the JS check**: `checkjs_test.go` only checks `src/ui.html`; add `src/phone/index.html`.
+- [ ] **Data-leak check in CI** - script done after 1.418 (Hark, 25 Dec 2026, db799fe): `scripts/leak-check.sh` fails on a GSTIN, PAN, Indian mobile number, or a tracked `hisab-data*.json`, `*settings*.json`, `.env`, service-account json, key/DB/log file or `private/`; made-up values in `scripts/leak-allow.txt`. Run it by hand before each push for now. **Still pending: add it to `.github/workflows/ci.yml`** as the first step (`working-directory: .`, `run: sh scripts/leak-check.sh`) - the Hark token had no `workflow` scope, so GitHub refused the CI change. Not covered: bank A/c numbers.
+- [x] **Phone page in the JS check** - done after 1.418 (Hark, 25 Dec 2026, 40db67a): `checkjs_test.go` now runs `node --check` on every inline script of `src/ui.html` and `src/phone/index.html` (src= blocks skipped), plus a failure-path test.
 - [ ] **Bank auto-match (BRS)**: bank statement vs Tally receipts/payments; `bankscan.go` already reads statements. (Same as "Bank auto-match" in Older ideas.)
 
 Medium
