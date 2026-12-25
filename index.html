@@ -1038,7 +1038,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.409 -->
+<!-- BUILD:1.410 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1414,7 +1414,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.409";                       // is page ka apna build
+var BUILD = "1.410";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -5972,7 +5972,8 @@ function openInvoiceEntry(kind){
     h += '<div class="vrow2"><div><label class="f">Date</label><input class="input" type="date" id="ivDate" value="'+today+'"></div>'
       + '<div><label class="f">'+(isSale?'Bill no. (optional)':'Supplier invoice no.')+'</label><input class="input" id="ivNo" spellcheck="false" autocomplete="off"></div></div>';
     h += '<label class="f">Party A/c name</label><input class="input" id="ivParty" autocomplete="off" spellcheck="false" placeholder="Type to search: party, cash or bank">'
-      + '<div id="ivPartyPick" class="picklist"></div>';
+      + '<div id="ivPartyPick" class="picklist"></div>'
+      + (isSale ? '<div id="ivPartyWarn"></div>' : '');
     h += '<label class="f">'+T+' ledger</label><input class="input" id="ivHead" autocomplete="off" spellcheck="false" placeholder="'+(heads.length?'Type to search your '+T.toLowerCase()+' ledgers':'No '+T.toLowerCase()+' ledger has come from Tally yet')+'">'
       + '<div id="ivHeadPick" class="picklist"></div>';
     h += '<div class="vsec">Name of item <span>Qty &times; Rate = Amount</span></div><div id="ivItems"></div>'
@@ -6081,11 +6082,27 @@ function openInvoiceEntry(kind){
       };
     });
   }
+  /* 1.410: Credit limit & overdue warning (Stage 1, overdue part) - party
+     chunte hi uska baaki aur sabse purana bill. Purana bill alert din se zyada
+     ho to laal banner. Sirf warn karta hai, bill rokta nahi. */
+  function paintPartyWarn(){
+    if(!isSale) return;
+    var el = document.getElementById("ivPartyWarn"); if(!el) return;
+    var w = partyDueWarn((document.getElementById("ivParty")||{}).value || "", dueAlertDays());
+    if(!w){ el.innerHTML = ""; return; }
+    el.innerHTML = '<div class="vdue'+(w.red?' red':'')+'">'+w.html
+      + ' <select class="vdued" aria-label="Warn after">'
+      + [30,45,60].map(function(d){ return '<option value="'+d+'"'+(d===w.limit?' selected':'')+'>Warn after '+d+' days</option>'; }).join("")
+      + '</select></div>';
+    var sel = el.querySelector("select");
+    sel.onchange = function(){ setDueAlertDays(sel.value); paintPartyWarn(); };
+  }
+  function paintPartyBits(){ paintLastRates(); paintPartyWarn(); }
   (function(){
     var pe = document.getElementById("ivParty");
-    if(pe){ pe.addEventListener("input", paintLastRates); pe.addEventListener("change", paintLastRates); pe.addEventListener("blur", function(){ setTimeout(paintLastRates, 150); }); }
+    if(pe){ pe.addEventListener("input", paintPartyBits); pe.addEventListener("change", paintPartyBits); pe.addEventListener("blur", function(){ setTimeout(paintPartyBits, 150); }); }
     var pk = document.getElementById("ivPartyPick");
-    if(pk) pk.addEventListener("click", function(){ setTimeout(paintLastRates, 60); });
+    if(pk) pk.addEventListener("click", function(){ setTimeout(paintPartyBits, 60); });
   })();
   function recalcLine(i){
     var r = S.items[i];
@@ -10285,6 +10302,29 @@ function rdLastSoldTo(item, party){
   });
   return best;
 }
+/* 1.410: party ka baaki + sabse purana bill (Sundry Debtors se). Due date
+   Tally ne bheji ho to "overdue" din, warna bill ki umar. Party na mile ya
+   kuch baaki na ho to null - banner nahi dikhta. */
+function dueAlertDays(){
+  try{ var n = parseInt(localStorage.getItem("munimji_due_alert_days"), 10); return (n===30||n===45||n===60) ? n : 45; }catch(e){ return 45; }
+}
+function setDueAlertDays(v){
+  var n = parseInt(v, 10); if(!(n===30||n===45||n===60)) return;
+  try{ localStorage.setItem("munimji_due_alert_days", String(n)); }catch(e){}
+}
+function partyDueWarn(name, limit){
+  var pn = String(name||"").trim().toLowerCase(); if(!pn) return null;
+  var p = (((D||{}).debtors||{}).parties||[]).filter(function(x){ return String(x.name||"").trim().toLowerCase() === pn; })[0];
+  if(!p) return null;
+  var total = nOf(p.total); if(!(total > 0)) return null;
+  var over = overdueOf(p), age = billAgeOf(p), days, line;
+  if(over !== null){ days = over; line = over > 0 ? "oldest bill overdue " + over + " day" + (over===1?"":"s") : "nothing overdue yet"; }
+  else if(age >= 0){ days = age; line = "oldest bill " + age + " day" + (age===1?"":"s") + " old"; }
+  else { days = -1; line = "Tally sent no bill dates"; }
+  var red = days > limit;
+  return {total:total, days:days, limit:limit, red:red,
+    html:(red ? "&#9888; " : "") + "Outstanding <b>" + esc(inr(total)) + "</b> &middot; " + line};
+}
 function lastRateHintOn(){ try{ return localStorage.getItem("munimji_lastrate_hint") !== "0"; }catch(e){ return true; } }
 function rdLanded(item){
   var nm = String(item||"").trim().toLowerCase(), best = null;
@@ -14021,6 +14061,9 @@ body.th-dark .vline{background:rgba(255,255,255,.06)}
 /* 1.404: Last Selling Price hint */
 .vlast:empty{display:none}
 .vlast{margin-top:4px}
+.vdue{margin:6px 0 2px;padding:6px 10px;border-radius:8px;border:1px solid #c5d8f2;background:#eaf3ff;color:#0b2a55;font-size:12.5px;line-height:1.5}
+.vdue.red{border-color:#f0b4b4;background:#fdecec;color:#9b1c1c}
+.vdued{margin-left:6px;font-size:11.5px;padding:1px 4px;border-radius:6px;border:1px solid currentColor;background:transparent;color:inherit}
 .vlastb{border:1px solid #c5d8f2;background:#eaf3ff;color:#0b2a55;border-radius:8px;padding:3px 8px;font-size:12px;cursor:pointer;text-align:left}
 .vunit{font-size:11px;color:var(--muted);min-width:18px}
 .vx{border:0;background:rgba(192,57,43,.12);color:#a5342a;border-radius:10px;width:34px;height:34px;font-size:18px;cursor:pointer}
@@ -14382,7 +14425,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.409</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.410</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.

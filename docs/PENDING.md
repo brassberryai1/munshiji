@@ -11,17 +11,17 @@ Show the owner the "Next up" items and ask which one to do before changing any c
 At the end of a session, update this file in the same push: tick what you finished (with commit + version),
 move new work in, and write "Where the last session stopped".
 
-Last updated: 25 Dec 2026, after 1.409. Older handoff issues: #2 to #9.
+Last updated: 25 Dec 2026, after 1.410. Older handoff issues: #2 to #9.
 
 ## Where the last session stopped
-After 1.409 (Hark session, 25 Dec 2026). Done: touch on charts, PC and phone (see the first item above), released as 1.409
-with a read-only exe. Nothing half-written was committed. Next up: "Check 1.409 on a real touch PC / phone", then
-Credit limit & overdue warning or the PC Last Selling Price toggle.
+After 1.410 (Hark session, 25 Dec 2026). Done: overdue warning on party pick in the phone Sales invoice (see Stage 1 below), released
+as 1.410 with a read-only exe. Nothing half-written was committed. Next up: check 1.409 touch + 1.410 banner on a real phone, then
+the credit limit part (sync CreditLimit from Tally) or the Last Selling Price toggle.
 
 ## Next up (MunimJi AI feature blueprint)
 
 Stage 1 - no outside cost
-- [ ] **Credit limit & overdue warning** - not started. On party pick in New Sales Invoice: outstanding + oldest due days; red banner when closing > credit limit or oldest due > 45 days. Settings: alert days 30/45/60, mode Warn Only / Block Entry (Admin PIN).
+- [ ] **Credit limit & overdue warning** - overdue part done in 1.410 (phone, `src/phone/index.html` `partyDueWarn` / `paintPartyWarn`): on party pick in Sales invoice it shows outstanding + oldest bill days (overdue days when Tally sent due dates, else bill age) and turns red when that is over the alert days (30/45/60, default 45, picked in the banner, key `munimji_due_alert_days`). Warn only. Still pending: credit limit (Tally's ledger CreditLimit is not synced to the phone yet - needs a Go sync change), Block Entry mode (needs Admin PIN from Staff roles). PC has no Sales invoice screen (only Purchase Invoice), so there is no PC side for this banner.
 - [ ] **Last Selling Price** - phone hint exists (key `munimji_lastrate_hint`); PC toggle in Settings > Invoice Settings pending.
 - [ ] **1-click WhatsApp reminder** - exists since 1.402; check it is on every Sundry Debtors row.
 - [x] Privacy blur (eye button) - PC 77ca306, phone 1.404.

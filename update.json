@@ -1,8 +1,8 @@
 {
- "version": "1.409",
+ "version": "1.410",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.409.exe",
- "sha256": "82f08913fd7c89687a0442fe8c1d147144f31e25f61a51ad23b2315e900b4e0c",
- "size": 14617088,
- "notes": "1.409: Charts ab touch par bhi chalte hain. PC (touch screen): pehla tap mahine ka tooltip dikhata hai, doosra tap mahina kholta hai. Phone ka Profit trend: tap par Sales, Purchases, pichhle mahine aur pichhle saal se farak; doosra tap us mahine ki Sales kholta hai. Tally me kuch nahi likha jaata."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.410.exe",
+ "sha256": "92313ae9245046e667d36e99ea81f88c607da3f2f7e5f607bb263b28a0c8ca7c",
+ "size": 14611456,
+ "notes": "1.410: Phone par Sales invoice me party chunte hi uska baaki aur sabse purana bill dikhta hai. Purana bill 45 din (30/45/60 chun sakte hain) se zyada ho to laal chetavni. Sirf chetavni, bill rukta nahi. Tally me kuch nahi likha jaata."
 }
