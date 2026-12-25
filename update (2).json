@@ -1,0 +1,8 @@
+{
+ "version": "1.386",
+ "zip_url": "",
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.386.exe",
+ "sha256": "6e668c703ccc09912a909045ebb6831796a9c8d36eaf781466ad22a2566fbcaf",
+ "size": 18731008,
+ "notes": "1.386: the Sales screen is the register from your design - one card with the total for the period, a Gross/Net switch and the invoice count with the average bill, month and voucher-type chips that really filter, the monthly sales trend with the amount over each bar, and the invoice rows with Unpaid / Part / Paid labels from Tally's open bills. Tapping a month narrows the list to it. The year-before line now says so plainly when the snapshot has no last-year vouchers instead of showing this year's figure twice. Nothing is written to Tally without your approval."
+}
