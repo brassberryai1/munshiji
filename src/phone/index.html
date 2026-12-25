@@ -1035,7 +1035,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.407 -->
+<!-- BUILD:1.408 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1411,7 +1411,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.407";                       // is page ka apna build
+var BUILD = "1.408";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -9537,9 +9537,34 @@ function barsHTML(arr, label, kind){
     h += '<div class="bar-row bar-tap'+(isCur? " barpace":"")+'" data-m="'+esc(r.month)+'" data-k="'+esc(kind||"sales")+'"><div class="bm">'+esc(r.month)+'</div>'
       + '<div class="bb"><div class="bf" style="width:'+w+'%"></div></div>'
       + '<div class="bv">'+esc(inr(r.amount))+'</div></div>';
+    // 1.407: PC dashboard jaisa - pichhle saal ka wahi mahina, sirf jab sync me ho.
+    if((kind||"sales") === "sales"){
+      var ly = lastYearSales(r.month, r.amount);
+      if(ly) h += '<div class="sub bly" style="margin:-6px 0 6px 84px;font-size:.72rem">'+esc(ly)+'</div>';
+    }
   });
   h += "</div>";
   return h;
+}
+/* 1.407: "Apr 2026" -> "Apr 2025" ka amount, pehle is sync ke sales_monthly
+   me, phir sales_monthly_prev (sync period se pehle ke mahine) me. Na mile to
+   khaali - andaza nahi. */
+function lastYearSales(month, amount){
+  var mm = String(month||"").match(/^([A-Za-z]{3})[a-z]*\s+(\d{4})/);
+  if(!mm || !D) return "";
+  var want = mm[1].charAt(0).toUpperCase() + mm[1].slice(1,3).toLowerCase() + " " + (Number(mm[2]) - 1);
+  var lists = [D.sales_monthly || [], D.sales_monthly_prev || []];
+  for(var a=0;a<lists.length;a++){
+    for(var i=0;i<lists[a].length;i++){
+      var r = lists[a][i];
+      var k = String(r && r.month || "").match(/^([A-Za-z]{3})[a-z]*\s+(\d{4})/);
+      if(k && (k[1].charAt(0).toUpperCase() + k[1].slice(1,3).toLowerCase() + " " + k[2]) === want){
+        var d = (Number(amount)||0) - (Number(r.amount)||0);
+        return d === 0 ? ("Same as " + want) : ((d > 0 ? "\u25b2 " : "\u25bc ") + inr(Math.abs(d)) + " vs " + want);
+      }
+    }
+  }
+  return "";
 }
 function bindBars(kind){
   /* 1.192: har bar apna kind khud batata hai, isliye ye har render ke baad
@@ -14333,7 +14358,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.407</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.408</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.

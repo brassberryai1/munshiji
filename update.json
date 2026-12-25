@@ -1,8 +1,8 @@
 {
- "version": "1.407",
+ "version": "1.408",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.407.exe",
- "sha256": "1f5806ee103f16ea3e714ed5f4f66e8dec0395f76fb103ce1726a81104ca3446",
- "size": 14614528,
- "notes": "1.407: Dashboard ke Sales chart par pichhle saal ka wahi mahina ab sync period se pehle ke vouchers se bhi milta hai (jo is sync me pehle se hain). Mahina na mile to tooltip saaf 'not in this sync' kehta hai. Tally me kuch nahi likha jaata."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.408.exe",
+ "sha256": "17212095be2da22843cd4c47cb1430d2abcb0d35acd9c762f6557591e3e58476",
+ "size": 14615552,
+ "notes": "1.408: Phone ke Monthly sales me har mahine ke neeche pichhle saal ke usi mahine se badlav (sirf jab wo mahina sync me ho). Tally me kuch nahi likha jaata."
 }
