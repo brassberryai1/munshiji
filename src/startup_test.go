@@ -52,7 +52,7 @@ func rig(f *fakeReg) {
 // 1.51: off karne par entry sach me hatni chahiye.
 func TestStartupOffRemovesEntry(t *testing.T) {
 	f := &fakeReg{vals: map[string]string{
-		"Munimji":      `"C:\old\Munshi.exe"`,
+		"Munimji":       `"C:\old\Munshi.exe"`,
 		"Hisab Sync":    `"C:\old\Hisab-Sync.exe"`,
 		"Hisab-Sync":    `"C:\old\Hisab-Sync.exe"`,
 		"Munshi":        `"C:\old\Munshi.exe"`,

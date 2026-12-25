@@ -6,13 +6,13 @@ package main
 
 import (
 	"context"
-	"sync/atomic"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf16"
 )

@@ -123,25 +123,25 @@ func scanDriveInboxDir(dir string, key []byte) int {
 			continue // doosre PC ka file, ya chabi badal gayi: wahin rehne do
 		}
 		var p2 struct {
-			Kind      string      `json:"kind"`
-			ID        string      `json:"id"`
-			TypedBy   string      `json:"typed_by"`
-			TypedAt   string      `json:"typed_at"`
-			Type      string      `json:"type"`
-			TypeKey   string      `json:"type_key"`
-			Date      string      `json:"date"`
-			Party     string      `json:"party"`
-			Amount    float64     `json:"amount"`
-			Narration string      `json:"narration"`
-			Lines     []phoneLine `json:"lines"`
-			Bills     []phoneBill `json:"bills"`
-			BillTotal float64     `json:"bill_total"`
-			OnAccount float64     `json:"on_account"`
-			Through        string `json:"through"`
-			BankLedger     string `json:"bank_ledger"`
-			Instrument     string `json:"instrument"`
-			InstrumentRef  string `json:"instrument_ref"`
-			InstrumentDate string `json:"instrument_date"`
+			Kind           string      `json:"kind"`
+			ID             string      `json:"id"`
+			TypedBy        string      `json:"typed_by"`
+			TypedAt        string      `json:"typed_at"`
+			Type           string      `json:"type"`
+			TypeKey        string      `json:"type_key"`
+			Date           string      `json:"date"`
+			Party          string      `json:"party"`
+			Amount         float64     `json:"amount"`
+			Narration      string      `json:"narration"`
+			Lines          []phoneLine `json:"lines"`
+			Bills          []phoneBill `json:"bills"`
+			BillTotal      float64     `json:"bill_total"`
+			OnAccount      float64     `json:"on_account"`
+			Through        string      `json:"through"`
+			BankLedger     string      `json:"bank_ledger"`
+			Instrument     string      `json:"instrument"`
+			InstrumentRef  string      `json:"instrument_ref"`
+			InstrumentDate string      `json:"instrument_date"`
 		}
 		if json.Unmarshal(plain, &p2) != nil || p2.Kind != "entry" {
 			continue

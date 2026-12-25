@@ -44,7 +44,7 @@ func spiceProfileHandler(w http.ResponseWriter, r *http.Request) {
 			"invoice_format": pr.InvFormat,
 			"has_logo":       pr.Logo != "", "has_qr": pr.QR != "", "has_sign": pr.Sign != "", "has_for": pr.ForLine != "", "has_ribbon": pr.Ribbon != "",
 			"folder": spiceDirFor(co),
-			"pan": extra["pan"], "state": extra["state"], "pincode": extra["pincode"], "country": extra["country"],
+			"pan":    extra["pan"], "state": extra["state"], "pincode": extra["pincode"], "country": extra["country"],
 			"cin": extra["cin"], "tan": extra["tan"], "upi": extra["upi"], "tally_profile_at": extra["tally_profile_at"],
 		})
 	case "POST":

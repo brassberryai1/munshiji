@@ -41,8 +41,8 @@ func sealForTest(t *testing.T, code, plain string) string {
 }
 
 type fakeCloud struct {
-	mu     sync.Mutex
-	docs   []map[string]interface{}
+	mu      sync.Mutex
+	docs    []map[string]interface{}
 	patched map[string]map[string]string
 }
 

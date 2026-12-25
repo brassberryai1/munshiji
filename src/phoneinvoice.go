@@ -16,17 +16,17 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
-	"math"
-	"time"
 	"fmt"
 	"image"
 	"image/color"
 	"image/jpeg"
 	_ "image/png"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // shrink: seedha box-filter chhota karna (koi bahari package nahi).
@@ -315,9 +315,9 @@ func invoiceModel(v spVoucher, closingRupees int, hasClosing bool) map[string]in
 		"bill_closing_found": hasClosing,
 		"bill_closing":       inr(float64(closingRupees)),
 		"bill_received":      inr(float64(int(math.Round(v.Total)) - closingRupees)),
-		"terms": spiceTermsLines,
-		"declaration": declLines(loadSpiceProfile()),
-		"gross_wt": v.GrossWt, "less_wt": v.LessWt, "nett_wt": v.NettWt,
+		"terms":              spiceTermsLines,
+		"declaration":        declLines(loadSpiceProfile()),
+		"gross_wt":           v.GrossWt, "less_wt": v.LessWt, "nett_wt": v.NettWt,
 		"igst_mode": v.IGST > 0,
 	}
 }

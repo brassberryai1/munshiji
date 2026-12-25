@@ -40,8 +40,8 @@ func autoWriteEntry(e phoneEntry) {}
 
 // 1.383: read-only build me bhi ye teen naam chahiye - delete.go aur scan
 // code dono build me compile hote hain.
-func phoneEntryByID(id string) (phoneEntry, bool) { return phoneEntry{}, false }
-func phoneSigned(r *http.Request, body []byte) bool { return false }
+func phoneEntryByID(id string) (phoneEntry, bool)                                        { return phoneEntry{}, false }
+func phoneSigned(r *http.Request, body []byte) bool                                      { return false }
 func writeVoucherXML(company string, e phoneEntry, vchType, contra, party string) string { return "" }
 
 func phoneWriteStatus(_ []phoneEntry)                               {}

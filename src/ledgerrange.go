@@ -28,15 +28,15 @@ type rangeBal struct {
 	OpeningSide string `json:"opening_side,omitempty"`
 	ClosingSide string `json:"closing_side,omitempty"`
 	Found       bool   `json:"found"`
-	Name    string   `json:"name,omitempty"`
-	Note    string   `json:"note,omitempty"`
-	Source  string   `json:"source,omitempty"`
+	Name        string `json:"name,omitempty"`
+	Note        string `json:"note,omitempty"`
+	Source      string `json:"source,omitempty"`
 	// 7:12pm: Tally band hone par bhi saved data chalta rahe - Rajiv ka niyam.
 	// TallyUp sach batata hai ki Tally is waqt jawab de raha hai ya nahi, aur
 	// SavedAt wo waqt jab ye figure PC par save hua tha.
-	TallyUp bool   `json:"tally_up"`
-	SavedAt string `json:"saved_at,omitempty"`
-	FromSaved bool `json:"from_saved,omitempty"`
+	TallyUp   bool   `json:"tally_up"`
+	SavedAt   string `json:"saved_at,omitempty"`
+	FromSaved bool   `json:"from_saved,omitempty"`
 }
 
 var (

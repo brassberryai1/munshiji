@@ -12,8 +12,8 @@ var (
 )
 
 const (
-	procTerminate      = 0x0001
-	procQueryLimited   = 0x1000
+	procTerminate    = 0x0001
+	procQueryLimited = 0x1000
 )
 
 // pidAlive: kya is pid ka process abhi zinda hai.

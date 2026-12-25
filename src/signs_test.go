@@ -23,13 +23,13 @@ func bookWith(mult float64) []map[string]string {
 		}
 	}
 	return []map[string]string{
-		mk("Sales - Black Pepper", "Sales Accounts", -6257259),   // sales = Cr
+		mk("Sales - Black Pepper", "Sales Accounts", -6257259), // sales = Cr
 		mk("Sales - Local", "Sales Accounts", -3865757),
-		mk("Purchase - Pinhead", "Purchase Accounts", 3799750),   // purchase = Dr
+		mk("Purchase - Pinhead", "Purchase Accounts", 3799750), // purchase = Dr
 		mk("Purchase - Black", "Purchase Accounts", 3407285),
-		mk("Ramdev Trading Co.", "Sundry Debtors", 2840025),      // debtor = Dr
+		mk("Ramdev Trading Co.", "Sundry Debtors", 2840025), // debtor = Dr
 		mk("Shree Laxmi Cardmom Co.", "Sundry Debtors", 2542978),
-		mk("Spice House", "Sundry Creditors", -4652605),          // creditor = Cr
+		mk("Spice House", "Sundry Creditors", -4652605), // creditor = Cr
 		mk("Kotak Mahindra Bank", "Bank Accounts", 1734606),
 	}
 }

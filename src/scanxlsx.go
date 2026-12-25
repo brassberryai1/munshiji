@@ -313,7 +313,7 @@ func (z *xlsxZip) sheetRows() ([][]string, error) {
 
 // readXLSXCell: ek <c> element padho aur text nikaalo.
 func readXLSXCell(dec *xml.Decoder, se xml.StartElement, typ string, style int, ss []string, st xlsxStyles) (string, error) {
-	var raw string   // <v>
+	var raw string    // <v>
 	var inline string // <is><t>
 	depth := 1
 	var inIS bool

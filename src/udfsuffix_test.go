@@ -8,11 +8,11 @@ import "testing"
 
 func TestUDFNameStripsTallySuffixes(t *testing.T) {
 	cases := map[string]string{
-		"VCHSALESMANNAME.DESC":    "VCHSALESMANNAME",
-		"VMETER.LIST":             "VMETER",
-		"VCHSALESMANNAME DESC":    "VCHSALESMANNAME",
-		"TDLFREIGHT.DESC":         "TDLFREIGHT",
-		"SHGRANDTOTAL":            "SHGRANDTOTAL",
+		"VCHSALESMANNAME.DESC":     "VCHSALESMANNAME",
+		"VMETER.LIST":              "VMETER",
+		"VCHSALESMANNAME DESC":     "VCHSALESMANNAME",
+		"TDLFREIGHT.DESC":          "TDLFREIGHT",
+		"SHGRANDTOTAL":             "SHGRANDTOTAL",
 		"UDF:VCHSALESMANNAME.DESC": "UDF:VCHSALESMANNAME",
 	}
 	for in, want := range cases {

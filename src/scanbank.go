@@ -37,7 +37,7 @@ type stmtRow struct {
 
 // stmtResult: ek statement ka poora padha hua.
 type stmtResult struct {
-	BankName string `json:"bank_name,omitempty"`
+	BankName string    `json:"bank_name,omitempty"`
 	Kind     string    `json:"kind"` // pdf | csv | xlsx | unknown
 	Rows     []stmtRow `json:"rows"`
 	Note     string    `json:"note"`

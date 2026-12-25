@@ -33,8 +33,8 @@ func TestParseStatementCSV(t *testing.T) {
 
 func TestParseDateWords(t *testing.T) {
 	cases := map[string]string{
-		"01-12-2026": "2026-12-01",
-		"1/12/26":    "2026-12-01",
+		"01-12-2026":  "2026-12-01",
+		"1/12/26":     "2026-12-01",
 		"19 Dec 2026": "2026-12-19",
 		"19-Dec-26":   "2026-12-19",
 		"opening":     "",

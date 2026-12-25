@@ -25,7 +25,7 @@ move new work in, and write "Where the last session stopped".
 Last updated: 25 Dec 2026, after 1.420. Older handoff issues: #2 to #9.
 
 ## Where the last session stopped
-After 1.420 (Hark session, 25 Dec 2026, ~23:15 IST). 1.420 released: Aaj ka haal and Agle 30 din cards removed from the phone home (owner's ask), dead PC copies deleted. Release v1.420 carries Munshi-1.420.exe. Earlier today 1.419: GST due + Cash & payments alerts. CI leak-check line still blocked (token has no Workflows permission). History rewrite paused by the owner.
+After 1.420 (Hark session, 25 Dec 2026, ~23:15 IST). 1.420 released: Aaj ka haal and Agle 30 din cards removed from the phone home (owner's ask), dead PC copies deleted. Release v1.420 carries Munshi-1.420.exe. Then a `chore:` gofmt of the remaining 18 Go files (no app change). Earlier today 1.419: GST due + Cash & payments alerts. CI leak-check line still blocked (token has no Workflows permission). History rewrite paused by the owner.
 Next up, in list order: add leak-check to ci.yml (token with Workflows write, or a manual edit), device check of 1.409-1.419 on a real PC and phone (and a fresh sync on live Tally for 1.417), then credit limit sync (needs a live Tally), then the Last Selling Price PC toggle (decide where it lives), then phone Cash & Bank trend. From the Hark list: Bank auto-match (BRS).
 
 ## Next up (MunimJi AI feature blueprint)
@@ -64,7 +64,7 @@ Medium
 Low - cleanup
 - [ ] **Daily 9 pm summary on the phone** (sales, receipts, cash, who to chase tomorrow).
 - [x] **Remove duplicates** - done 7c1f489 (Hark, 25 Dec 2026): deleted `src/pages/` (old 1.373 phone page copy, unreferenced) and `src/mock-tally.py` (identical to `src/dummybooks/mock-tally.py`).
-- [x] **gofmt** `src/reply.go` and `src/main.go` - done 47275c5 (Hark, 25 Dec 2026), formatting only. Other files still listed by `gofmt -l` (dash.go, i18n.go, ledgerrange.go, probe.go, scanbank.go and ~15 more) - same kind of `chore:` commit later if wanted.
+- [x] **gofmt** `src/reply.go` and `src/main.go` - done 47275c5 (Hark, 25 Dec 2026), formatting only. The other 18 files listed by `gofmt -l` (dash.go, i18n.go, ledgerrange.go, probe.go, scanbank.go and the rest) done after 1.420 (Hark, 25 Dec 2026), formatting only; `gofmt -l src` is now empty.
 
 ## Needs a decision from the owner
 - [ ] **Party portal link** - one link per customer with ledger, open bills and a Pay button. Decide hosting (Firebase, already in `fbcloud.go`?) and privacy: this repo is public, so per-party data must stay in the owner's cloud, never on GitHub Pages.

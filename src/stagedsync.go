@@ -113,11 +113,11 @@ func fetchGroupsWithNature() (map[string]map[string]string, string) {
 			continue
 		}
 		out[openingKey(n)] = map[string]string{
-			"name":         n,
-			"parent":       strings.TrimSpace(unescapeXML(tagVal(blk, "PARENT"))),
-			"nature":       strings.TrimSpace(unescapeXML(tagVal(blk, "NATURE"))),
-			"isrevenue":    strings.TrimSpace(unescapeXML(tagVal(blk, "ISREVENUE"))),
-			"isdeemedpos":  strings.TrimSpace(unescapeXML(tagVal(blk, "ISDEEMEDPOSITIVE"))),
+			"name":        n,
+			"parent":      strings.TrimSpace(unescapeXML(tagVal(blk, "PARENT"))),
+			"nature":      strings.TrimSpace(unescapeXML(tagVal(blk, "NATURE"))),
+			"isrevenue":   strings.TrimSpace(unescapeXML(tagVal(blk, "ISREVENUE"))),
+			"isdeemedpos": strings.TrimSpace(unescapeXML(tagVal(blk, "ISDEEMEDPOSITIVE"))),
 		}
 	}
 	if len(out) == 0 {
