@@ -14,7 +14,7 @@ import (
 // hostUploadNames: the list hostFiles() reads, kept in one place so a test can
 // hold it still.
 func hostUploadNames() []string {
-	return []string{"index.html", "drive.js", "manifest.webmanifest", "sw.js", "icon-192.png", "icon-512.png", "cover.jpg", "intro.webp"}
+	return []string{"index.html", "drive.js", "manifest.webmanifest", "sw.js", "icon-192.png", "icon-512.png", "cover.jpg", "intro.webp", "munimji-themes.css", "munimji-themes.js"}
 }
 
 func TestHostUploadListIsCodeOnly(t *testing.T) {

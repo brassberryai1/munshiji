@@ -1,0 +1,178 @@
+/* =====================================================================
+ * MunimJi AI — Dual-Mode Theme Engine (Classic Legacy + 5 New Themes)
+ * Safe drop-in stylesheet for both PC (src/ui.html) and Mobile (src/phone/index.html)
+ * Default: 'classic' (100% preserves existing look)
+ * ===================================================================== */
+
+:root,
+[data-munim-theme="classic"] {
+  --mj-mode: "classic";
+  --mj-bg: #f5f7fa;
+  --mj-surface: #ffffff;
+  --mj-card: #ffffff;
+  --mj-text: #1e293b;
+  --mj-muted: #64748b;
+  --mj-accent: #1e3a5f;
+  --mj-accent-2: #0f766e;
+  --mj-border: #e2e8f0;
+  --mj-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+  --mj-radius: 10px;
+}
+
+/* 1. Ivory & Terracotta (Soft Day) */
+[data-munim-theme="soft-day"] {
+  --mj-bg: #f7f3ee;
+  --mj-surface: #fdfaf6;
+  --mj-card: #ffffff;
+  --mj-text: #2c2420;
+  --mj-muted: #7a6b61;
+  --mj-accent: #c26d4a;
+  --mj-accent-2: #8c5a44;
+  --mj-border: #e7ddd2;
+  --mj-shadow: 0 10px 26px rgba(44, 36, 32, 0.08), inset 0 1px 0 rgba(255,255,255,0.9);
+  --mj-radius: 18px;
+}
+
+/* 2. Slate Teal & Sand */
+[data-munim-theme="slate-teal"] {
+  --mj-bg: #f1f4f4;
+  --mj-surface: #f8faf9;
+  --mj-card: #ffffff;
+  --mj-text: #14363d;
+  --mj-muted: #526e73;
+  --mj-accent: #1d5c63;
+  --mj-accent-2: #d4a373;
+  --mj-border: #d7e2e3;
+  --mj-shadow: 0 10px 28px rgba(20, 54, 61, 0.09);
+  --mj-radius: 14px;
+}
+
+/* 3. Forest & Clay */
+[data-munim-theme="forest-clay"] {
+  --mj-bg: #eef2ee;
+  --mj-surface: #f6f8f5;
+  --mj-card: #ffffff;
+  --mj-text: #1c2e24;
+  --mj-muted: #566b5e;
+  --mj-accent: #2e5a44;
+  --mj-accent-2: #a46446;
+  --mj-border: #d4dfd5;
+  --mj-shadow: 0 12px 30px rgba(28, 46, 36, 0.10);
+  --mj-radius: 16px;
+}
+
+/* 4. Daylight Pro */
+[data-munim-theme="daylight-pro"] {
+  --mj-bg: #f3f4f6;
+  --mj-surface: #ffffff;
+  --mj-card: #ffffff;
+  --mj-text: #0f172a;
+  --mj-muted: #475569;
+  --mj-accent: #1e3a5f;
+  --mj-accent-2: #0f766e;
+  --mj-border: rgba(15, 23, 42, 0.10);
+  --mj-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+  --mj-radius: 14px;
+}
+
+/* 5. Abyssal Teal (3D Dark Cockpit) */
+[data-munim-theme="abyssal-teal"] {
+  --mj-bg: #05090a;
+  --mj-surface: #0b1416;
+  --mj-card: linear-gradient(145deg, rgba(16, 30, 34, 0.92), rgba(8, 16, 19, 0.96));
+  --mj-text: #ecfeff;
+  --mj-muted: #7dd3fc;
+  --mj-accent: #14b8a6;
+  --mj-accent-2: #22d3ee;
+  --mj-border: rgba(45, 212, 191, 0.22);
+  --mj-shadow: 0 18px 42px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(45,212,191,0.18);
+  --mj-radius: 18px;
+}
+
+/* 6. Cyber-Jade Glass (3D Frosted Dark) */
+[data-munim-theme="cyber-jade"] {
+  --mj-bg: #060913;
+  --mj-surface: rgba(15, 23, 42, 0.65);
+  --mj-card: rgba(17, 25, 46, 0.72);
+  --mj-text: #f8fafc;
+  --mj-muted: #94a3b8;
+  --mj-accent: #10b981;
+  --mj-accent-2: #a855f7;
+  --mj-border: rgba(52, 211, 153, 0.24);
+  --mj-shadow: 0 18px 45px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255,255,255,0.08);
+  --mj-radius: 18px;
+}
+
+/* Non-destructive Floating Switcher Widget */
+#mj-theme-switcher-fab {
+  position: fixed;
+  right: 16px;
+  bottom: 76px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  font-family: system-ui, -apple-system, 'Inter', sans-serif;
+}
+
+#mj-theme-toggle-btn {
+  border: 1px solid var(--mj-border);
+  background: var(--mj-accent);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 9px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(0,0,0,0.22);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#mj-theme-panel {
+  display: none;
+  background: var(--mj-surface);
+  color: var(--mj-text);
+  border: 1px solid var(--mj-border);
+  border-radius: 14px;
+  padding: 12px;
+  width: 220px;
+  box-shadow: 0 16px 36px rgba(0,0,0,0.25);
+  backdrop-filter: blur(12px);
+}
+#mj-theme-panel.open { display: block; }
+#mj-theme-panel h4 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--mj-muted);
+}
+.mj-theme-opt {
+  width: 100%;
+  text-align: left;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--mj-text);
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.mj-theme-opt:hover { background: rgba(128,128,128,0.12); }
+.mj-theme-opt.active {
+  border-color: var(--mj-accent);
+  background: rgba(128,128,128,0.10);
+}
+
+/* Optional: Only apply override backgrounds when NOT on classic */
+html[data-munim-theme]:not([data-munim-theme="classic"]) body {
+  background: var(--mj-bg) !important;
+  color: var(--mj-text) !important;
+  transition: background 0.3s ease, color 0.3s ease;
+}

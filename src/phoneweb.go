@@ -67,6 +67,8 @@ func phoneWebHandler(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case strings.HasSuffix(p, ".html"):
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	case strings.HasSuffix(p, ".css"):
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
 	case strings.HasSuffix(p, ".js"):
 		w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
 	case strings.HasSuffix(p, ".webmanifest"):

@@ -28,7 +28,7 @@ func TestPublishListSentToGoogle(t *testing.T) {
 			t.Fatalf("an exe is still in the list: %s", p)
 		}
 	}
-	if len(paths) != 9 {
-		t.Fatalf("expected 9 paths, got %d", len(paths))
+	if len(paths) != 11 {
+		t.Fatalf("expected 11 paths, got %d", len(paths))
 	}
 }

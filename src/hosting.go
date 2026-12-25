@@ -137,7 +137,7 @@ func hostFiles() ([]hostFile, error) {
 	// data file ka koi kaam nahi. Na key file, na private folder, na profile,
 	// na koi snapshot - ye function sirf app ke andar ke embedded page ko
 	// padhta hai.
-	names := []string{"index.html", "drive.js", "manifest.webmanifest", "sw.js", "icon-192.png", "icon-512.png", "cover.jpg", "intro.webp"}
+	names := []string{"index.html", "drive.js", "manifest.webmanifest", "sw.js", "icon-192.png", "icon-512.png", "cover.jpg", "intro.webp", "munimji-themes.css", "munimji-themes.js"}
 	out := []hostFile{}
 	for _, n := range names {
 		b, err := phoneFS.ReadFile("phone/" + n)
@@ -244,6 +244,8 @@ var hostAllowed = map[string]bool{
 	"/cover.jpg":            true,
 	"/intro.webp":           true,
 	"/version.json":         true,
+	"/munimji-themes.css":   true,
+	"/munimji-themes.js":    true,
 }
 
 // hostCheck: upload se pehle list dekho. Kuch anjaan mila to naam lekar ruko -

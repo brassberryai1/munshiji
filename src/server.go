@@ -30,6 +30,12 @@ var uiHTML []byte
 // 1.99: shuruaat ka cover, aur left menu ke top ki tasveer. Dono app ke andar
 // hi rehti hain - koi file PC par, koi upload kahin nahi.
 //
+//go:embed munimji-themes.css
+var themesCSS []byte
+
+//go:embed munimji-themes.js
+var themesJS []byte
+
 //go:embed cover.jpg
 var coverJPG []byte
 
@@ -1730,6 +1736,14 @@ func startServer() (string, error) {
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(uiHTML)
+	})
+	mux.HandleFunc("/munimji-themes.css", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+		w.Write(themesCSS)
+	})
+	mux.HandleFunc("/munimji-themes.js", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+		w.Write(themesJS)
 	})
 	// 1.99: cover ki tasveer. Sirf app ke andar se, sirf is PC par.
 	mux.HandleFunc("/cover.jpg", func(w http.ResponseWriter, r *http.Request) {

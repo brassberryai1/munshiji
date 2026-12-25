@@ -12,7 +12,7 @@
 # Run it after every change to a file in src/phone/, then commit both.
 set -e
 cd "$(dirname "$0")/../.."
-for f in index.html sw.js drive.js version.json; do
+for f in index.html sw.js drive.js version.json munimji-themes.css munimji-themes.js; do
   cp "src/phone/$f" "$f"
   echo "wrote ./$f from src/phone/$f"
 done
