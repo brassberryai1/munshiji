@@ -1828,6 +1828,7 @@ table.mini td{padding:8px 8px;border-bottom:1px solid var(--line2)}
 .dcard .cbchip:hover{background:#2A4AA8;color:#fff}
 .dcard .dsub .up{color:var(--green);font-weight:600}
 .dcard .dsub .dn{color:var(--terra);font-weight:600}
+.dcard .dlist .da.dn{color:var(--terra);font-weight:600}
 .dcard .dchart{margin-top:12px}
 .dcard .dlist{display:flex;flex-direction:column}
 .dcard .dlist .drow2{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line2);font-size:12.5px}
@@ -6280,6 +6281,8 @@ async function mdShowOutParty(key){
   // sakta hai.
   h += '<div class="row" style="margin-top:10px;gap:8px;align-items:center">'
     + '<button class="btn ghost small" id="outReminder">Copy reminder</button>'
+    // 1.402: seedha WhatsApp khulta hai - contact wo khud chunta hai, aur bhejne se pehle text dekh sakta hai.
+    + '<button class="btn ghost small" id="outReminderWa">Send on WhatsApp</button>'
     + '<button class="btn ghost small" data-outled="'+esc(r.party)+'">Open party ledger</button>'
     + '<span class="muted" id="outReminderMsg" style="font-size:12px"></span></div>';
   h += (!shown.length)
@@ -9239,6 +9242,30 @@ document.addEventListener("click", function(e){
 document.addEventListener("click", function(e){
   const it = e.target.closest && e.target.closest("#mdRows .mdrow[data-item]");
   if(it && it.dataset.item){ mdShowItem(it.dataset.item); }
+}, false);
+// 1.402: "Send on WhatsApp" - wahi reminder, aur agar bill profile me UPI ID hai
+// to UPI ID aur rakam bhi, taaki party turant pay kar sake. wa.me par contact
+// wo khud chunta hai; window na khule to text copy ho jaata hai.
+function mdOutUpiLines(pr, total){
+  if(!pr || !pr.upi || !(total > 0)) return [];
+  return ["", "Pay by UPI: " + pr.upi + " (amount " + inr(total) + ")"];
+}
+document.addEventListener("click", function(e){
+  const b = e.target.closest && e.target.closest("#outReminderWa");
+  if(!b) return;
+  const key = MD.outSel || "";
+  const r = mdOutRows().filter(function(x){ return (x.party + "|" + x.side) === key; })[0];
+  if(!r) return;
+  const m = $("#outReminderMsg");
+  Promise.resolve(typeof shLoad === "function" ? shLoad() : null).then(function(pr){
+    const txt = mdOutReminderText(r) + mdOutUpiLines(pr, Math.abs(Number(r.total)||0)).join("\n");
+    const w = window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
+    if(w){ if(m) m.textContent = (pr && pr.upi) ? "WhatsApp opened with the reminder and your UPI ID." : "WhatsApp opened. Add your UPI ID in the bill profile to include it next time."; return; }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(txt).then(function(){ if(m) m.textContent = "WhatsApp did not open here, so the reminder was copied. Paste it in WhatsApp."; },
+        function(){ if(m) m.textContent = "WhatsApp did not open. Use Copy reminder."; });
+    } else if(m){ m.textContent = "WhatsApp did not open. Use Copy reminder."; }
+  });
 }, false);
 // 1.89: "Copy reminder" - text clipboard me, taaki wo apne WhatsApp se bheje.
 document.addEventListener("click", function(e){
@@ -15791,6 +15818,22 @@ window.loadQueue = loadQueue; window.paintQueue = paintQueue;
     });
     document.addEventListener('scroll', hide, true);
   }
+  function gstDueNext(now, day){
+    const t = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    let d = new Date(t.getFullYear(), t.getMonth(), day);
+    if(d < t) d = new Date(t.getFullYear(), t.getMonth()+1, day);
+    return {d: d, left: Math.round((d - t)/86400000)};
+  }
+  function gstDueHTML(now){
+    const rows = [['GSTR-1','sales return',11],['GSTR-3B','tax payment',20]].map(function(g){
+      const n = gstDueNext(now, g[2]);
+      const per = new Date(n.d.getFullYear(), n.d.getMonth()-1, 1);
+      const when = n.left === 0 ? 'due today' : (n.left === 1 ? '1 day left' : n.left+' days left');
+      return '<div class="drow2"><b>'+g[0]+' <span class="dd">'+g[1]+' for '+MON[per.getMonth()]+' '+per.getFullYear()+'</span></b>'
+        + '<span class="da'+(n.left <= 3 ? ' dn' : '')+'">'+n.d.getDate()+' '+MON[n.d.getMonth()]+' \u00b7 '+when+'</span></div>';
+    }).join('');
+    return '<div class="dlist">'+rows+'</div><div class="dsub">Quarterly (QRMP) filers have different dates. Check the GST portal for any extension.</div>';
+  }
   function sparkSVG(items){
     if(items.length < 2) return '';
     const W = 320, H = 70, max = Math.max.apply(null, items.map(i=>i.v).concat([1])), min = 0;
@@ -16080,6 +16123,9 @@ window.loadQueue = loadQueue; window.paintQueue = paintQueue;
       + '<div class="drow2"><b>Creditors</b><span class="da">'+inr((DASH.creditors||{}).total||0)+'</span></div>'
       + '</div>');
 
+    // 1.402: GST ki agli tareekhen - monthly filer: GSTR-1 ki 11, GSTR-3B ki 20
+    // (agle mahine ki). Sirf calendar hai, portal se kuch nahi padha jaata.
+    h += card('', head('GST due dates','Monthly filers') + gstDueHTML(new Date()));
     // Purana dashboard: Today aur Forecast card PC par nahi.
     box.innerHTML = h;
     dtipInit();

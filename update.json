@@ -1,8 +1,8 @@
 {
- "version": "1.401",
+ "version": "1.402",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.401.exe",
- "sha256": "b05adc83247468897e8d39dbe01a93859a27e640253936aaecbd30858d99dda4",
- "size": 14530048,
- "notes": "1.401: Dashboard chart par cursor le jao to us mahine ka amount turant dikhta hai - Cash & Bank, Sales bar aur Profit trend (Sales upar wali line, Purchases neeche wali line, aur dono ka fark). Purani exe files hata di gayi."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.402.exe",
+ "sha256": "06aa682d4777e7fe32bf3cd3c9b2930543b9ed1e744216c3041402663d1f5893",
+ "size": 14554624,
+ "notes": "1.402: Outstanding me 'Send on WhatsApp' - reminder seedha WhatsApp me, bill profile ki UPI ID aur rakam ke saath. Dashboard par GST due dates card (GSTR-1 11 tareekh, GSTR-3B 20 tareekh, kitne din bache). Tally me kuch nahi likha jaata."
 }
