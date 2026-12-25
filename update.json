@@ -1,8 +1,8 @@
 {
- "version": "1.399",
+ "version": "1.400",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.399.exe",
- "sha256": "72e9c250cae193f06cf347ad26a1485ca79f3e34293907ae6c3c7c38b2ce0600",
- "size": 15419392,
- "notes": "1.399: Phone par bhi party ledger PC jaisa Debit aur Credit slip, PDF / Share / Excel ke saath. Tally me kuch nahi likha jaata."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.400.exe",
+ "sha256": "39119c5162716ee27e433b020e42a8683cb26aef266c04777c00fccec35e7a64",
+ "size": 15424000,
+ "notes": "1.400: Party ledger ek hi judi hui report, safed aur halka neela. Particulars me sirf bill number ya bank ka naam. Tally me kuch nahi likha jaata."
 }
