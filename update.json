@@ -1,8 +1,8 @@
 {
- "version": "1.413",
+ "version": "1.414",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.413.exe",
- "sha256": "2b78401a3b4fdbe2ad3bad4bcec58bfb6a9a9af222b968860739ffd838a01754",
- "size": 14638080,
- "notes": "1.413: Phone home ke charts PC jaisa - pehla tap figure, usi mahine par doosra tap us mahine ko kholta hai. Tally dashboard Sales/Purchase Trend aur Atelier 'Money in and out' (receipts/payments). Profit trend pehle se."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.414.exe",
+ "sha256": "524792da7af090e328da1d29d8738b12df927a36fd4b01026d08176e029b5e5a",
+ "size": 14629376,
+ "notes": "1.414: 1-click WhatsApp reminder har Sundry Debtors row par - PC Outstanding list me har 'owes you' party (pehle sirf overdue), phone Debtors table aur Chase list me har party ke aage green button."
 }

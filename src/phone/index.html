@@ -411,6 +411,9 @@ footer{padding-bottom:calc(132px + env(safe-area-inset-bottom))}
 .pcf-row .amt{font-size:12px;font-weight:800;color:#F8FAFC;font-variant-numeric:tabular-nums;white-space:nowrap}
 .pcf-wa{width:30px;height:30px;border-radius:50%;background:#25D366;display:flex;align-items:center;justify-content:center;flex:0 0 30px;border:0;cursor:pointer;padding:0}
 .pcf-wa svg{width:17px;height:17px;fill:#08301A}
+/* 1.414: list rows ka chhota WhatsApp button */
+.rowwa{width:28px;height:28px;flex:0 0 28px;margin-left:auto}
+td .rowwa{display:inline-flex}
 .pcf-quick{display:flex;gap:8px;margin:2px 0 8px}
 .pcf-quick button{flex:1;background:#16233A;border:1px solid rgba(56,189,248,.22);color:#BAE6FD;border-radius:10px;padding:9px 6px;font-size:11px;font-weight:700;font-family:inherit}
 
@@ -1042,7 +1045,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.413 -->
+<!-- BUILD:1.414 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1418,7 +1421,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.413";                       // is page ka apna build
+var BUILD = "1.414";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -9695,9 +9698,11 @@ function openChase(){
     h += '<div class="chasehead"><span class="h0"></span><span class="h1">Party</span>'
       + '<span class="h2">To collect</span></div>';
     rows.slice(0, 20).forEach(function(r, i){
+      /* 1.414: har row par ek tap WhatsApp reminder (PC list jaisa) */
       h += '<div class="share" data-p="'+i+'"><div class="n">'+(i+1)+'</div>'
         + '<div class="nm">'+esc(r.p.name)+'</div>'
-        + '<div class="am">'+esc(inr(r.total))+'</div></div>';
+        + '<div class="am">'+esc(inr(r.total))+'</div>'
+        + '<button type="button" class="pcf-wa rowwa" data-cwa="'+i+'" aria-label="WhatsApp reminder">'+WA_SVG+'</button></div>';
     });
     h += '</div><div class="sub">Each figure is Tally\u2019s own total for that party. The order comes from the bill dates Tally sent: oldest bill first, then the biggest. Tally does not send its own ageing bands in this sync, so no age figure is shown here.</div>';
     setTimeout(function(){
@@ -9705,6 +9710,13 @@ function openChase(){
         el.onclick = function(){
           var rr = rows[Number(el.dataset.p)];
           if(rr && rr.p && rr.p.name) openOutstandingParty(rr.p.name);
+        };
+      });
+      document.querySelectorAll('.rowwa[data-cwa]').forEach(function(b){
+        b.onclick = function(e){
+          e.stopPropagation();
+          var rr = rows[Number(b.dataset.cwa)];
+          if(rr && rr.p && rr.p.name) window.open(waReminder(rr.p.name, rr.total), "_blank");
         };
       });
     }, 0);
@@ -10041,17 +10053,20 @@ function openAgeing(kind){
     }
     h += "</div>";
     h += '<div class="section-h">Party wise</div><div class="glass tbl-card"><table>';
-    h += aged ? "<tr><th>Party</th><th class='num'>Total</th><th class='num'>90+ days</th></tr>"
-              : "<tr><th>Party</th><th class='num'>Total</th></tr>";
+    /* 1.414: Debtors me har party ke aage WhatsApp reminder ka button */
+    var waTh = isD ? "<th></th>" : "", waTot = isD ? "<td></td>" : "";
+    h += aged ? "<tr><th>Party</th><th class='num'>Total</th><th class='num'>90+ days</th>"+waTh+"</tr>"
+              : "<tr><th>Party</th><th class='num'>Total</th>"+waTh+"</tr>";
     ob.parties.forEach(function(p,i){
+      var waTd = !isD ? "" : (nOf(p.total) > 0 ? "<td class='num'><button type='button' class='pcf-wa rowwa' data-dwa='"+i+"' aria-label='WhatsApp reminder'>"+WA_SVG+"</button></td>" : "<td></td>");
       if(aged){
-        h += "<tr class='tap' data-i='"+i+"'><td>"+esc(p.name)+"</td><td class='num'>"+esc(inr(p.total))+"</td><td class='num "+(p.b90p>0?"bad":"")+"'>"+(p.b90p>0?esc(inr(p.b90p)):"-")+"</td></tr>";
+        h += "<tr class='tap' data-i='"+i+"'><td>"+esc(p.name)+"</td><td class='num'>"+esc(inr(p.total))+"</td><td class='num "+(p.b90p>0?"bad":"")+"'>"+(p.b90p>0?esc(inr(p.b90p)):"-")+"</td>"+waTd+"</tr>";
       } else {
-        h += "<tr class='tap' data-i='"+i+"'><td>"+esc(p.name)+"</td><td class='num'>"+esc(inr(p.total))+"</td></tr>";
+        h += "<tr class='tap' data-i='"+i+"'><td>"+esc(p.name)+"</td><td class='num'>"+esc(inr(p.total))+"</td>"+waTd+"</tr>";
       }
     });
-    h += aged ? "<tr class='tot-row'><td>Total</td><td class='num'>"+esc(inr(ob.total))+"</td><td class='num'>"+esc(inr(ob.ageing.b90p))+"</td></tr></table></div>"
-              : "<tr class='tot-row'><td>Total</td><td class='num'>"+esc(inr(ob.total))+"</td></tr></table></div>";
+    h += aged ? "<tr class='tot-row'><td>Total</td><td class='num'>"+esc(inr(ob.total))+"</td><td class='num'>"+esc(inr(ob.ageing.b90p))+"</td>"+waTot+"</tr></table></div>"
+              : "<tr class='tot-row'><td>Total</td><td class='num'>"+esc(inr(ob.total))+"</td>"+waTot+"</tr></table></div>";
     if(isD && (D.outstanding_notes||[]).length){
       /* 1.189: kis party ko kyun is list se hataya - saaf likha hua */
       h += '<div class="ref-warn" style="font-size:.74rem;line-height:1.45;margin:8px 2px">'
@@ -10064,6 +10079,13 @@ function openAgeing(kind){
   }, {filename:kind+".csv", rows:[["Party","Total","0-30","31-60","61-90","90+"]].concat((obOut.parties||[]).map(function(p){return [p.name,p.total,p.b0_30,p.b31_60,p.b61_90,p.b90p];}))});
   view.querySelectorAll("tr.tap").forEach(function(tr){
     tr.onclick = function(){ openParty(kind, parseInt(tr.getAttribute("data-i"),10)); };
+  });
+  view.querySelectorAll(".rowwa[data-dwa]").forEach(function(b){
+    b.onclick = function(e){
+      e.stopPropagation();
+      var p = ((D.debtors||{}).parties||[])[parseInt(b.getAttribute("data-dwa"),10)];
+      if(p) window.open(waReminder(p.name, nOf(p.total)), "_blank");
+    };
   });
   bindCSV();
 }
@@ -14593,7 +14615,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.413</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.414</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.

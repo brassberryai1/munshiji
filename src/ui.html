@@ -6481,7 +6481,9 @@ function mdPaintOut(q){
       + '<div class="no">'+esc(r.party)+'</div>'
       + '<div class="amt">'+amtCell+'</div>'
       + '<div class="pt">'+ptLine
-      + (isOver ? ' <button type="button" class="btn ghost small" data-outwa="'+esc(r.party)+'|'+r.side+'" style="padding:1px 8px;font-size:11px;margin-left:6px">Overdue \u00b7 WhatsApp</button>' : '')
+      // 1.414: har "owes you" party par WhatsApp button - sirf overdue par nahi.
+      // Tally ne due date na bheji ho to bhi baaki wali party ko reminder jaa sake.
+      + ((r.side === "recv" && (r.total||0) > 0.5) ? ' <button type="button" class="btn ghost small" data-outwa="'+esc(r.party)+'|'+r.side+'" style="padding:1px 8px;font-size:11px;margin-left:6px">'+(isOver ? 'Overdue \u00b7 WhatsApp' : 'WhatsApp')+'</button>' : '')
       + '</div>'
       + '</div>';
   }).join("") || '<div class="empty">Nothing on this side in this period, as far as the vouchers saved on this PC show.</div>');
