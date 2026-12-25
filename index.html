@@ -617,6 +617,7 @@ body.th-paper .rc-badge{background:#F1F5F9;color:#0F172A;border-radius:0}
 .tdchart .tdpt{fill:#5AA0D0}
 .tdchart .tdpt.on{fill:#F7941D;r:6}
 .tdchart .tdkey{fill:#5AA0D0}
+.tdchart .tdhit{cursor:pointer;-webkit-tap-highlight-color:transparent}
 </style>
 <style>
 /* 1.394 Extra Reports */
@@ -1041,7 +1042,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.412 -->
+<!-- BUILD:1.413 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1417,7 +1418,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.412";                       // is page ka apna build
+var BUILD = "1.413";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -4079,7 +4080,7 @@ function tdSeries(kind, per){
     var i = tdBucketOf(per, d);
     if(i >= 0 && i < vals.length) vals[i] += nOf(v.amount) - gstOn([v]);
   });
-  return per.buckets.map(function(b, i){ return {short:b.short, l2:b.l2, cap:b.cap, v:vals[i]}; });
+  return per.buckets.map(function(b, i){ return {short:b.short, l2:b.l2, cap:b.cap, mlab:b.mlab || "", v:vals[i]}; });
 }
 function tdScale(max){
   if(max >= 1e7) return {div:1e7, name:"In Crores"};
@@ -4127,19 +4128,34 @@ function tdChart(id, arr, side){
   s += '<rect x="'+(L+pw/2-40)+'" y="'+(H-12)+'" width="8" height="8" class="tdkey"/><text x="'+(L+pw/2-28)+'" y="'+(H-4.5)+'" class="tdax">Nett Transactions</text>';
   return s + '</svg>';
 }
-function tdChartBind(id, arr, side){
+function tdChartBind(id, arr, side, kind){
   var svg = document.getElementById(id), cap = document.getElementById(id+"c");
   if(!svg || !cap) return;
-  function pick(i){
+  /* 1.413: PC jaisa (dtipInit) - pehla tap us mahine/hafte ka figure, pichhle se
+     farak aur "Tap again to open"; usi point par doosra tap us mahine ki
+     Sales / Purchase kholta hai. Shuru ka auto-pick tap nahi gina jaata. */
+  var tapped = -1;
+  function pick(i, byTap){
     svg.querySelectorAll(".tdpt").forEach(function(c){ c.setAttribute("class", "tdpt" + (c.getAttribute("data-i") === String(i) ? " on" : "")); });
-    var x = arr[i];
-    cap.innerHTML = '<b>'+esc(x.cap)+':</b> '+esc(tdAmt(x.v, side));
+    var x = arr[i], t = '<b>'+esc(x.cap)+':</b> '+esc(tdAmt(x.v, side));
+    if(byTap && i > 0){
+      var d = x.v - arr[i-1].v;
+      t += ' \u00b7 ' + esc(d === 0 ? ('same as ' + arr[i-1].cap) : ((d > 0 ? '\u25b2 ' : '\u25bc ') + inr(Math.abs(d)) + ' vs ' + arr[i-1].cap));
+    }
+    if(byTap && kind && x.mlab) t += ' \u00b7 Tap again to open ' + esc(x.mlab);
+    cap.innerHTML = t;
+    tapped = byTap ? i : -1;
   }
   svg.querySelectorAll("[data-i]").forEach(function(el){
-    el.addEventListener("click", function(ev){ ev.stopPropagation(); pick(parseInt(el.getAttribute("data-i"),10)); });
+    el.addEventListener("click", function(ev){
+      ev.stopPropagation();
+      var i = parseInt(el.getAttribute("data-i"),10);
+      if(tapped === i && kind && arr[i] && arr[i].mlab){ openMonth(kind, arr[i].mlab); return; }
+      pick(i, true);
+    });
   });
   var last = 0; arr.forEach(function(x,i){ if(x.v) last = i; });
-  pick(last);
+  pick(last, false);
 }
 /* 1.292: har tile ki apni chaabi (key) - band/khula aur kram isi se yaad rehta hai.
    Upar ki patti par tap = band/khol; neeche ke hisse par tap = report. */
@@ -4225,7 +4241,7 @@ function tallyDashHTML(){
   if((D.vouchers || []).length){
     tiles.push(tdTile("sales", "sales", "Sales Trend", per.line, '<div class="tdcap" id="tdS1c"></div>' + tdChart("tdS1", sm, "Cr")));
     tiles.push(tdTile("purch", "purch", "Purchase Trend", per.line, '<div class="tdcap" id="tdP1c"></div>' + tdChart("tdP1", pm, "Dr")));
-    ids.push(["tdS1", sm, "Cr"], ["tdP1", pm, "Dr"]);
+    ids.push(["tdS1", sm, "Cr", "sales"], ["tdP1", pm, "Dr", "purchase"]);
   }
   // Cash In/Out Flow - sirf period ke vouchers
   if((D.cash_bank || []).length && (D.vouchers || []).length){
@@ -4321,7 +4337,7 @@ function tallyDashHTML(){
   }
   h += '<div id="tdTiles">' + tdOrdered(tiles).map(function(t){ return t.h; }).join("") + '</div>';
   setTimeout(function(){
-    ids.forEach(function(x){ tdChartBind(x[0], x[1], x[2]); });
+    ids.forEach(function(x){ tdChartBind(x[0], x[1], x[2], x[3]); });
     tdBindPer(fy, per);
     document.querySelectorAll('#tdTiles .tdt').forEach(function(el){
       el.onclick = function(ev){
@@ -4518,6 +4534,20 @@ document.addEventListener('click', function(ev){
   if(card) card.querySelectorAll('.h172hit.on').forEach(function(r){ r.classList.remove('on'); });
   el.classList.add('on');
   if(cap) cap.textContent = el.getAttribute('data-tip') + (el.getAttribute('data-m') ? ' \u00b7 Tap again to open Sales' : '');
+});
+/* 1.413: Atelier home "Money in and out" - pehla tap figure, doosra tap us
+   mahine ki receipts aur payments (PC ka tap-again-to-open jaisa). */
+document.addEventListener('click', function(ev){
+  var el = ev.target && ev.target.closest ? ev.target.closest('.at-bm.at-hit') : null;
+  if(!el) return;
+  var card = el.closest('.at-card'), cap = card && card.querySelector('.at-tip');
+  if(el.classList.contains('on') && el.getAttribute('data-m')){
+    openMonth('money', el.getAttribute('data-m'));
+    return;
+  }
+  if(card) card.querySelectorAll('.at-bm.on').forEach(function(r){ r.classList.remove('on'); });
+  el.classList.add('on');
+  if(cap) cap.textContent = el.getAttribute('data-tip') + ' \u00b7 Tap again to open';
 });
 function renderHome172(){
   var t = (D.dash && D.dash.books && D.dash.books.totals) || {};
@@ -6779,9 +6809,17 @@ function renderHomeAtelier(){
     h += '<div class="at-bars">';
     ms.forEach(function(r){
       var a = Math.max(3, Math.round(r.inAmt/mx*100)), b = Math.max(3, Math.round(r.outAmt/mx*100));
-      h += '<div class="at-bm"><div class="cols"><i class="in" style="height:'+a+'%"></i><i class="out" style="height:'+b+'%"></i></div><div class="ml">'+esc(String(r.label).slice(0,3))+'</div></div>';
+      // 1.413: tap = figure (PC jaisa), usi mahine par doosra tap us mahine ki receipts aur payments kholta hai
+      var tip = r.label + ': Received ' + inr(r.inAmt) + ' \u00b7 Paid ' + inr(r.outAmt);
+      var ix = ms.indexOf(r);
+      if(ix > 0){
+        var dd = r.inAmt - ms[ix-1].inAmt;
+        tip += ' \u00b7 received ' + (dd === 0 ? ('same as ' + ms[ix-1].label) : ((dd > 0 ? '\u25b2 ' : '\u25bc ') + inr(Math.abs(dd)) + ' vs ' + ms[ix-1].label));
+      }
+      h += '<div class="at-bm at-hit" data-m="'+esc(r.label)+'" data-tip="'+esc(tip)+'"><div class="cols"><i class="in" style="height:'+a+'%"></i><i class="out" style="height:'+b+'%"></i></div><div class="ml">'+esc(String(r.label).slice(0,3))+'</div></div>';
     });
     h += '</div><div class="at-barfloor"></div><div class="at-key"><span><i class="in"></i>received</span><span><i class="out"></i>paid</span></div>'
+      + '<div class="at-cap at-tip" aria-live="polite">Tap a month to see its figures</div>'
       + '<div class="at-cap">From Tally&#8217;s receipt and payment vouchers, added up by Munimji month by month.</div>';
   } else {
     h += '<div class="at-cap">Tally sent no receipt or payment vouchers in this sync.</div>';
@@ -9720,6 +9758,8 @@ function bindBars(kind){
 }
 /* Ek mahina khul gaya: us mahine ke vouchers aur item wise jod. */
 function openMonth(kind, month){
+  // 1.413: home chart se receipts / payments ka mahina bhi khulta hai ("money" = dono)
+  if(kind === "receipt" || kind === "payment" || kind === "money") return openMoneyMonth(kind, month);
   push(month || kind, function(){
     var vs = vouchersOf(kind, month);
     var items = itemWise(vs);
@@ -9748,6 +9788,28 @@ function openMonth(kind, month){
     });
     h += '</div>';
     return h;
+  });
+}
+/* 1.413: ek mahine ki receipts aur/ya payments - wahi vouchers jo home ka bar
+   jodta hai (moneyInMonth), taaki tap ke baad figure wahi rahe. */
+function openMoneyMonth(kind, month){
+  push(month || kind, function(){
+    var rin = (kind === "payment") ? [] : moneyInMonth("receipt", month);
+    var rout = (kind === "receipt") ? [] : moneyInMonth("payment", month);
+    var h = '<div class="glass" style="padding:14px 16px">';
+    h += '<div class="sub">' + (rin.length + rout.length) + ' receipt and payment vouchers in ' + esc(month||"") + '</div>';
+    h += '<div style="font-size:1.05rem;font-weight:700;margin-top:4px">Received ' + esc(inr(sumAmount(rin))) + ' \u00b7 Paid ' + esc(inr(sumAmount(rout))) + '</div>';
+    h += '</div>';
+    if(!rin.length && !rout.length) return h + '<div class="note">No receipt or payment voucher in this month in what Tally sent.</div>';
+    function list(title, vs){
+      if(!vs.length) return '';
+      var o = '<div class="section-h">' + title + '</div><div class="mod-list">';
+      vs.forEach(function(v){
+        o += mod("&#8377;", (v.party || v.type || "-"), (v.date || "") + " \u00b7 " + (v.type || "") + " " + (v.no || ""), inr(v.amount), function(){ openBill(v); });
+      });
+      return o + '</div>';
+    }
+    return h + list("Received", rin) + list("Paid", rout);
   });
 }
 /* ---------- 1.124: financial year filter ----------
@@ -13702,12 +13764,12 @@ function tdPeriod(fy){
     var dim = new Date(y0, m0, 0).getDate();
     for(var d = 1; d <= dim; d += 7){
       var e = Math.min(d + 6, dim);
-      buckets.push({short: d + "-" + e, l2: MON3[m0-1], cap: d + "-" + e + " " + MON3[m0-1] + " " + String(y0).slice(2)});
+      buckets.push({short: d + "-" + e, l2: MON3[m0-1], cap: d + "-" + e + " " + MON3[m0-1] + " " + String(y0).slice(2), mlab: MON3[m0-1] + " " + y0});
     }
   } else {
     var y = y0, m = m0;
     for(var g = 0; g < 24 && (y < y1 || (y === y1 && m <= m1)); g++){
-      buckets.push({short: MON3[m-1], l2: "-" + String(y).slice(2), cap: MON3[m-1] + "-" + String(y).slice(2), ym: y*12 + m});
+      buckets.push({short: MON3[m-1], l2: "-" + String(y).slice(2), cap: MON3[m-1] + "-" + String(y).slice(2), ym: y*12 + m, mlab: MON3[m-1] + " " + y});
       m++; if(m > 12){ m = 1; y++; }
     }
   }
@@ -14333,6 +14395,8 @@ body:is(.th-graphite,.th-emerald) .at-tile.t5{display:block}
 .at-bm .cols i{width:9px;border-radius:4px 4px 2px 2px;display:block;min-height:3px}
 .at-bm .cols i.in{background:var(--at-teal)}
 .at-bm .cols i.out{background:var(--at-rust)}
+.at-bm.at-hit{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.at-bm.at-hit.on .ml{color:inherit;font-weight:700}
 .at-bm .ml{text-align:center;font-size:.61rem;color:var(--muted);margin-top:6px}
 .at-key{display:flex;gap:14px;font-size:.65rem;color:var(--muted);margin-top:9px}
 .at-key i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px}
@@ -14529,7 +14593,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.412</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.413</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.

@@ -1,7 +1,8 @@
 # PENDING.md - the one pending list for Munshiji
 
 ## Reported by the owner - do first
-- [ ] **TOP: phone home charts do not open on tap like PC** (owner, 25 Dec 2026, screenshot). 1.409 wired tap only on the phone Profit trend; add the PC behaviour (first tap = tooltip, second tap = open that month) to every phone home chart. Do this first next session.
+- [x] **TOP: phone home charts do not open on tap like PC** (owner, 25 Dec 2026) - done in 1.413. Every phone home chart now does first tap = figure, second tap on the same month = open it: Tally dashboard Sales Trend / Purchase Trend (`tdChartBind`, opens that month's Sales / Purchase; a weekly bucket opens its month), Atelier home "Money in and out" bars (`.at-bm.at-hit`, opens that month's receipts and payments via new `openMoneyMonth`), Profit trend (1.409). PC already had this (`dtipInit`), so phone only.
+- [ ] **Check 1.413 chart taps on a real iPhone and Android phone** (not run in a browser in the build session).
 - [x] **Ledger statement: two layouts + Vch No** (25 Dec 2026) - done in 1.411, PC (`src/ui.html` `mdShowParty`) and phone (`openLedgerDetail`). Switch "Debit | Credit" / "Running balance" above the table (key `munimji_ledger_view`). Running = Date, Particulars, Vch Type, Vch No, Debit, Credit, Balance. Both have a Vch No column. Particulars (`lmPart`): Sales/Purchase - item names (3 + "more"), Receipt/Payment - bank ledger, "Cash Receipt" for cash, mode NEFT/RTGS/IMPS/UPI/Cheque (no.) read from the narration only (Tally's bank-allocation transaction type is not synced yet). PDF header now carries GSTIN, address, contact, phone (`lmInfoLines`). Excel export takes whichever layout is shown. 1.412 (owner): Sales/Purchase particulars show only "Sales - item" / "Purchase - item" - packing, labour, freight, GST, round off lines are left out; with no item it is just "Sales" / "Purchase".
 - [ ] **Check 1.411 ledger layouts on a real PC and phone** (not seen in a browser in the build session; phone T layout scrolls sideways at 640px).
 - [ ] Payment mode from Tally itself: sync the bank allocation TRANSACTIONTYPE / instrument no. so mode does not depend on the narration.
@@ -15,12 +16,12 @@ Show the owner the "Next up" items and ask which one to do before changing any c
 At the end of a session, update this file in the same push: tick what you finished (with commit + version),
 move new work in, and write "Where the last session stopped".
 
-Last updated: 25 Dec 2026, after 1.412. Older handoff issues: #2 to #9.
+Last updated: 25 Dec 2026, after 1.413. Older handoff issues: #2 to #9.
 
 ## Where the last session stopped
-After 1.412 (Hark session, 25 Dec 2026). 1.412: particulars trimmed to item names only. Done: 1.410 overdue warning on phone party pick; 1.411 two ledger layouts (owner's ask, see
-"Reported by the owner"). Both released with a read-only exe. Stopped at ~75% of the daily budget. Nothing half-written was committed.
-Next up: check 1.409 / 1.410 / 1.411 on a real PC and phone, then the credit limit sync or the Last Selling Price toggle.
+After 1.413 (Hark session, 25 Dec 2026). 1.413: phone home chart taps (TOP owner item) done and released with a read-only exe.
+Tests pass (go vet, go test, go test -tags write). Nothing half-written was committed.
+Next up, in list order: device check of 1.409-1.413 on a real PC and phone, then payment mode from Tally bank allocation, then credit limit sync, then the Last Selling Price PC toggle.
 
 ## Next up (MunimJi AI feature blueprint)
 
