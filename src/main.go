@@ -459,7 +459,12 @@ type PartyPlace struct {
 	Pincode   string            `json:"pincode,omitempty"`
 	StateCode string            `json:"state_code,omitempty"`
 	Broker    string            `json:"broker,omitempty"`
-	Src       map[string]string `json:"src,omitempty"`
+	// 1.404: party ka sampark - ledger master me jo Tally bheje (mobile/phone,
+	// contact person, email). Party statement ke upar dikhta hai.
+	Phone   string            `json:"phone,omitempty"`
+	Contact string            `json:"contact,omitempty"`
+	Email   string            `json:"email,omitempty"`
+	Src     map[string]string `json:"src,omitempty"`
 }
 
 type BillEntry struct {
@@ -1463,8 +1468,12 @@ func exportData(encrypted bool, password string) error {
 				City:      pick(r, "city", "partycity", "town"),
 				Pincode:   pick(r, "pincode", "pin", "pincode_no"),
 				StateCode: pick(r, "statecode", "state_code", "gststatecode"),
+				Phone:     pick(r, "ledgermobile", "mobile", "mobileno", "ledgerphone", "phone", "phoneno"),
+				Contact:   pick(r, "ledgercontact", "contactperson", "contact"),
+				Email:     pick(r, "email", "ledgeremail", "emailid"),
 			}
-			if pp.State != "" || pp.Address != "" || pp.GSTIN != "" || pp.City != "" || pp.Pincode != "" || pp.StateCode != "" {
+			if pp.State != "" || pp.Address != "" || pp.GSTIN != "" || pp.City != "" || pp.Pincode != "" || pp.StateCode != "" ||
+				pp.Phone != "" || pp.Contact != "" || pp.Email != "" {
 				partyPlace[name] = pp
 			}
 		}

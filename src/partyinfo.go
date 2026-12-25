@@ -26,6 +26,9 @@ type PartyInfo struct {
 	GSTIN     string `json:"gstin,omitempty"`
 	StateCode string `json:"state_code,omitempty"`
 	Broker    string `json:"broker,omitempty"`
+	Phone     string `json:"phone,omitempty"`
+	Contact   string `json:"contact,omitempty"`
+	Email     string `json:"email,omitempty"`
 	At        string `json:"at,omitempty"`
 }
 
@@ -97,6 +100,10 @@ func mergePartyPlace(name string, t PartyPlace) PartyPlace {
 	set(&out.GSTIN, "gstin", t.GSTIN, ov.GSTIN, "tally")
 	set(&out.Broker, "broker", t.Broker, ov.Broker, "tally")
 	set(&out.StateCode, "state_code", t.StateCode, ov.StateCode, "tally")
+	// 1.404: sampark bhi usi niyam se - likha hua pehle, phir Tally ka.
+	set(&out.Phone, "phone", t.Phone, ov.Phone, "tally")
+	set(&out.Contact, "contact", t.Contact, ov.Contact, "tally")
+	set(&out.Email, "email", t.Email, ov.Email, "tally")
 	if out.StateCode == "" {
 		if sc := stateCodeOf(out.GSTIN); sc != "" {
 			out.StateCode = sc
@@ -145,12 +152,16 @@ func partyInfoHandler(w http.ResponseWriter, r *http.Request) {
 		take(&cur.GSTIN, "gstin")
 		take(&cur.StateCode, "state_code")
 		take(&cur.Broker, "broker")
+		take(&cur.Phone, "phone")
+		take(&cur.Contact, "contact")
+		take(&cur.Email, "email")
 		if touched {
 			cur.At = time.Now().Format("2006-01-02 15:04")
 			cur.Name = name
 		}
 		empty := cur.Address == "" && cur.City == "" && cur.State == "" && cur.Pincode == "" &&
-			cur.GSTIN == "" && cur.StateCode == "" && cur.Broker == ""
+			cur.GSTIN == "" && cur.StateCode == "" && cur.Broker == "" &&
+			cur.Phone == "" && cur.Contact == "" && cur.Email == ""
 		if empty {
 			delete(PARTY_INFO, k)
 		} else {

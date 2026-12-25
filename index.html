@@ -970,6 +970,14 @@ body.th-dark .tot-row td{background:rgba(255,255,255,.05)!important;color:#F5F3F
 .lmload{width:100%;min-height:240px;margin-top:12px}.lmload i{display:block;height:26px;border-radius:6px;margin-bottom:6px;background:#dbe8fb;animation:lmp 1s infinite alternate}.lmload span{font-size:13px}
 @keyframes lmp{to{opacity:.4}}
 .lmslip{margin-top:10px;width:100%;overflow-x:auto;background:#fff;border-radius:8px}
+/* 1.404: party ki pehchaan, statement ki table ke rang me. */
+.lmparty{display:grid;grid-template-columns:1fr 1fr;margin-top:10px;border:1px solid #c5d8f2;border-radius:8px;overflow:hidden;background:#eaf3ff}
+.lmparty .lmpcell{padding:6px 10px;border-right:1px solid #c5d8f2;border-bottom:1px solid #c5d8f2;min-width:0}
+.lmparty .lmplbl{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:#0b2a55}
+.lmparty .lmpval{font-size:12.5px;line-height:1.35;margin-top:2px;overflow-wrap:anywhere;color:#12233d}
+.lmparty .lmpval a{color:#0b2a55}
+.lmparty .lmsrc,.lmparty .lmnone{font-size:11px;color:#44597a}
+.lmparty .lmnone{font-style:italic}
 .lmslip table#lmT{display:table!important;width:100%!important;border-collapse:collapse;font-size:12.5px;background:#fff!important;margin:0}
 .lmslip table#lmT th,.lmslip table#lmT td{padding:4px 8px!important;border:1px solid #c5d8f2!important;line-height:1.3;height:auto!important;text-transform:none}
 .lmslip table#lmT tr>*{color:#12233d!important;-webkit-text-fill-color:#12233d!important;background:#fff!important}
@@ -8256,6 +8264,31 @@ function billsForParty(name){
 /* 1.399: PC jaisa Debit / Credit slip. */
 /* Debit / Credit slip, aur har table par PDF, Share, Excel. */
 function lmAmt(n){ return Number(n).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2}); }
+/* 1.404: PC jaisa - ledger ke upar party ki pehchaan (period, pata, GSTIN,
+   sampark) statement ki table ke neele rang me. Jo Tally ne nahi bheja wo
+   "not in Tally" likha jaata hai. */
+function lmPartyInfoHTML(name, per){
+  var pl = (((typeof D !== "undefined" && D) || {}).party_place || {})[name] || {};
+  /* Bank, cash, kharcha jaise ledger ka pata hota hi nahi - wahan sirf period. */
+  if(!pl.address && !pl.city && !pl.state && !pl.gstin && !pl.phone && !pl.contact && !pl.email)
+    return '<div class="lmparty"><div class="lmpcell"><div class="lmplbl">Period</div><div class="lmpval">' + esc(per) + '</div></div></div>';
+  var src = pl.src || {};
+  function tag(k){ return src[k] === "you" ? ' <span class="lmsrc">typed on PC</span>' : (src[k] === "gstin" ? ' <span class="lmsrc">from GSTIN</span>' : ""); }
+  var none = '<span class="lmnone">not in Tally</span>';
+  var addr = [pl.address, pl.city, [pl.state, pl.pincode].filter(Boolean).join(" - ")]
+    .map(function(x){ return String(x||"").trim(); }).filter(Boolean);
+  var gst = pl.gstin ? esc(pl.gstin) + tag("gstin") : none;
+  if(pl.state_code) gst += ' <span class="lmsrc">state code ' + esc(pl.state_code) + '</span>';
+  var ct = [];
+  if(pl.contact) ct.push(esc(pl.contact) + tag("contact"));
+  if(pl.phone) ct.push('<a href="tel:' + esc(String(pl.phone).replace(/[^0-9+]/g, "")) + '">' + esc(pl.phone) + '</a>' + tag("phone"));
+  if(pl.email) ct.push(esc(pl.email) + tag("email"));
+  function cell(lbl, val){ return '<div class="lmpcell"><div class="lmplbl">' + lbl + '</div><div class="lmpval">' + val + '</div></div>'; }
+  return '<div class="lmparty">' + cell("Period", esc(per))
+    + cell("Address", addr.length ? addr.map(esc).join("<br>") + tag("address") : none)
+    + cell("GSTIN", gst)
+    + cell("Contact", ct.length ? ct.join("<br>") : none) + '</div>';
+}
 function lmSlipModel(name, per, rows, open){
   var dr=[], cr=[], td=0, tc=0;
   function add(side, date, part, amt, v){ (side==="dr"?dr:cr).push({c:[date, part, lmAmt(amt)], v:v}); if(side==="dr") td+=amt; else tc+=amt; }
@@ -8554,6 +8587,7 @@ function openLedgerDetail(name){
     if(slipOpen && (opening === null || Math.abs(opening - slipOpen) > 0.5)){
       slip.parts.forEach(function(p){ p.rows.forEach(function(x){ if(x[1] === "Opening balance") x[1] = "Opening (worked back)"; }); });
     }
+    h += lmPartyInfoHTML(name, per);
     h += '<div class="section-h">Vouchers</div>' + lmSlipHTML(slip)
       + '<div class="lmbtns"><button class="btn primary" data-lm="pdf">PDF</button><button class="btn ghost" data-lm="share">Share</button><button class="btn ghost" data-lm="csv">Excel</button></div>';
     CUR_LED_TABLE = {name:name, opening:opening, derived:derived, tdr:tdr, tcr:tcr, closing:closing,
