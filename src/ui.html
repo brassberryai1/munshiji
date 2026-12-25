@@ -341,6 +341,16 @@ table.mini td.num,table.mini th.num{text-align:right}
 .pagegrid{display:block;width:auto;margin:12px 22px 24px 22px}
 /* Dashboard ek screen: sirf summary + link. Baaki har cheez apna page. */
 .dashlinks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
+.dalert{margin-top:12px;padding:14px 16px;border-radius:14px;background:var(--card,rgba(255,255,255,.72));border:1px solid rgba(38,58,42,.14)}
+.dalert .tl{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);margin-bottom:6px}
+.darow{padding:8px 0;border-top:1px solid rgba(127,127,127,.15);cursor:pointer}
+.darow:first-of-type{border-top:0}
+.dahead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.dachips{display:inline-flex;gap:4px}
+.dachip{font:inherit;font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid rgba(127,127,127,.35);background:transparent;cursor:pointer}
+.dachip.on{background:#1f3b5a;color:#fff;border-color:#1f3b5a}
+.dan{font-size:18px;font-weight:600;margin-top:2px}
+.dan.bad{color:#C0533A}
 .dlink{text-align:left;background:rgba(255,255,255,.72);border:1px solid rgba(38,58,42,.14);border-radius:14px;
   padding:12px 14px;font-family:inherit;cursor:pointer;display:flex;flex-direction:column;gap:3px}
 .dlink b{font-size:13.5px;color:#1f2d24;font-weight:700}
@@ -2776,6 +2786,7 @@ html[data-mode="light"][data-theme="K"],html[data-mode="light"][data-theme="K"] 
         <button class="dlink" data-dashpage="dashBook"><b>Day Book</b><span>Every voucher, newest first</span></button>
         <button class="dlink" data-dashpage="dashPhone"><b>Phone</b><span>Open the same books on the phone</span></button>
       </div>
+      <div id="dashAlerts"></div>
       <div class="muted" id="dashEmpty" style="margin-top:12px;display:none"></div>
     </div>
 
@@ -7799,7 +7810,8 @@ function mdPaintInsights(q){
       + '</div>';
     let rows = [];
     if(mode === "dead"){
-      rows = (d.items||[]).filter(function(x){ return x.days >= 30 || x.days < 0; })
+      // 1.418: din wahi jo dashboard alert card par chune (default 30 tha).
+      rows = (d.items||[]).filter(function(x){ return x.days >= (MD.insDays || 30) || x.days < 0; })
         .filter(function(x){ return !q || String(x.item).toLowerCase().indexOf(q) >= 0; })
         .map(function(x){
           return '<div class="mdrow" data-ins="1"><div class="no">'+esc(x.item)+'</div>'
@@ -7807,7 +7819,7 @@ function mdPaintInsights(q){
             + '<div class="pt">last sale '+esc(x.last || "-")+' \u00b7 '+(x.bucket==="never sold" ? "no sale in this sync" : esc(x.bucket)+" days")+'</div></div>';
         });
     } else if(mode === "parties"){
-      rows = (d.parties||[]).filter(function(x){ return x.days >= 30; })
+      rows = (d.parties||[]).filter(function(x){ return x.days >= (MD.insDays || 30); })
         .filter(function(x){ return !q || String(x.party).toLowerCase().indexOf(q) >= 0; })
         .map(function(x){
           // 1.73: jis party ka koi voucher hi nahi, uspar 0 din nahi - kuch nahi.
@@ -7846,6 +7858,71 @@ function mdPaintInsights(q){
   api("/api/insights").then(function(d){ MD.ins = d; paint(); })
     .catch(function(e){ MD.ins = {error: String((e && e.message) || e)}; paint(); });
 }
+
+/* 1.418: dashboard alert card - Inactive parties (koi voucher nahi N din se,
+   30/45/60, key munimji_alert_party_days, default 45) aur Dead stock (N din se
+   nahi bika, 60/90/120, key munimji_alert_stock_days, default 90). Wahi
+   /api/insights jo "Dead stock & ageing" screen padhti hai; din sync ke
+   aakhri voucher se gine jaate hain. Tap = woh list, usi din ke saath. */
+const ALERT_PARTY_DAYS = [30, 45, 60], ALERT_STOCK_DAYS = [60, 90, 120];
+function alertDays(key, opts, def){
+  let n = 0; try{ n = Number(localStorage.getItem(key)); }catch(e){}
+  return opts.indexOf(n) >= 0 ? n : def;
+}
+let PC_ALERT_LOADING = false;
+function pcAlertsPaint(){
+  const box = document.getElementById("dashAlerts");
+  if(!box) return;
+  if(!MD.ins){
+    if(PC_ALERT_LOADING) return;
+    PC_ALERT_LOADING = true;
+    api("/api/insights").then(function(d){ MD.ins = d; })
+      .catch(function(e){ MD.ins = {error: String((e && e.message) || e)}; })
+      .then(function(){ PC_ALERT_LOADING = false; pcAlertsPaint(); });
+    return;
+  }
+  const d = MD.ins;
+  if(d.error){ box.innerHTML = '<div class="dalert"><div class="dsub">Alerts could not be read: '+esc(d.error)+'</div></div>'; return; }
+  const pd = alertDays("munimji_alert_party_days", ALERT_PARTY_DAYS, 45);
+  const sd = alertDays("munimji_alert_stock_days", ALERT_STOCK_DAYS, 90);
+  const ps = (d.parties||[]).filter(function(x){ return x.last && x.bills && x.days >= pd; })
+    .sort(function(a,b){ return b.days - a.days; });
+  const it = (d.items||[]).filter(function(x){ return x.days >= sd || x.days < 0; })
+    .sort(function(a,b){ return (b.days < 0 ? 1e9 : b.days) - (a.days < 0 ? 1e9 : a.days); });
+  const chips = function(kind, opts, on){
+    return opts.map(function(n){ return '<button type="button" class="dachip'+(n===on?" on":"")+'" data-alk="'+kind+'" data-alv="'+n+'">'+n+'d</button>'; }).join("");
+  };
+  const names = function(arr, f){ return arr.slice(0,3).map(f).map(esc).join(", ") + (arr.length > 3 ? " +" + (arr.length-3) + " more" : ""); };
+  const row = function(kind, title, n, unit, sub, ch){
+    return '<div class="darow" data-alopen="'+kind+'" role="button" tabindex="0">'
+      + '<div class="dahead"><b>'+title+'</b><span class="dachips">'+ch+'</span></div>'
+      + '<div class="dan'+(n?" bad":"")+'">'+(n ? n+" "+unit : "None")+'</div>'
+      + '<div class="dsub">'+sub+'</div></div>';
+  };
+  let h = '<div class="dalert"><div class="tl">Alerts</div>';
+  h += row("parties", "Inactive parties", ps.length, ps.length===1?"party":"parties",
+    ps.length ? "No voucher for "+pd+"+ days: "+names(ps, function(x){ return x.party+" ("+x.days+"d)"; }) : "Every party had a voucher in the last "+pd+" days.",
+    chips("party", ALERT_PARTY_DAYS, pd));
+  h += row("dead", "Dead stock", it.length, it.length===1?"item":"items",
+    it.length ? "Not sold for "+sd+"+ days: "+names(it, function(x){ return x.item+" ("+(x.days<0?"never sold":x.days+"d")+")"; }) : "Every item sold in the last "+sd+" days.",
+    chips("stock", ALERT_STOCK_DAYS, sd));
+  h += '<div class="dsub">Days counted to the last voucher in this sync'+(d.anchor ? " ("+esc(d.anchor)+")" : "")+'. Tap a row for the full list.</div></div>';
+  box.innerHTML = h;
+}
+document.addEventListener("click", function(e){
+  const c = e.target && e.target.closest ? e.target.closest("[data-alk]") : null;
+  if(c){
+    e.stopPropagation();
+    try{ localStorage.setItem(c.getAttribute("data-alk")==="party" ? "munimji_alert_party_days" : "munimji_alert_stock_days", c.getAttribute("data-alv")); }catch(err){}
+    pcAlertsPaint(); return;
+  }
+  const r = e.target && e.target.closest ? e.target.closest("[data-alopen]") : null;
+  if(!r) return;
+  const k = r.getAttribute("data-alopen");
+  MD.insMode = k;
+  MD.insDays = k === "dead" ? alertDays("munimji_alert_stock_days", ALERT_STOCK_DAYS, 90) : alertDays("munimji_alert_party_days", ALERT_PARTY_DAYS, 45);
+  openBookScreen("ins");
+}, true);
 
 // mdBillOpen: har bill par abhi kitna khula hai - wahi FIFO hisaab jo
 // Outstanding screen par chalta hai, isliye dono jagah ka jod ek hi aata hai.
@@ -16281,6 +16358,7 @@ window.loadQueue = loadQueue; window.paintQueue = paintQueue;
     return '<div class="dcard span2">'+head+h+'<div class="dsub" style="margin-top:10px">'+note+'</div></div>';
   }
   function paintShellDash(){
+    try{ pcAlertsPaint(); }catch(e){}
     const box = document.getElementById('dashMain');
     if(!box) return;
     if(typeof DASH === 'undefined' || !DASH || !DASH.dash){ return; }

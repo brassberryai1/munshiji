@@ -1,8 +1,8 @@
 {
- "version": "1.417",
+ "version": "1.418",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.417.exe",
- "sha256": "95dad4c14e113a127b4df4deff40748762a1a02b727a57145468eab0a0165ab1",
- "size": 14647296,
- "notes": "1.417: Ledger Particulars me Receipt/Payment ka mode ab Tally ki apni bank allocation se (NEFT/RTGS/IMPS, Cheque + number), narration sirf fallback. Cash Receipt/Payment ke saath uska number. Sales/Purchase ke saath item ka naam. PC aur phone dono."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.418.exe",
+ "sha256": "287ca0abca1eb8d69768ec50e63ca8122770db85a8e0742fa111b6bd2ef34f4e",
+ "size": 14656512,
+ "notes": "1.418: Dashboard par Alerts card - Inactive parties (30/45/60 din) aur Dead stock (60/90/120 din). Tap karo to poori list. PC aur phone dono."
 }

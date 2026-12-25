@@ -621,6 +621,15 @@ body.th-paper .rc-badge{background:#F1F5F9;color:#0F172A;border-radius:0}
 .tdchart .tdpt.on{fill:#F7941D;r:6}
 .tdchart .tdkey{fill:#5AA0D0}
 .tdchart .tdhit{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.phal{margin:10px 12px;padding:14px;border-radius:16px;background:var(--card, rgba(127,127,127,.06));box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.phal-row{padding:9px 0;border-top:1px solid rgba(127,127,127,.15);cursor:pointer}
+.phal-row:first-of-type{border-top:0}
+.phal-head{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:4px}
+.phal-chip{font:inherit;font-size:11px;padding:3px 9px;margin-left:3px;border-radius:999px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit;cursor:pointer}
+.phal-chip.on{background:#1f3b5a;color:#fff;border-color:#1f3b5a}
+.phal-n{font-size:18px;font-weight:600;margin-top:2px}
+.phal-n.bad{color:#C0533A}
+.phal-sub{font-size:11.5px;opacity:.75;margin-top:2px;overflow-wrap:anywhere}
 </style>
 <style>
 /* 1.394 Extra Reports */
@@ -1045,7 +1054,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.417 -->
+<!-- BUILD:1.418 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1421,7 +1430,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.417";                       // is page ka apna build
+var BUILD = "1.418";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -4368,9 +4377,61 @@ function renderHome(){
   if(tdView() === "tally") return tdSwitchHTML() + tallyDashHTML();
   /* naye do theme ka apna home - tiles, donut, bars, ring */
   var th0 = themeNow();
-  if(th0 === "th-warm" || th0 === "th-navy" || th0 === "th-graphite" || th0 === "th-emerald" || th0 === "th-folio") return tdSwitchHTML() + renderHomeAtelier() + phTodayHTML() + phForecastHTML();
-  return tdSwitchHTML() + renderHome172() + phTodayHTML() + phForecastHTML();
+  if(th0 === "th-warm" || th0 === "th-navy" || th0 === "th-graphite" || th0 === "th-emerald" || th0 === "th-folio") return tdSwitchHTML() + renderHomeAtelier() + phTodayHTML() + phAlertsHTML() + phForecastHTML();
+  return tdSwitchHTML() + renderHome172() + phTodayHTML() + phAlertsHTML() + phForecastHTML();
 }
+/* 1.418: home par alert card - Inactive customers (koi sale nahi N din se,
+   30/45/60, key munimji_alert_party_days, default 45) aur Dead stock (N din se
+   nahi bika, 60/90/120, key munimji_alert_stock_days, default 90). Wahi
+   xrInactiveCustomers / xrInactiveItems jo Extra Reports me hain; din aaj se.
+   Tap = woh report, usi din ke saath. PC par same card (src/ui.html pcAlertsPaint). */
+var PH_ALERT_PARTY = [30, 45, 60], PH_ALERT_STOCK = [60, 90, 120];
+function phAlertDays(key, opts, def){
+  var n = 0; try{ n = Number(localStorage.getItem(key)); }catch(e){}
+  return opts.indexOf(n) >= 0 ? n : def;
+}
+function phAlertsHTML(){
+  try{
+    if(!D || typeof xrInactiveCustomers !== "function") return "";
+    var pd = phAlertDays("munimji_alert_party_days", PH_ALERT_PARTY, 45);
+    var sd = phAlertDays("munimji_alert_stock_days", PH_ALERT_STOCK, 90);
+    var ps = xrInactiveCustomers(pd).filter(function(r){ return r.last; });
+    var it = xrInactiveItems(sd);
+    if(!(D.vouchers || []).length) return "";
+    function chips(kind, opts, on){
+      return opts.map(function(n){ return '<button type="button" class="phal-chip'+(n===on?" on":"")+'" data-phalk="'+kind+'" data-phalv="'+n+'">'+n+'d</button>'; }).join("");
+    }
+    function names(arr, f){ return arr.slice(0,3).map(f).map(esc).join(", ") + (arr.length > 3 ? " +" + (arr.length-3) + " more" : ""); }
+    function row(kind, title, n, unit, sub, ch){
+      return '<div class="phal-row" data-phalopen="'+kind+'">'
+        + '<div class="phal-head"><b>'+title+'</b><span>'+ch+'</span></div>'
+        + '<div class="phal-n'+(n?" bad":"")+'">'+(n ? n+" "+unit : "None")+'</div>'
+        + '<div class="phal-sub">'+sub+'</div></div>';
+    }
+    var val = 0; it.forEach(function(r){ val += r.value || 0; });
+    var h = '<div class="phal"><b style="font-size:15px">Alerts</b>';
+    h += row("party", "Inactive customers", ps.length, ps.length===1?"party":"parties",
+      ps.length ? "No sale for "+pd+"+ days: "+names(ps, function(r){ return r.name+" ("+r.days+"d)"; }) : "Every customer bought in the last "+pd+" days.",
+      chips("party", PH_ALERT_PARTY, pd));
+    h += row("stock", "Dead stock", it.length, it.length===1?"item":"items",
+      it.length ? "Not sold for "+sd+"+ days"+(val ? ", "+esc(inr(val))+" on the shelf" : "")+": "+names(it, function(r){ return r.name; }) : "Every item sold in the last "+sd+" days.",
+      chips("stock", PH_ALERT_STOCK, sd));
+    return h + '<div class="phal-sub" style="margin-top:6px">Tap a row for the full list.</div></div>';
+  }catch(e){ return ""; }
+}
+document.addEventListener("click", function(e){
+  var c = e.target && e.target.closest ? e.target.closest("[data-phalk]") : null;
+  if(c){
+    e.stopPropagation();
+    try{ localStorage.setItem(c.getAttribute("data-phalk")==="party" ? "munimji_alert_party_days" : "munimji_alert_stock_days", c.getAttribute("data-phalv")); }catch(err){}
+    try{ draw(true); }catch(err){}
+    return;
+  }
+  var r = e.target && e.target.closest ? e.target.closest("[data-phalopen]") : null;
+  if(!r) return;
+  if(r.getAttribute("data-phalopen") === "party"){ XR.days = phAlertDays("munimji_alert_party_days", PH_ALERT_PARTY, 45); openInactiveCustomers(); }
+  else { XR.days = phAlertDays("munimji_alert_stock_days", PH_ALERT_STOCK, 90); openInactiveItems(); }
+}, true);
 /* 1.367: Aaj ka haal - PC ka "today" (today.go). PC aur phone par ek hi figure. */
 function phTodayHTML(){
   try{
@@ -14689,7 +14750,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.417</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.418</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.

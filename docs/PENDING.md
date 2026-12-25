@@ -20,12 +20,12 @@ Show the owner the "Next up" items and ask which one to do before changing any c
 At the end of a session, update this file in the same push: tick what you finished (with commit + version),
 move new work in, and write "Where the last session stopped".
 
-Last updated: 25 Dec 2026, after 1.417. Older handoff issues: #2 to #9.
+Last updated: 25 Dec 2026, after 1.418. Older handoff issues: #2 to #9.
 
 ## Where the last session stopped
-After 1.417 (Hark session, 25 Dec 2026). 1.417: Receipt/Payment mode from Tally's bank allocation (NEFT/RTGS/IMPS, Cheque + no.), cash receipt number in Particulars, PC and phone, released with a read-only exe. 1.416: GST INVOICE particulars show only the item.
-Tests pass (go vet both tags, go test, go test -tags write; lmPart checked in node). Nothing half-written was committed.
-Next up, in list order: device check of 1.409-1.417 on a real PC and phone (and a fresh sync on live Tally for 1.417), then credit limit sync (needs a live Tally), then the Last Selling Price PC toggle (decide where it lives).
+After 1.418 (Hark session, 25 Dec 2026). 1.418: dashboard Alerts card (inactive parties + dead stock, day chips), PC and phone. 1.417: Receipt/Payment mode from Tally's bank allocation, cash receipt number. Both released with a read-only exe.
+Tests pass (go vet both tags, go test, go test -tags write; phone scripts pass node --check, alert card checked in node with sample data). Stopped near the daily budget; nothing half-written was committed.
+Next up, in list order: device check of 1.409-1.418 on a real PC and phone (and a fresh sync on live Tally for 1.417), then credit limit sync (needs a live Tally), then the Last Selling Price PC toggle (decide where it lives), then phone Cash & Bank trend.
 
 ## Next up (MunimJi AI feature blueprint)
 
@@ -38,7 +38,8 @@ Stage 1 - no outside cost
 
 Stage 2 - business control
 - [ ] **Staff roles + Admin PIN** - not started. Owner / Accountant / Salesman, permissions JSON (canViewPnL, canViewBank, canApproveQueue), 4-6 digit PIN. Same work as "Staff and CA roles" (salesman sees only his parties, CA sees only reports).
-- [ ] **Inactive party & dead-stock alerts** - reports exist (phone Extra Reports 1.394, PC "Dead stock & ageing"); dashboard alert card and day settings (30/45/60, 60/90/120) pending.
+- [x] **Inactive party & dead-stock alerts** (owner, 25 Dec 2026) - done in 1.418, PC and phone. Alerts card on the dashboard: Inactive parties (30/45/60 days, key `munimji_alert_party_days`, default 45) and Dead stock (60/90/120 days, key `munimji_alert_stock_days`, default 90). PC (`src/ui.html` `pcAlertsPaint`, in #dashAlerts, reads /api/insights, days to the last voucher in the sync; tap opens "Dead stock & ageing" at that day count via `MD.insDays`). Phone (`phAlertsHTML` on home, reuses `xrInactiveCustomers` / `xrInactiveItems`, days from today; tap opens the Extra Report at that day count).
+- [ ] **Check 1.418 alert card on a real PC and phone** (both themes on phone; chip tap must not open the list).
 
 Stage 3 - automation
 - [ ] **Order > Challan > Invoice** - only Pending Sales/Purchase Order reports; Quotation and "Convert to Challan / Invoice" pending.
