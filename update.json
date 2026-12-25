@@ -1,8 +1,8 @@
 {
- "version": "1.400",
+ "version": "1.401",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.400.exe",
- "sha256": "39119c5162716ee27e433b020e42a8683cb26aef266c04777c00fccec35e7a64",
- "size": 15424000,
- "notes": "1.400: Party ledger ek hi judi hui report, safed aur halka neela. Particulars me sirf bill number ya bank ka naam. Tally me kuch nahi likha jaata."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.401.exe",
+ "sha256": "b05adc83247468897e8d39dbe01a93859a27e640253936aaecbd30858d99dda4",
+ "size": 14530048,
+ "notes": "1.401: Dashboard chart par cursor le jao to us mahine ka amount turant dikhta hai - Cash & Bank, Sales bar aur Profit trend (Sales upar wali line, Purchases neeche wali line, aur dono ka fark). Purani exe files hata di gayi."
 }

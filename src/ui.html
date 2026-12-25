@@ -1810,6 +1810,16 @@ table.mini td{padding:8px 8px;border-bottom:1px solid var(--line2)}
 .dcard .dchart svg:hover .dbar{opacity:.55}
 .dcard .dchart svg .dbar:hover{opacity:1;fill:url(#bgr2);transform:scale(1.06,1.08);filter:drop-shadow(0 2px 4px rgba(31,60,147,.35))}
 .dcard .dseg{cursor:pointer;transition:stroke-width .16s ease,opacity .16s ease}
+/* 1.401: line chart par har mahine ka hover-bar aur cursor ke saath amount */
+.dcard .dhov rect{fill:transparent;transition:fill .12s ease}
+.dcard .dhov:hover rect{fill:rgba(42,74,168,.16)}
+.dcard .dhov circle{opacity:0;transition:opacity .12s ease}
+.dcard .dhov:hover circle{opacity:1}
+#dtip{position:fixed;z-index:9999;pointer-events:none;display:none;min-width:120px;max-width:240px;padding:8px 10px;border-radius:8px;background:#141a36;color:#fff;font-size:11.5px;line-height:1.45;font-variant-numeric:tabular-nums;box-shadow:0 6px 18px rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12)}
+#dtip .t0{font-weight:600;margin-bottom:2px}
+#dtip .up{color:#6fd39b;font-weight:600}
+#dtip .dn{color:#f08a7a;font-weight:600}
+#dtip .mu{color:rgba(255,255,255,.6)}
 .dcard .dial:hover .dseg{opacity:.5}
 .dcard .dial .dseg:hover{opacity:1;stroke-width:21}
 .dcard .dlegrow{cursor:pointer;border-radius:6px;padding:2px 4px;margin:-2px -4px;transition:background .15s ease}
@@ -15718,10 +15728,65 @@ window.loadQueue = loadQueue; window.paintQueue = paintQueue;
       const x = i*(bw+gap);
       const fill = (i===selIdx) ? 'url(#bgr2)' : 'url(#bgr)';
       // 1.396: har bar clickable - hover par rang gehra, title me mahina aur amount.
-      s += '<rect class="dbar" data-i="'+i+'" x="'+x.toFixed(1)+'" y="'+(H-h).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="3" fill="'+fill+'">'
-        + '<title>'+esc(it.raw||it.m)+' \u00b7 '+inr(it.v)+' \u00b7 click to open</title></rect>';
+      // 1.401: native title der se aata tha - ab turant tooltip, amount aur pichhle mahine se badlav.
+      const tip = [it.raw||it.m, 'Sales '+inr(it.v), i ? dtipChange(it.v, items[i-1].v, items[i-1].m) : '', '~Click to open'];
+      s += '<rect class="dbar" data-i="'+i+'" data-tip="'+esc(tip.filter(Boolean).join('\n'))+'" x="'+x.toFixed(1)+'" y="'+(H-h).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="3" fill="'+fill+'"></rect>';
     });
     return s+'</svg>';
+  }
+  /* 1.401: line chart ke har point ke liye ek poori-height hover patti (bar jaisi).
+     Cursor us patti par aate hi #dtip me mahina aur amount dikhte hain. */
+  function dtipChange(v, pv, pm){
+    const d = v - pv;
+    if(!d) return '=Same as '+pm;
+    return (d > 0 ? '\u25b2 ' : '\u25bc ') + inr(Math.abs(d)) + ' vs ' + pm;
+  }
+  function hoverCols(n, W, H, pts, tipAt){
+    const cw = W / n;
+    let s = '';
+    for(let i=0;i<n;i++){
+      const x = Math.max(0, Math.min(W - cw, i*W/(n-1) - cw/2));
+      s += '<g class="dhov" data-tip="'+esc(tipAt(i))+'"><rect x="'+x.toFixed(1)+'" y="0" width="'+cw.toFixed(1)+'" height="'+H+'" rx="3"/>';
+      pts.forEach(function(p){ if(p[i]) s += '<circle cx="'+p[i][0].toFixed(1)+'" cy="'+p[i][1].toFixed(1)+'" r="3" fill="'+p.col+'" stroke="#fff" stroke-width="1.2"/>'; });
+      s += '</g>';
+    }
+    return s;
+  }
+  function dtipInit(){
+    if(window.__dtipOn) return; window.__dtipOn = true;
+    const tip = document.createElement('div'); tip.id = 'dtip'; document.body.appendChild(tip);
+    let cur = null, card = null;
+    const hide = function(){
+      tip.style.display = 'none';
+      if(card && card.dataset.dttl !== undefined){ card.title = card.dataset.dttl; delete card.dataset.dttl; }
+      cur = null; card = null;
+    };
+    document.addEventListener('mousemove', function(ev){
+      const el = ev.target && ev.target.closest ? ev.target.closest('.dchart [data-tip]') : null;
+      if(!el){ if(cur) hide(); return; }
+      if(el !== cur){
+        hide(); cur = el;
+        // card ka "Open ..." title chart ke upar na aaye
+        card = el.closest('.dcard');
+        if(card && card.title){ card.dataset.dttl = card.title; card.title = ''; }
+        tip.innerHTML = '';
+        String(el.getAttribute('data-tip')||'').split('\n').forEach(function(ln, k){
+          const d = document.createElement('div');
+          let cls = k === 0 ? 't0' : '';
+          if(ln.charAt(0) === '\u25b2') cls = 'up';
+          else if(ln.charAt(0) === '\u25bc') cls = 'dn';
+          else if(ln.charAt(0) === '~' || ln.charAt(0) === '='){ cls = 'mu'; ln = ln.slice(1); }
+          d.className = cls; d.textContent = ln; tip.appendChild(d);
+        });
+        tip.style.display = 'block';
+      }
+      const r = tip.getBoundingClientRect();
+      let x = ev.clientX + 14, y = ev.clientY - r.height - 12;
+      if(x + r.width > window.innerWidth - 8) x = ev.clientX - r.width - 14;
+      if(y < 8) y = ev.clientY + 18;
+      tip.style.left = x + 'px'; tip.style.top = y + 'px';
+    });
+    document.addEventListener('scroll', hide, true);
   }
   function sparkSVG(items){
     if(items.length < 2) return '';
@@ -15733,6 +15798,9 @@ window.loadQueue = loadQueue; window.paintQueue = paintQueue;
       + '<path d="'+line+' L'+W+' '+H+' L0 '+H+' Z" fill="rgba(42,74,168,.12)"/>'
       + '<path d="'+line+'" fill="none" stroke="#2A4AA8" stroke-width="1.6" stroke-linejoin="round"/>'
       + '<circle cx="'+last[0].toFixed(1)+'" cy="'+last[1].toFixed(1)+'" r="3.2" fill="#2A4AA8" stroke="#FFFFFF" stroke-width="1.6"/>'
+      + hoverCols(items.length, W, H, [Object.assign(pts, {col:'#2A4AA8'})], function(i){
+          return [items[i].m, 'Money in '+inr(items[i].v), i ? dtipChange(items[i].v, items[i-1].v, items[i-1].m) : ''].filter(Boolean).join('\n');
+        })
       + '</svg>';
   }
   function linesSVG(a, b){
@@ -15747,6 +15815,11 @@ window.loadQueue = loadQueue; window.paintQueue = paintQueue;
       + '<path d="'+path(pa)+' L'+W+' '+H+' L0 '+H+' Z" fill="rgba(42,74,168,.10)"/>'
       + '<path d="'+path(pa)+'" fill="none" stroke="#2A4AA8" stroke-width="1.6"/>'
       + '<path d="'+path(pb)+'" fill="none" stroke="#93A7DE" stroke-width="1.6"/>'
+      + hoverCols(n, W, H, [Object.assign(pa, {col:'#2A4AA8'}), Object.assign(pb, {col:'#93A7DE'})], function(i){
+          const sa = a[i] ? a[i].v : 0, pu = b[i] ? b[i].v : 0, d = sa - pu;
+          return [(a[i]||b[i]).m, 'Sales (dark line) '+inr(sa), 'Purchases (light line) '+inr(pu),
+                  (d >= 0 ? '\u25b2 Sales above purchases by ' : '\u25bc Purchases above sales by ') + inr(Math.abs(d))].join('\n');
+        })
       + '</svg>';
   }
   function dialSVG(segs, total, label, centre){
@@ -16006,6 +16079,7 @@ window.loadQueue = loadQueue; window.paintQueue = paintQueue;
 
     // Purana dashboard: Today aur Forecast card PC par nahi.
     box.innerHTML = h;
+    dtipInit();
     // 1.175: har card apni screen kholta hai. Target heading se lagta hai,
     // taaki card ka naya naam ho to bhi click kaam kare.
     try{

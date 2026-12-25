@@ -38,7 +38,7 @@ The full standard is `docs/FLAWLESS-REPO-WORKFLOW.md`; coding behaviour is in
   (`version`, `exe_url`, `sha256`, `size`, `notes`). `phonezip_test.go` fails if the phone page and `AppVersion` differ.
 - **Phone page: edit `src/phone/` only**, then run `./src/phone/sync-root.sh` and commit both sides. Never hand-edit the root copies.
 - **Windows exe**: in `src/`, `GOOS=windows GOARCH=amd64 go build -ldflags="-s -w -H=windowsgui" -o ../Munshi-<version>.exe .` with the Go version in `src/go.mod`. The shipped exe is the **read-only build** (no `-tags write`): it never writes to Tally.
-- **Keep only the current exe and the one before it** at the root. Delete older `Munshi-*.exe` in the same release.
+- **Keep only the current exe** at the root (the one `update.json` points to). Delete every older `Munshi-*.exe` in the same release commit. Git history keeps the old ones.
 - Comments explain the *why* and carry the version that introduced them (`// 1.392: ...`), matching the existing style.
 - Every release commit message starts with the version and says what changed and why.
 
