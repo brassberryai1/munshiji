@@ -526,6 +526,11 @@ func fillFromVoucherBlock(row map[string]string, blk string) {
 			row["_items"] = it
 		}
 	}
+	if row["_bank"] == "" {
+		if bk := bankLinesOf(blk); bk != "" {
+			row["_bank"] = bk
+		}
+	}
 	if row["_udf"] == "" {
 		if ud := udfLinesOf(blk); ud != "" {
 			row["_udf"] = ud
@@ -600,6 +605,9 @@ func looseVouchers(s string) looseResult {
 		}
 		if it := itemLinesOf(block); it != "" {
 			row["_items"] = it
+		}
+		if bk := bankLinesOf(block); bk != "" {
+			row["_bank"] = bk
 		}
 		if ud := udfLinesOf(block); ud != "" {
 			row["_udf"] = ud
@@ -776,7 +784,7 @@ func dedupVouchers(rows []map[string]string) []map[string]string {
 			} else {
 				// Sirf line data copy karo - number, date, party, amount kabhi
 				// nahi. Warna ek voucher doosre ki pehchaan le leta hai.
-				for _, kk := range []string{"_ledgers", "_items", "_shape"} {
+				for _, kk := range []string{"_ledgers", "_items", "_bank", "_shape"} {
 					if vv, ok := r[kk]; ok && vv != "" {
 						if _, has := out[i][kk]; !has {
 							out[i][kk] = vv
@@ -948,6 +956,35 @@ func ledgerLinesOf(block string) string {
 			amt = -amt
 		}
 		out = append(out, fmt.Sprintf("%s\t%.2f\t%s", name, amt, dr))
+	}
+	return strings.Join(out, "\n")
+}
+
+// 1.417: bankLinesOf - bank ledger line ki BANKALLOCATIONS: Tally ka apna
+// transaction type (Cheque, e-Fund Transfer ...), transfer mode (NEFT/RTGS/
+// IMPS), instrument no. aur date. Pehle mode sirf narration se padha jaata
+// tha; jo Tally khud bhejta hai wahi pehle. Shape: "ledger\ttype\tmode\tno\tdate".
+var reBankAlloc = regexp.MustCompile(`(?is)<BANKALLOCATIONS\.LIST\b[^>]*>(.*?)</BANKALLOCATIONS\.LIST>`)
+
+func bankLinesOf(block string) string {
+	var out []string
+	for _, m := range reLedgerEntry.FindAllStringSubmatch(block, -1) {
+		seg := m[1]
+		name := strings.TrimSpace(unescapeXML(tagVal(seg, "LEDGERNAME")))
+		if name == "" {
+			continue
+		}
+		for _, b := range reBankAlloc.FindAllStringSubmatch(seg, -1) {
+			f := func(t string) string {
+				v := strings.TrimSpace(unescapeXML(tagVal(b[1], t)))
+				return strings.NewReplacer("\t", " ", "\n", " ").Replace(v)
+			}
+			typ, mode, no, dt := f("TRANSACTIONTYPE"), f("TRANSFERMODE"), f("INSTRUMENTNUMBER"), f("INSTRUMENTDATE")
+			if typ == "" && mode == "" && no == "" {
+				continue
+			}
+			out = append(out, strings.Join([]string{name, typ, mode, no, dt}, "\t"))
+		}
 	}
 	return strings.Join(out, "\n")
 }

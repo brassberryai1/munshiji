@@ -2657,6 +2657,7 @@ type VoucherFull struct {
 	Computed  map[string]string `json:"computed,omitempty"`
 	Weight    *WeightBlock      `json:"weight,omitempty"`
 	Bill      []BillRow         `json:"bill,omitempty"`
+	Bank      []VBank           `json:"bank,omitempty"` // 1.417: Tally ki bank allocation
 	Money     *bool             `json:"money,omitempty"` // 1.57: paisa hilata hai ya nahi
 	// 1.199: amount kahan se aaya - "tally", "party", "sides", ya khaali.
 	// Screen isi se apna shabd chunti hai; bina iske label jhooth bol sakta hai.
@@ -2681,6 +2682,28 @@ func vLinesOf(r map[string]string) []VLine {
 			continue
 		}
 		out = append(out, VLine{Name: f[0], Amount: parseF(f[1]), Dr: f[2] == "D"})
+	}
+	return out
+}
+
+// VBank: 1.417 - bank line par Tally ne jo bheja: transaction type, transfer
+// mode, instrument no. aur date. Screen mode isi se dikhati hai, narration se nahi.
+type VBank struct {
+	Ledger string `json:"ledger"`
+	Type   string `json:"type,omitempty"`
+	Mode   string `json:"mode,omitempty"`
+	No     string `json:"no,omitempty"`
+	Date   string `json:"date,omitempty"`
+}
+
+func vBankOf(r map[string]string) []VBank {
+	var out []VBank
+	for _, ln := range splitLines(r["_bank"]) {
+		f := strings.Split(ln, "\t")
+		if len(f) < 5 || f[0] == "" {
+			continue
+		}
+		out = append(out, VBank{Ledger: f[0], Type: f[1], Mode: f[2], No: f[3], Date: f[4]})
 	}
 	return out
 }
@@ -2751,6 +2774,7 @@ func buildVouchers(rows []map[string]string) (out []VoucherFull, withLines, with
 		}
 		v.Ledgers = vLinesOf(r)
 		v.Items = vItemsOf(r)
+		v.Bank = vBankOf(r)
 		v.UdfRaw = r["_udf"]
 		for _, ln := range splitLines(r["_udf"]) {
 			f := strings.SplitN(ln, "\t", 2)

@@ -8,7 +8,8 @@
 - [ ] **Check 1.413 chart taps on a real iPhone and Android phone** (not run in a browser in the build session).
 - [x] **Ledger statement: two layouts + Vch No** (25 Dec 2026) - done in 1.411, PC (`src/ui.html` `mdShowParty`) and phone (`openLedgerDetail`). Switch "Debit | Credit" / "Running balance" above the table (key `munimji_ledger_view`). Running = Date, Particulars, Vch Type, Vch No, Debit, Credit, Balance. Both have a Vch No column. Particulars (`lmPart`): Sales/Purchase - item names (3 + "more"), Receipt/Payment - bank ledger, "Cash Receipt" for cash, mode NEFT/RTGS/IMPS/UPI/Cheque (no.) read from the narration only (Tally's bank-allocation transaction type is not synced yet). PDF header now carries GSTIN, address, contact, phone (`lmInfoLines`). Excel export takes whichever layout is shown. 1.412 (owner): Sales/Purchase particulars show only "Sales - item" / "Purchase - item" - packing, labour, freight, GST, round off lines are left out; with no item it is just "Sales" / "Purchase".
 - [ ] **Check 1.411 ledger layouts on a real PC and phone** (not seen in a browser in the build session; phone T layout scrolls sideways at 640px).
-- [ ] Payment mode from Tally itself: sync the bank allocation TRANSACTIONTYPE / instrument no. so mode does not depend on the narration.
+- [x] **Payment mode from Tally itself** (owner, 25 Dec 2026) - done in 1.417, PC and phone. Go reads each bank line's BANKALLOCATIONS (TRANSACTIONTYPE, TRANSFERMODE, INSTRUMENTNUMBER, INSTRUMENTDATE; `bankLinesOf` in reply.go) into voucher `bank` (`VBank`, main.go). `lmMode` uses it first: NEFT/RTGS/IMPS/UPI, "Cheque <no.>", else Tally's type (e.g. Inter Bank Transfer); narration only as fallback. Cash Receipt / Cash Payment particulars now carry the voucher number ("Cash Receipt No. 12"). Sales/Purchase keep "Sales - item" / "Purchase - item".
+- [ ] **Check 1.417 on a live Tally**: confirm TallyPrime sends TRANSFERMODE for e-Fund Transfer (tag name not seen on a live Tally yet; if absent the screen shows "e-Fund Transfer"), and that the phone shows bank + mode after a fresh sync.
 - [x] **Charts do not respond to touch** (25 Dec 2026) - done in 1.409. PC (`src/ui.html` `dtipInit`): on a touch screen the first tap on a bar / chart month shows the same tooltip as mouse hover (month, amount, change vs last month and vs same month last year, "Tap again to open"); a second tap on the same month opens it; a tap elsewhere or a scroll hides it. Phone (`src/phone/index.html` `h172lines`): Profit trend tap shows Sales, Purchases, change vs last month and vs same month last year; `.h172hit` now has `cursor:pointer` so iPhone Safari delivers the tap. Phone Monthly sales bars already opened the month on tap (rows with the amount printed).
 - [ ] **Check 1.409 on a real touch PC, an iPhone and an Android phone** (could not be run in a browser in the build session).
 - [ ] **Phone parity for the PC dashboard features** - partly done in 1.409: phone Profit trend now has the last-year line and a second tap opens that month's Sales (like PC 1.406). Still pending: the phone home has no Cash & Bank month chart at all, so the PC's Cash & Bank last-year tooltip has nothing to sit on there yet; decide whether to add a small Cash & Bank trend on the phone home.
@@ -19,12 +20,12 @@ Show the owner the "Next up" items and ask which one to do before changing any c
 At the end of a session, update this file in the same push: tick what you finished (with commit + version),
 move new work in, and write "Where the last session stopped".
 
-Last updated: 25 Dec 2026, after 1.416. Older handoff issues: #2 to #9.
+Last updated: 25 Dec 2026, after 1.417. Older handoff issues: #2 to #9.
 
 ## Where the last session stopped
-After 1.416 (Hark session, 25 Dec 2026). 1.416: GST INVOICE particulars show only the item. 1.414: WhatsApp reminder on every Sundry Debtors row. 1.415: charts animate on scroll-in and party ledger monthly graph (Sales vs Received / Purchase vs Payment), PC and phone, released with a read-only exe.
-Tests pass (go vet both tags, go test, go test -tags write; phone and PC scripts parse with node --check). Nothing half-written was committed.
-Next up, in list order: device check of 1.409-1.415 on a real PC and phone, then payment mode from Tally bank allocation, then credit limit sync (both need a live Tally to test), then the Last Selling Price PC toggle (PC has no Sales invoice screen yet - decide where the toggle lives).
+After 1.417 (Hark session, 25 Dec 2026). 1.417: Receipt/Payment mode from Tally's bank allocation (NEFT/RTGS/IMPS, Cheque + no.), cash receipt number in Particulars, PC and phone, released with a read-only exe. 1.416: GST INVOICE particulars show only the item.
+Tests pass (go vet both tags, go test, go test -tags write; lmPart checked in node). Nothing half-written was committed.
+Next up, in list order: device check of 1.409-1.417 on a real PC and phone (and a fresh sync on live Tally for 1.417), then credit limit sync (needs a live Tally), then the Last Selling Price PC toggle (decide where it lives).
 
 ## Next up (MunimJi AI feature blueprint)
 

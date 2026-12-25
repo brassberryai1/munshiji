@@ -17147,7 +17147,18 @@ var LM_SHORT_DATE = false;
    Vch No ka apna column. Particulars: Sales/Purchase ke saath item ka naam,
    Receipt/Payment ke saath bank ya cash ka naam, aur narration me NEFT/RTGS/
    IMPS/UPI/Cheque likha ho to wo mode. Tally jo nahi bhejta wo banaya nahi jaata. */
-function lmMode(v){
+function lmMode(v, bank){
+  /* 1.417: pehle Tally ki apni bank allocation (sync me v.bank): transfer mode
+     NEFT/RTGS/IMPS, ya Cheque + instrument no. Na ho tab narration. */
+  var bl = (v && v.bank) || [], b = null, want = String(bank || "").toLowerCase();
+  for(var i = 0; i < bl.length; i++){ if(String(bl[i].ledger || "").toLowerCase() === want){ b = bl[i]; break; } }
+  if(!b && bl.length) b = bl[0];
+  if(b){
+    var bm = /\b(NEFT|RTGS|IMPS|UPI)\b/i.exec(String(b.mode || "") + " " + String(b.type || ""));
+    if(bm) return bm[1].toUpperCase();
+    if(/cheque|chq|\bdd\b/i.test(String(b.type || ""))) return "Cheque" + (b.no ? " " + b.no : "");
+    if(b.type && !/^others?$/i.test(b.type)) return String(b.type);
+  }
   var s = String((v && v.narration) || "");
   var m = /\b(NEFT|RTGS|IMPS|UPI)\b/i.exec(s);
   if(m) return m[1].toUpperCase();
@@ -17173,9 +17184,12 @@ function lmPart(r){
   }
   if(/receipt|payment|contra/i.test(t)){
     var lb2 = /receipt/i.test(t) ? "Receipt" : (/payment/i.test(t) ? "Payment" : t);
-    var cash = /\bcash\b/i.test(other), mode = cash ? "" : lmMode(v);
+    if(!other && v.bank && v.bank.length) other = String(v.bank[0].ledger || "");
+    var cash = /\bcash\b/i.test(other), mode = cash ? "" : lmMode(v, other);
     if(cash && /^cash(\s+(a\/c|account|in hand))?$/i.test(other)) other = "";
-    return (cash ? "Cash " + lb2 : lb2) + (other ? " - " + other : "") + (mode ? " (" + mode + ")" : "");
+    // 1.417 (owner): cash receipt / payment ke saath uska number bhi.
+    var cno = cash && r.no ? " No. " + String(r.no) : "";
+    return (cash ? "Cash " + lb2 + cno : lb2) + (other ? " - " + other : "") + (mode ? " (" + mode + ")" : "");
   }
   return (t || "-") + (other ? " - " + other : "");
 }
