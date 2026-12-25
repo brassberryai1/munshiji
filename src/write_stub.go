@@ -107,10 +107,7 @@ func editEntryHandler(w http.ResponseWriter, r *http.Request) {
 		"message": "This copy of Munimji only reads from Tally, so entries are not edited here."})
 }
 
-func removeEntryHandler(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, map[string]interface{}{"ok": false, "refused": true,
-		"message": "This copy of Munimji only reads from Tally, so entries are not removed here."})
-}
+// removeEntryHandler: 1.392 se phoneremove_ro.go me - inbox se hatana Tally ko nahi chhoota.
 
 // 1.259: read-only build me phone ke edit/remove bhi kuch nahi badalte.
 func phoneEditHandler(w http.ResponseWriter, r *http.Request) {
@@ -125,6 +122,10 @@ func phoneRemoveHandler(w http.ResponseWriter, r *http.Request) {
 
 // 1.260: read-only build me cloud se aaya edit/delete bhi kuch nahi badalta.
 func applyPhoneChange(st, target string, m map[string]interface{}) map[string]interface{} {
+	// 1.392: phone par delete - sirf inbox se hatana, Tally ko nahi chhoota.
+	if st == "delete_pending" {
+		return localRemoveEntry(target, "phone")
+	}
 	return map[string]interface{}{"ok": false, "refused": true,
 		"message": "This copy of Munimji only reads from Tally, so a change from the phone is not applied."}
 }

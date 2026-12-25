@@ -21,7 +21,19 @@ func spiceProfileHandler(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case "GET":
 		co := lastKnownCompany()
+		// 1.392: profile abhi Tally se bhara nahi (report load nahi hua) to ek baar ab.
+		if co != "" && !companyProfileDone(co) {
+			ensureCompanyProfileFromTally(co)
+		}
 		pr := loadSpiceProfileFor(co)
+		extra := map[string]string{}
+		if b, err := os.ReadFile(spiceProfilePathFor(co)); err == nil {
+			m := map[string]interface{}{}
+			json.Unmarshal(b, &m)
+			for _, k := range []string{"pan", "state", "pincode", "country", "cin", "tan", "upi", "tally_profile_at"} {
+				extra[k] = strings.TrimSpace(asStr(m[k]))
+			}
+		}
 		writeJSON(w, map[string]interface{}{
 			"company": co, "format_set": pr.InvFormat != "",
 			"name": pr.Name, "address": pr.Address, "phone1": pr.Phone1, "phone2": pr.Phone2,
@@ -32,6 +44,8 @@ func spiceProfileHandler(w http.ResponseWriter, r *http.Request) {
 			"invoice_format": pr.InvFormat,
 			"has_logo":       pr.Logo != "", "has_qr": pr.QR != "", "has_sign": pr.Sign != "", "has_for": pr.ForLine != "", "has_ribbon": pr.Ribbon != "",
 			"folder": spiceDirFor(co),
+			"pan": extra["pan"], "state": extra["state"], "pincode": extra["pincode"], "country": extra["country"],
+			"cin": extra["cin"], "tan": extra["tan"], "upi": extra["upi"], "tally_profile_at": extra["tally_profile_at"],
 		})
 	case "POST":
 		var in map[string]interface{}
@@ -42,7 +56,8 @@ func spiceProfileHandler(w http.ResponseWriter, r *http.Request) {
 		allowed := map[string]bool{"name": true, "address": true, "phone1": true, "phone2": true,
 			"fssai": true, "gstin": true, "email": true, "bank": true, "ac_no": true,
 			"branch": true, "ifsc": true, "terms": true, "declaration": true, "jurisdiction": true,
-			"invoice_format": true}
+			"invoice_format": true, "upi": true, "pan": true, "state": true, "pincode": true,
+			"country": true, "cin": true, "tan": true}
 		co := lastKnownCompany()
 		// Jo company Tally me khuli hai usi ka profile. Pehle ek hi profile thi;
 		// wo pehli company ke naam par copy ho jaati hai (dekho adoptLegacyProfile).

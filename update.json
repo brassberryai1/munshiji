@@ -1,8 +1,8 @@
 {
- "version": "1.391",
+ "version": "1.392",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.391.exe",
- "sha256": "503e292c1338bcf6516783717d4396717dc1a31c76f7036937784569d46a0e0c",
- "size": 16594432,
- "notes": "1.391: the financial year picker now lists earlier years (it used Tally's current-year start, so last year never showed). Bank PDF scan picks the bank book again (Kotak etc. under a sub-group or with several ledgers), so rows already in Tally are highlighted again. Nothing is written to Tally."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.392.exe",
+ "sha256": "5913e2af1abd3345e2c180f01254a4a2061e415fda16431d07d66a479f68dc7a",
+ "size": 16616448,
+ "notes": "1.392: on the first sync (or when the profile was never filled), the company's GSTIN, address, PAN, state, pincode, email, phone and CIN are read once from Tally's Company master and saved in the profile. Only empty boxes are filled; what you typed is never changed. Delete now works on entries received from the phone (they were never in Tally, so only Munimji's list changes). Nothing is written to Tally."
 }

@@ -830,6 +830,8 @@ func syncHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		company := CUR_COMPANY
 		syncDone()
+		// 1.392: pehle sync par company ka GSTIN/pata/PAN profile me - ek hi baar.
+		go ensureCompanyProfileFromTally(company)
 		vouchers := 0
 		if RESULT_DATA != nil {
 			// Kul vouchers dash ke party-ledger list se, warna recent list se.
