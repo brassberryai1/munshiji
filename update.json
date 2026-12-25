@@ -1,8 +1,8 @@
 {
- "version": "1.405",
+ "version": "1.406",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.405.exe",
- "sha256": "8b9d732159aa5506a0fffe2229f438dc27993329750f1f9956bbe90d6015cbca",
- "size": 14624256,
- "notes": "1.405: Bill ki table ke heading aur menu me chuna hua naam ab saaf padhe jaate hain. Screen wale bill par Party GSTIN likha aata hai. Tally me kuch nahi likha jaata."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.406.exe",
+ "sha256": "c21815f97925a0e7ba86bd475c4a8e5370b81814095c81ec5a04cdbdda0f383a",
+ "size": 14607360,
+ "notes": "1.406: Dashboard ke chart par mahine ke saath pichhle saal ka wahi mahina bhi (Sales, Cash & Bank, Profit trend). Profit trend par mahina dabane se us mahine ki Sales book khulti hai. Tally me kuch nahi likha jaata."
 }
