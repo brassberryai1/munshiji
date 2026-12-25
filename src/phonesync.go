@@ -735,6 +735,11 @@ func phoneInboxHandler(w http.ResponseWriter, r *http.Request) {
 	phoneWriteStatus(in.Entries)
 	open := []phoneEntry{}
 	for _, e := range in.Entries {
+		// 1.393: PC ya phone par Delete ki gayi entry khuli list me nahi rehti.
+		// Record "Received from phone" tab (?all=1) me rehta hai.
+		if side, _ := removalSide(e); side != "" {
+			continue
+		}
 		if !e.Done || e.WriteStatus == "written" || e.WriteStatus == "unknown" {
 			open = append(open, e)
 		}

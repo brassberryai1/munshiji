@@ -1,8 +1,8 @@
 {
- "version": "1.392",
+ "version": "1.393",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.392.exe",
- "sha256": "5913e2af1abd3345e2c180f01254a4a2061e415fda16431d07d66a479f68dc7a",
- "size": 16616448,
- "notes": "1.392: on the first sync (or when the profile was never filled), the company's GSTIN, address, PAN, state, pincode, email, phone and CIN are read once from Tally's Company master and saved in the profile. Only empty boxes are filled; what you typed is never changed. Delete now works on entries received from the phone (they were never in Tally, so only Munimji's list changes). Nothing is written to Tally."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.393.exe",
+ "sha256": "9968c2e67e1dd80044d752331eac9c7296fa8f774bcf72b50f97946b8691a7e6",
+ "size": 14478336,
+ "notes": "1.393: the 'Entries that came from the phone' card now has a Delete button next to Save correction and Reject, for an entry that is not needed. It asks first, then takes the entry off the list; the Received from phone tab keeps the record as 'Deleted on PC'. Deleted entries no longer linger in the open list. Nothing is written to Tally."
 }

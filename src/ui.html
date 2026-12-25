@@ -224,6 +224,8 @@ tr.dayrow td{background:var(--green-soft);font-weight:600}
 .phrej{margin:8px 0 10px;border-left:3px solid #c0392b;background:#fdf3f1;padding:8px 10px;font-size:12.5px;color:#8c2318;font-weight:600}
 .phrejsub{font-weight:400;color:#a4534a;font-size:11.5px;margin-top:3px}
 .phedit{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:10px}
+.phedit .phdel,.phrej .phdel{color:#b42318;border-color:#f1c0bb}
+.phedit .phdel:hover,.phrej .phdel:hover{background:#fdecea}
 .phedit label{display:flex;flex-direction:column;font-size:11px;color:#5b6270;gap:3px}
 .pin{border:1px solid rgba(20,30,60,.18);border-radius:9px;padding:6px 9px;font:inherit;font-size:12.5px;background:#fff;min-width:110px}
 .phrejbox{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
@@ -10577,7 +10579,8 @@ async function loadInbox(){
       '<div class="phprov">'+esc(srcWords(e.source)+(e.device?" · from "+e.device:"")+(e.typed_at?" · typed "+e.typed_at:""))+
         (e.edited_at?' <span class="phflag">corrected by you '+esc(e.edited_at)+'</span>':'')+'</div>'+
       (e.status==="rejected" ? '<div class="phrej">Rejected'+(e.review_note?' - "'+esc(e.review_note)+'"':'')+(e.reviewed_at?" · "+esc(e.reviewed_at):"")+
-          '<div class="phrejsub">The phone shows this reason to whoever sent it.</div></div>' : '')+
+          '<div class="phrejsub">The phone shows this reason to whoever sent it.</div>'+
+          '<div class="row" style="margin-top:8px"><button class="btn ghost small phdel" data-indel="'+esc(e.id)+'">Delete</button></div></div>' : '')+
       '<table class="phlines">'+lines+'</table>'+
       (e.status==="rejected" ? '' :
       '<div class="phedit">'+
@@ -10586,6 +10589,7 @@ async function loadInbox(){
         '<label>Date <input class="pin" data-f="date" value="'+esc(e.date||"")+'"'+(e.status==="written"?" disabled":"")+'></label>'+
         '<button class="btn ghost small" data-save="'+esc(e.id)+'"'+(e.status==="written"?" disabled":"")+'>Save correction</button>'+
         '<button class="btn ghost small" data-rejopen="'+esc(e.id)+'"'+(e.status==="written"?" disabled":"")+'>Reject</button>'+
+        ((e.status==="written" || e.write_status==="written" || e.write_status==="unknown") ? '' : '<button class="btn ghost small phdel" data-indel="'+esc(e.id)+'">Delete</button>')+
       '</div>'+
       '<div class="phrejbox hide" id="rej-'+esc(e.id)+'">'+
         '<input class="pin" id="rejn-'+esc(e.id)+'" placeholder="Why is it being sent back? The phone will show this.">'+
@@ -10713,6 +10717,25 @@ async function loadInbox(){
       b.disabled = true; b.textContent = "Sending...";
       try{ await api("/api/phone/inbox/reject", {id: id, note: note}); await loadPending(); }
       catch(e){ b.disabled = false; b.textContent = "Send the reason back"; alert(e.message || "Could not send that back."); }
+    };
+  });
+  // 1.393: Delete - entry zaroori nahi to list se hatao. Tally ko chhoota nahi;
+  // record "Received from phone" me "Deleted on PC" ke saath rehta hai.
+  list.querySelectorAll("[data-indel]").forEach(b=>{
+    b.onclick = async ()=>{
+      const id = b.dataset.indel;
+      const e = es.find(x=>x.id === id);
+      const what = e ? ((e.type||"Entry")+(e.party?" · "+e.party:"")+(e.amount?" · "+inr(e.amount):"")) : "this entry";
+      if(!confirm("Delete this entry?\n\n"+what+"\n\nNothing is sent to Tally. It leaves this list and the phone shows it as deleted on the PC.")) return;
+      const msg = document.getElementById("wmsg-"+id);
+      b.disabled = true; b.textContent = "Deleting...";
+      let r = null;
+      try{ r = await api("/api/write/remove", {entry_id: id}); }
+      catch(err){ r = {ok:false, message:(err && err.message) || "The PC did not answer."}; }
+      if(r && r.ok){ await loadPending(); return; }
+      b.disabled = false; b.textContent = "Delete";
+      const words = (r && r.message) || "The entry was not deleted.";
+      if(msg) msg.textContent = words; else alert(words);
     };
   });
   list.querySelectorAll("[data-done]").forEach(b=>{
