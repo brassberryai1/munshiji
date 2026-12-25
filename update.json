@@ -1,8 +1,8 @@
 {
- "version": "1.390",
+ "version": "1.391",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.390.exe",
- "sha256": "58b276292e9104b9230bdeb28cf9cdc0dad50f95cc16fd451a860a9e37047c70",
- "size": 16593408,
- "notes": "1.390: click the company card at the top left to pick the company (the one open in Tally is chosen by default) and the financial year under it; Open syncs that company for that year. Party and ledger statements now show Dr and Cr in separate columns, and the party statement's balance column now starts from the opening, so its last row matches Tally's closing. Nothing is written to Tally."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.391.exe",
+ "sha256": "503e292c1338bcf6516783717d4396717dc1a31c76f7036937784569d46a0e0c",
+ "size": 16594432,
+ "notes": "1.391: the financial year picker now lists earlier years (it used Tally's current-year start, so last year never showed). Bank PDF scan picks the bank book again (Kotak etc. under a sub-group or with several ledgers), so rows already in Tally are highlighted again. Nothing is written to Tally."
 }

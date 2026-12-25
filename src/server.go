@@ -652,10 +652,13 @@ func companiesHandler(w http.ResponseWriter, r *http.Request) {
 	type comp struct {
 		Name         string `json:"name"`
 		StartingFrom string `json:"starting_from"`
+		// 1.391: BOOKSFROM - books kab se hain. STARTINGFROM sirf chalu FY ki
+		// shuruaat hai, isliye picker me pichhla saal dikhta hi nahi tha.
+		BooksFrom string `json:"books_from"`
 	}
 	out := []comp{}
 	seen := map[string]bool{}
-	fields := []Field{{"Name", "$Name"}, {"StartingFrom", "$StartingFrom"}}
+	fields := []Field{{"Name", "$Name"}, {"StartingFrom", "$StartingFrom"}, {"BooksFrom", "$BooksFrom"}}
 	// Tally band ho to har shape par timeout ka intezaar karke chup rehna galat hai:
 	// pehli connection-refused par ruk kar seedha vaakya bhejo.
 	lastErr := ""
@@ -674,7 +677,7 @@ func companiesHandler(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			seen[n] = true
-			out = append(out, comp{Name: n, StartingFrom: pick(rr, "startingfrom", "booksfrom")})
+			out = append(out, comp{Name: n, StartingFrom: pick(rr, "startingfrom", "booksfrom"), BooksFrom: pick(rr, "booksfrom")})
 		}
 		if len(out) > 0 {
 			break

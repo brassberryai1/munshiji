@@ -9651,14 +9651,20 @@ function rpFillFy(){
   const cur = rpFyOf(fyRange()[0]);
   let first = 0;
   const row = RP_COMPANIES.find(function(x){ return x && rpSame(x.name, comp); });
+  // 1.391: books_from (books kab se) pehle; starting_from sirf chalu FY hai.
+  const bf = row ? rpISO(row.books_from) : "";
   const sf = row ? rpISO(row.starting_from) : "";
-  if(sf) first = rpFyOf(sf);
+  if(bf) first = rpFyOf(bf);
+  else if(sf) first = rpFyOf(sf);
   // Tally ka period sirf usi company ka hai jo Tally me khuli hai.
   if(TALLY_COMPANY && rpSame(comp, TALLY_COMPANY)){
     const pf = rpFyOf(rpISO(c.period_from));
     if(pf && (!first || pf < first)) first = pf;
   }
   if(!first || first > cur || cur - first > 15) first = cur - 5;
+  // 1.391: books_from na mile to kam se kam pichhle 5 saal dikhao -
+  // sirf chalu saal dikhne se purana synced saal khul hi nahi paata tha.
+  if(!bf && first > cur - 5) first = cur - 5;
   let last = cur;
   const pt = rpFyOf(rpISO(c.period_to));
   if(pt === cur + 1) last = pt;
@@ -16270,7 +16276,12 @@ html[data-mode="dark"] #scanTable tr.intally td *{color:#2b2118!important}
   table.parentNode.insertBefore(bar,table);
   var sel=bar.querySelector('select'), msg=bar.lastChild, rows=null, found={}, seq=0;
   function banks(){
-    return SCAN_LED.list.filter(function(l){ return /^bank (accounts|od|occ)/i.test(l.group||''); }).map(function(l){ return l.name; });
+    // 1.391: sub-group (jaise "Kotak Current A/c" group) ya group khaali ho
+    // tab bhi bank ledger dikhe; warna list khaali, match chalta hi nahi tha.
+    var L=(SCAN_LED&&SCAN_LED.list)||[];
+    var b=L.filter(function(l){ return /bank|\bod\b|\bocc\b|overdraft|cash credit/i.test(l.group||''); });
+    if(!b.length) b=L.filter(function(l){ return /bank/i.test(l.name||''); });
+    return b.map(function(l){ return l.name; });
   }
   function fill(){
     var b=banks(), det=(SCAN_META&&SCAN_META.bank)||'';
@@ -16280,7 +16291,10 @@ html[data-mode="dark"] #scanTable tr.intally td *{color:#2b2118!important}
       [''].concat(b).forEach(function(n){ var o=document.createElement('option'); o.value=n; o.textContent=n||'Choose a bank'; sel.appendChild(o); });
     }
     // Statement me bank likha ho to wahi; na mile to poochho.
-    if(!inp.value.trim()) inp.value=hit.length===1?hit[0]:(!det&&b.length===1?b[0]:'');
+    // 1.391: do-teen Kotak ledger ho to bhi pehla (sabse chhota naam) le lo, khaali mat chhodo.
+    if(hit.length>1) hit=hit.slice().sort(function(a,c){ return a.length-c.length; });
+    var saved=''; try{ saved=localStorage.getItem('scanBank')||''; }catch(e){}
+    if(!inp.value.trim()) inp.value=hit.length?hit[0]:((saved&&b.indexOf(saved)>=0)?saved:(b.length===1?b[0]:''));
     bar.firstChild.textContent=det?'This statement is from '+det+'. Which bank book does it go to?':'The bank name is not in the statement. Which bank is this?';
     sel.value=inp.value;
   }
