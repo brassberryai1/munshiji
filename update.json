@@ -1,8 +1,8 @@
 {
- "version": "1.393",
+ "version": "1.394",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.393.exe",
- "sha256": "9968c2e67e1dd80044d752331eac9c7296fa8f774bcf72b50f97946b8691a7e6",
- "size": 14478336,
- "notes": "1.393: the 'Entries that came from the phone' card now has a Delete button next to Save correction and Reject, for an entry that is not needed. It asks first, then takes the entry off the list; the Received from phone tab keeps the record as 'Deleted on PC'. Deleted entries no longer linger in the open list. Nothing is written to Tally."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.394.exe",
+ "sha256": "e1fb64f1c9077176660df50629a6b383b6eab6ecfa46258590979500c12c8c4b",
+ "size": 14498304,
+ "notes": "1.394: Phone Reports me naya 'Extra Reports (Misc)' section - Top Report (customers, items, suppliers), Expenses (group aur ledger wise), Inactive Customers aur Inactive Items (30/60/90/180 din), Pending Sales Order aur Pending Purchase Order. Sab usi data se jo Tally ne bheja; CSV export har report par. PC app me koi badlav nahi; Tally me kuch nahi likha jaata."
 }

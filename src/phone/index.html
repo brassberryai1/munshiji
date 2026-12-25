@@ -619,6 +619,33 @@ body.th-paper .rc-badge{background:#F1F5F9;color:#0F172A;border-radius:0}
 .tdchart .tdkey{fill:#5AA0D0}
 </style>
 <style>
+/* 1.394 Extra Reports */
+.xr-chips{padding:0 2px 10px}
+.xr-chips .tb-chip{font-size:11px;padding:6px 11px;border-radius:999px;cursor:pointer}
+.xr-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 12px}
+.xr-kpi{background:var(--card,#fff);border:1px solid rgba(0,0,0,.06);border-radius:12px;padding:10px;box-shadow:0 1px 3px rgba(0,0,0,.04);min-width:0}
+.xr-kpi span{display:block;font-size:10.5px;color:var(--muted,#6b7280);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xr-kpi b{display:block;font-size:14px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xr-bar{height:4px;background:rgba(0,0,0,.06);border-radius:4px;margin-top:5px;overflow:hidden;max-width:180px}
+.xr-bar i{display:block;height:100%;background:var(--accent,#1D4ED8);border-radius:4px}
+.xr-mut{font-size:.72rem;color:var(--muted,#6b7280);font-weight:500}
+.xr-tap{cursor:pointer}
+.xr-st{display:inline-block;font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:999px;white-space:nowrap}
+.xr-st.p{background:#FEF3C7;color:#92400E}.xr-st.c{background:#D1FAE5;color:#065F46}.xr-st.g{background:#E0E7FF;color:#3730A3}
+body.th-dark .xr-kpi{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.08)}
+body.th-dark .xr-bar{background:rgba(255,255,255,.1)}
+.xr-head{padding:14px 14px 12px;margin:0 0 10px;border-radius:14px;background:linear-gradient(135deg,rgba(29,78,216,.14),rgba(13,148,136,.10));border:1px solid rgba(29,78,216,.15)}
+.xr-head h3{margin:0;font-size:17px;font-weight:800;color:inherit;text-transform:none;letter-spacing:0}
+.xr-head p{margin:4px 0 0;font-size:12px;line-height:1.45;opacity:.75}
+body.th-navy .ref-list,body.th-dark .ref-list{background:rgba(255,255,255,.05)!important;border:1px solid rgba(255,255,255,.08)!important}
+body.th-navy .ref-list .ref-row,body.th-dark .ref-list .ref-row{border-color:rgba(255,255,255,.07)!important}
+body.th-navy .ref-list .rn,body.th-dark .ref-list .rn{color:#F6EEE2!important}
+body.th-navy .ref-list .rh,body.th-dark .ref-list .rh{color:rgba(246,238,226,.6)!important}
+body.th-navy .ref-list .ra,body.th-dark .ref-list .ra{color:#F2C48D!important}
+body.th-navy .xr-head,body.th-dark .xr-head{color:#F6EEE2}
+body.th-navy .xr-kpi{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.08)}
+</style>
+<style>
 /* ===== 1.172 phone: one design, light and dark, depth level 3 ===== */
 :root{
   --ph-page:#CFC8E0; --ph-card:#FFFFFF; --ph-ink:#1B1730; --ph-ink2:#3B3550; --ph-ink3:#665F7E;
@@ -968,7 +995,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.393 -->
+<!-- BUILD:1.394 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1344,7 +1371,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.393";                       // is page ka apna build
+var BUILD = "1.394";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -7460,6 +7487,290 @@ function reportsListHTML(rows, term){
   });
   return h + '</div>';
 }
+/* ---------- 1.394: Extra Reports (Misc) - Top Report, Expenses, Inactive
+   Customers, Inactive Items, Pending Sales Order, Pending Purchase Order.
+   Sab kuch usi data se jo Tally ne bheja; kuch bhi naya figure banaya nahi. */
+var XR = {days:60, top:"cust", ord:"all"};
+function xrToday(){ var d = new Date(); d.setHours(0,0,0,0); return d; }
+function xrDate(s){ s = String(s||"").slice(0,10); if(!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null; var d = new Date(s+"T00:00:00"); return isNaN(d) ? null : d; }
+function xrDaysSince(d){ return d ? Math.max(0, Math.round((xrToday() - d) / 86400000)) : null; }
+function xrFmtDate(d){ if(!d) return "\u2014"; var m = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]; return d.getDate()+" "+m[d.getMonth()]+" "+d.getFullYear(); }
+function xrMoneyV(){ return (D.vouchers||[]).filter(function(v){ return isMoneyVoucherPhone(v); }); }
+function xrChips(key, opts){
+  var h = '<div class="tb-chips xr-chips">';
+  opts.forEach(function(o){ h += '<button type="button" class="tb-chip'+(String(XR[key])===String(o[0])?" on":"")+'" data-xr="'+key+'" data-xv="'+esc(o[0])+'">'+esc(o[1])+'</button>'; });
+  return h + '</div>';
+}
+document.addEventListener("click", function(e){
+  var b = e.target && e.target.closest ? e.target.closest("[data-xr]") : null;
+  if(!b) return;
+  var k = b.getAttribute("data-xr"), v = b.getAttribute("data-xv");
+  XR[k] = (k === "days") ? Number(v) : v;
+  try{ draw(true); }catch(err){}
+}, false);
+function xrKpis(list){
+  var h = '<div class="xr-kpis">';
+  list.forEach(function(k){ h += '<div class="xr-kpi"><span>'+esc(k[0])+'</span><b>'+esc(k[1])+'</b></div>'; });
+  return h + '</div>';
+}
+function xrEmpty(msg){ return '<div class="note">'+esc(msg)+'</div>'; }
+
+/* ---- Top Report ---- */
+function xrTopRows(kind){
+  var map = {};
+  xrMoneyV().forEach(function(v){
+    var k = vKind(v);
+    if(kind === "cust" && k !== "sales") return;
+    if(kind === "supp" && k !== "purchase") return;
+    if(kind === "item"){
+      if(k !== "sales") return;
+      (v.items||[]).forEach(function(it){
+        var nm = String(it.item||"").trim(); if(!nm) return;
+        if(!map[nm]) map[nm] = {name:nm, amt:0, n:0, qty:0, unit:it.unit||""};
+        map[nm].amt += nOf(it.amount); map[nm].qty += nOf(it.qty); map[nm].n++;
+      });
+      return;
+    }
+    var nm = String(v.party||"").trim(); if(!nm) return;
+    if(!map[nm]) map[nm] = {name:nm, amt:0, n:0};
+    map[nm].amt += nOf(v.amount); map[nm].n++;
+  });
+  var out = Object.keys(map).map(function(x){ return map[x]; });
+  if(!out.length && kind === "cust") out = (D.sales_by_ledger||[]).map(function(r){ return {name:r.name, amt:nOf(r.amount), n:0}; });
+  out.sort(function(a,b){ return b.amt - a.amt; });
+  return out;
+}
+function openTopReport(){
+  var csv = {filename:"top-report.csv", rows:[]};
+  push("Top Report", function(){
+    var kind = XR.top, rows = xrTopRows(kind);
+    var lab = {cust:"Customer", item:"Item", supp:"Supplier"}[kind];
+    var h = '<div class="xr-head"><h3>Top Report</h3><p>Who and what brings the most money, from the vouchers Tally sent.</p></div>';
+    h += xrChips("top", [["cust","Top Customers"],["item","Top Items"],["supp","Top Suppliers"]]);
+    csv.filename = "top-"+kind+".csv";
+    csv.rows = [["#", lab, "Vouchers", "Amount", "Share %"]];
+    if(!rows.length) return h + xrEmpty("Tally sent no "+(kind==="supp"?"purchase":"sales")+" vouchers"+(kind==="item"?" with item lines":"")+" in this snapshot, so there is nothing to rank.");
+    var tot = 0; rows.forEach(function(r){ tot += r.amt; });
+    h += xrKpis([["Total", inr(tot)], [lab+"s", String(rows.length)], ["Top 1 share", tot ? Math.round(rows[0].amt*100/tot)+"%" : "\u2014"]]);
+    h += '<div class="glass tbl-card"><table><tr><th>#</th><th>'+lab+'</th><th class="num">'+(kind==="item"?"Qty":"Bills")+'</th><th class="num">Amount</th></tr>';
+    rows.slice(0, 50).forEach(function(r, i){
+      var pct = tot ? (r.amt*100/tot) : 0;
+      h += '<tr><td>'+(i+1)+'</td><td>'+esc(r.name)+'<div class="xr-bar"><i style="width:'+Math.max(2, Math.min(100, pct)).toFixed(1)+'%"></i></div></td>'
+        + '<td class="num">'+esc(kind==="item" ? qty2(r.qty)+(r.unit?" "+r.unit:"") : (r.n||"\u2014"))+'</td><td class="num">'+esc(inr(r.amt))+'<div class="xr-mut">'+pct.toFixed(1)+'%</div></td></tr>';
+    });
+    rows.forEach(function(r, i){ csv.rows.push([i+1, r.name, kind==="item" ? r.qty : r.n, r.amt.toFixed(2), tot ? (r.amt*100/tot).toFixed(2) : ""]); });
+    h += '</table></div>' + (rows.length > 50 ? '<div class="note">Top 50 shown. CSV has all '+rows.length+'.</div>' : '');
+    return h + csvBtnHTML();
+  }, csv);
+}
+
+/* ---- Expenses ---- */
+function xrExpenseGroups(){
+  if(hasRows(D.expenses)) return D.expenses;
+  var e = (D.pnl && D.pnl.expense) || [];
+  return e.length ? [{group:"Expenses (from P&L)", ledgers:e}] : [];
+}
+function openExtraExpenses(){
+  var gs = xrExpenseGroups();
+  var csv = {filename:"expenses.csv", rows:[["Group","Ledger","Amount","Share %"]]};
+  push("Expenses", function(){
+    var h = '<div class="xr-head"><h3>Expenses</h3><p>Group and ledger wise, as Tally sent them. Biggest first.</p></div>';
+    if(!gs.length) return h + xrEmpty("Tally sent no expense groups in this snapshot.");
+    var tot = 0; gs.forEach(function(g){ tot += sumArr(g.ledgers, "amount"); });
+    var big = null; gs.forEach(function(g){ (g.ledgers||[]).forEach(function(l){ if(!big || nOf(l.amount) > nOf(big.amount)) big = l; }); });
+    h += xrKpis([["Total expenses", inr(tot)], ["Groups", String(gs.length)], ["Biggest", big ? big.name : "\u2014"]]);
+    csv.rows = [["Group","Ledger","Amount","Share %"]];
+    gs.forEach(function(g){
+      var gt = sumArr(g.ledgers, "amount");
+      var ls = (g.ledgers||[]).slice().sort(function(a,b){ return nOf(b.amount) - nOf(a.amount); });
+      h += '<div class="section-h">'+esc(g.group)+' <span class="xr-mut">'+esc(inr(gt))+'</span></div><div class="glass tbl-card"><table><tr><th>Ledger</th><th class="num">Amount</th><th class="num">Share</th></tr>';
+      ls.forEach(function(l){
+        var p = tot ? nOf(l.amount)*100/tot : 0;
+        h += '<tr><td>'+esc(l.name)+'<div class="xr-bar"><i style="width:'+Math.max(2,Math.min(100,p)).toFixed(1)+'%"></i></div></td><td class="num">'+esc(inr(l.amount))+'</td><td class="num">'+p.toFixed(1)+'%</td></tr>';
+        csv.rows.push([g.group, l.name, nOf(l.amount).toFixed(2), p.toFixed(2)]);
+      });
+      h += '<tr class="tot-row"><td>Subtotal</td><td class="num">'+esc(inr(gt))+'</td><td class="num">'+(tot?(gt*100/tot).toFixed(1):"0")+'%</td></tr></table></div>';
+    });
+    return h + csvBtnHTML();
+  }, csv);
+}
+
+/* ---- Inactive Customers ---- */
+function xrInactiveCustomers(days){
+  var last = {}, amt = {};
+  xrMoneyV().forEach(function(v){
+    if(vKind(v) !== "sales") return;
+    var nm = String(v.party||"").trim(); if(!nm) return;
+    var d = xrDate(v.date_iso);
+    if(!last[nm] || (d && d > last[nm])) last[nm] = d || last[nm] || null;
+    amt[nm] = (amt[nm]||0) + nOf(v.amount);
+  });
+  var out = [];
+  var due = {};
+  (((D.debtors||{}).parties)||[]).forEach(function(p){ due[p.name] = nOf(p.total); if(!(p.name in last)) last[p.name] = null; });
+  Object.keys(last).forEach(function(nm){
+    var ds = xrDaysSince(last[nm]);
+    if(ds === null || ds >= days) out.push({name:nm, last:last[nm], days:ds, sales:amt[nm]||0, due:due[nm]||0});
+  });
+  out.sort(function(a,b){ return (b.days===null?1e9:b.days) - (a.days===null?1e9:a.days); });
+  return out;
+}
+function openInactiveCustomers(){
+  var csv = {filename:"inactive-customers.csv", rows:[]};
+  push("Inactive Customers", function(){
+    var rows = xrInactiveCustomers(XR.days);
+    var h = '<div class="xr-head"><h3>Inactive Customers</h3><p>Customers with no sale in the last '+XR.days+' days. Counted from today, using the sales vouchers Tally sent.</p></div>';
+    h += xrChips("days", [[30,"30 days"],[60,"60 days"],[90,"90 days"],[180,"180 days"]]);
+    csv.rows = [["Customer","Last sale","Days since","Sales in snapshot","Outstanding"]];
+    if(!rows.length) return h + xrEmpty("Every customer in this snapshot bought something in the last "+XR.days+" days.");
+    var dueT = 0; rows.forEach(function(r){ dueT += r.due; });
+    h += xrKpis([["Inactive", String(rows.length)], ["Their outstanding", inr(dueT)], ["Window", XR.days+" days"]]);
+    h += '<div class="glass tbl-card"><table><tr><th>Customer</th><th>Last sale</th><th class="num">Days</th><th class="num">Due</th></tr>';
+    rows.forEach(function(r){
+      h += '<tr><td>'+esc(r.name)+'</td><td>'+esc(r.last ? xrFmtDate(r.last) : "No sale in data")+'</td><td class="num'+(r.days===null||r.days>=90?" bad":"")+'">'+esc(r.days===null?"\u2014":r.days)+'</td><td class="num">'+esc(r.due?inr(r.due):"\u2014")+'</td></tr>';
+      csv.rows.push([r.name, r.last ? xrFmtDate(r.last) : "", r.days===null?"":r.days, r.sales.toFixed(2), r.due.toFixed(2)]);
+    });
+    h += '</table></div><div class="note">"No sale in data" means the party has a balance but no sales voucher reached the phone in this snapshot.</div>';
+    return h + csvBtnHTML();
+  }, csv);
+}
+
+/* ---- Inactive Items ---- */
+function xrAllItems(){
+  var map = {};
+  (D.stock||[]).forEach(function(s){ var nm = String(s.item||"").trim(); if(nm) map[nm] = {name:nm, qty:s.qty, value:nOf(s.value)}; });
+  var st = D.stock_tally || {};
+  if(st.ok && st.items) Object.keys(st.items).forEach(function(k){ var it = st.items[k]||{}; var nm = String(it.name||k).trim(); if(nm && !map[nm]) map[nm] = {name:nm, qty:qty2(nOf(it.close_qty)), value:nOf(it.close_val)}; });
+  return map;
+}
+function xrInactiveItems(days){
+  var items = xrAllItems(), last = {};
+  xrMoneyV().forEach(function(v){
+    if(vKind(v) !== "sales") return;
+    var d = xrDate(v.date_iso);
+    (v.items||[]).forEach(function(it){
+      var nm = String(it.item||"").trim(); if(!nm) return;
+      if(!items[nm]) items[nm] = {name:nm, qty:"\u2014", value:0};
+      if(!last[nm] || (d && d > last[nm])) last[nm] = d || last[nm] || null;
+    });
+  });
+  var out = [];
+  Object.keys(items).forEach(function(nm){
+    var ds = xrDaysSince(last[nm] || null);
+    if(ds === null || ds >= days) out.push({name:nm, last:last[nm]||null, days:ds, qty:items[nm].qty, value:items[nm].value});
+  });
+  out.sort(function(a,b){ return b.value - a.value; });
+  return out;
+}
+function openInactiveItems(){
+  var csv = {filename:"inactive-items.csv", rows:[]};
+  push("Inactive Items", function(){
+    var rows = xrInactiveItems(XR.days);
+    var h = '<div class="xr-head"><h3>Inactive Items</h3><p>Stock items not sold in the last '+XR.days+' days, biggest stock value first. This is money sitting on the shelf.</p></div>';
+    h += xrChips("days", [[30,"30 days"],[60,"60 days"],[90,"90 days"],[180,"180 days"]]);
+    csv.rows = [["Item","Last sold","Days since","Stock qty","Stock value"]];
+    if(!rows.length) return h + xrEmpty(Object.keys(xrAllItems()).length ? "Every item sold at least once in the last "+XR.days+" days." : "Tally sent no stock items in this snapshot.");
+    var val = 0; rows.forEach(function(r){ val += r.value; });
+    h += xrKpis([["Inactive items", String(rows.length)], ["Stock value stuck", inr(val)], ["Window", XR.days+" days"]]);
+    h += '<div class="glass tbl-card"><table><tr><th>Item</th><th>Last sold</th><th class="num">Qty</th><th class="num">Value</th></tr>';
+    rows.forEach(function(r){
+      h += '<tr><td>'+esc(r.name)+'</td><td>'+esc(r.last ? xrFmtDate(r.last)+" ("+r.days+"d)" : "Not sold")+'</td><td class="num">'+esc(r.qty||"\u2014")+'</td><td class="num">'+esc(r.value?inr(r.value):"\u2014")+'</td></tr>';
+      csv.rows.push([r.name, r.last ? xrFmtDate(r.last) : "", r.days===null?"":r.days, r.qty, r.value.toFixed(2)]);
+    });
+    h += '</table></div>';
+    return h + csvBtnHTML();
+  }, csv);
+}
+
+/* ---- Pending Sales / Purchase Orders ----
+   Order voucher ledger ko nahi chhoote, isliye baaki reports inhe chhod deti
+   hain. Yahan sirf order wale voucher. Agar PC ne "pending"/"closed" bheja to
+   wahi maana jaata hai; nahi to us party ka order ke baad ka bill dekh kar
+   andaaza - aur screen par saaf likha jaata hai ki andaaza hai. */
+function xrOrders(kind){
+  var word = kind === "sales" ? "sales order" : "purchase order";
+  var billKind = kind === "sales" ? "sales" : "purchase";
+  var all = D.vouchers || [];
+  var bills = all.filter(function(v){ return isMoneyVoucherPhone(v) && vKind(v) === billKind; });
+  var out = [];
+  all.forEach(function(v){
+    var t = String(v.type||"").toLowerCase();
+    if(t.indexOf(word) < 0 && !(t.indexOf("order") >= 0 && t.indexOf(kind === "sales" ? "sale" : "purchase") >= 0)) return;
+    var d = xrDate(v.date_iso), status, src;
+    if(typeof v.pending === "boolean"){ status = v.pending ? "Pending" : "Closed"; src = "tally"; }
+    else if(v.status){ status = /close|complete|cancel/i.test(v.status) ? "Closed" : "Pending"; src = "tally"; }
+    else {
+      var billed = bills.some(function(b){ var bd = xrDate(b.date_iso); return String(b.party||"") === String(v.party||"") && (!d || !bd || bd >= d) && nOf(b.amount) >= nOf(v.amount) - 1; });
+      status = billed ? "Likely billed" : "Pending"; src = "guess";
+    }
+    out.push({no:v.no||"", party:v.party||"", date:d, amount:nOf(v.amount), items:(v.items||[]).length, status:status, src:src, days:xrDaysSince(d), v:v});
+  });
+  out.sort(function(a,b){ return (a.date||0) - (b.date||0); });
+  return out;
+}
+function openPendingOrders(kind){
+  var title = kind === "sales" ? "Pending Sales Order" : "Pending Purchase Order";
+  var csv = {filename:(kind==="sales"?"pending-sales-orders":"pending-purchase-orders")+".csv", rows:[]};
+  push(title, function(){
+    var all = xrOrders(kind);
+    var rows = XR.ord === "all" ? all.filter(function(r){ return r.status !== "Closed"; }) : all;
+    var h = '<div class="xr-head"><h3>'+esc(title)+'</h3><p>'+(kind==="sales"?"Customer orders":"Orders to suppliers")+' that have not turned into a bill yet, oldest first.</p></div>';
+    h += xrChips("ord", [["all","Open only"],["every","All orders"]]);
+    csv.rows = [["Order no","Party","Date","Days old","Amount","Status"]];
+    if(!all.length) return h + xrEmpty("Tally sent no "+(kind==="sales"?"sales":"purchase")+" order vouchers in this snapshot. If you use orders in Tally, the PC needs to include order vouchers in its sync; then they show here by themselves.");
+    var tot = 0; rows.forEach(function(r){ if(r.status === "Pending") tot += r.amount; });
+    h += xrKpis([["Pending", String(rows.filter(function(r){ return r.status==="Pending"; }).length)], ["Pending value", inr(tot)], ["Orders in data", String(all.length)]]);
+    if(!rows.length) return h + xrEmpty("No open orders. Every order in this snapshot is closed.");
+    h += '<div class="glass tbl-card"><table><tr><th>Order</th><th>Date</th><th class="num">Amount</th><th>Status</th></tr>';
+    rows.forEach(function(r, i){
+      h += '<tr class="xr-tap" data-xo="'+i+'"><td>'+esc(r.party||"\u2014")+'<div class="xr-mut">No. '+esc(r.no||"\u2014")+'</div></td><td>'+esc(xrFmtDate(r.date))+'<div class="xr-mut">'+esc(r.days===null?"":r.days+" days")+'</div></td>'
+        + '<td class="num">'+esc(inr(r.amount))+'</td><td><span class="xr-st '+(r.status==="Pending"?"p":r.status==="Closed"?"c":"g")+'">'+esc(r.status)+'</span></td></tr>';
+      csv.rows.push([r.no, r.party, r.date ? xrFmtDate(r.date) : "", r.days===null?"":r.days, r.amount.toFixed(2), r.status]);
+    });
+    h += '</table></div>';
+    if(all.some(function(r){ return r.src === "guess"; })) h += '<div class="note">Tally did not say which orders are closed, so "Likely billed" means a bill for the same party, of at least the same amount, came on or after the order date. Check it in Tally\u2019s Order Outstanding report before acting on it.</div>';
+    XR._ordRows = rows;
+    return h + csvBtnHTML();
+  }, csv, function(){
+    document.querySelectorAll("tr[data-xo]").forEach(function(tr){
+      tr.onclick = function(){ var r = (XR._ordRows||[])[Number(tr.getAttribute("data-xo"))]; if(r && r.v && typeof openBill === "function") openBill(r.v); };
+    });
+  });
+}
+
+/* ---- Extra Reports hub (sub-report list) ---- */
+function xrRowsList(){
+  var cust = xrTopRows("cust"), gs = xrExpenseGroups();
+  var expT = 0; gs.forEach(function(g){ expT += sumArr(g.ledgers, "amount"); });
+  var ic = xrInactiveCustomers(XR.days).length, ii = xrInactiveItems(XR.days).length;
+  var so = xrOrders("sales").filter(function(r){ return r.status === "Pending"; }).length;
+  var po = xrOrders("purchase").filter(function(r){ return r.status === "Pending"; }).length;
+  return [
+    ["blue","&#127942;","Top Report","Top customers, items and suppliers", cust.length ? cust[0].name : "\u2014", openTopReport],
+    ["red","&#128184;","Expenses","Group and ledger wise, biggest first", gs.length ? fmtShort(expT) : "\u2014", openExtraExpenses],
+    ["amber","&#128100;","Inactive Customers","No sale in the last "+XR.days+" days", ic ? ic + " parties" : "\u2014", openInactiveCustomers],
+    ["purple","&#128230;","Inactive Items","Not sold in the last "+XR.days+" days", ii ? ii + " items" : "\u2014", openInactiveItems],
+    ["green","&#128203;","Pending Sales Order","Customer orders not billed yet", so ? so + " open" : "\u2014", function(){ openPendingOrders("sales"); }],
+    ["teal","&#128203;","Pending Purchase Order","Supplier orders not billed yet", po ? po + " open" : "\u2014", function(){ openPendingOrders("purchase"); }]
+  ];
+}
+function openExtraReports(){
+  push("Extra Reports", function(){
+    var h = '<div class="xr-head"><h3>Extra Reports</h3><p>Miscellaneous reports, built from the same data as the rest of the app.</p></div>';
+    h += '<div class="ref-list">';
+    xrRowsList().forEach(function(r){ h += refRow2(r[0], r[1], r[2], r[3], r[4], r[5]); });
+    return h + '</div>';
+  });
+}
+var _xrBaseRows = reportsIndexRows;
+reportsIndexRows = function(){
+  var R = _xrBaseRows();
+  try{
+    xrRowsList().forEach(function(r){ R.push({sec:"Extra Reports (Misc)", tone:r[0], icon:r[1], name:r[2], hint:r[3], value:r[4], fn:r[5]}); });
+  }catch(e){}
+  return R;
+};
+
 function syncBadge(){
   var asof = (D && (D.cloud_sent_at || D.generated_at)) || "";
   var when = asof ? prettyWhen(asof) : "";
@@ -13807,7 +14118,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.393</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.394</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
