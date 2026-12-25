@@ -6283,6 +6283,8 @@ async function mdShowOutParty(key){
     + '<button class="btn ghost small" id="outReminder">Copy reminder</button>'
     // 1.402: seedha WhatsApp khulta hai - contact wo khud chunta hai, aur bhejne se pehle text dekh sakta hai.
     + '<button class="btn ghost small" id="outReminderWa">Send on WhatsApp</button>'
+    // 1.404: bill list aur UPI QR wali statement PDF - WhatsApp me attach karne ke liye.
+    + '<button class="btn ghost small" id="outStmtPdf">Statement PDF</button>'
     + '<button class="btn ghost small" data-outled="'+esc(r.party)+'">Open party ledger</button>'
     + '<span class="muted" id="outReminderMsg" style="font-size:12px"></span></div>';
   h += (!shown.length)
@@ -6462,10 +6464,15 @@ function mdPaintOut(q){
     const ptLine = (MD.outBand || MD.outAge)
       ? tag + ' \u00b7 ' + inr(r.total) + ' in all' + ageLine
       : tag + ageLine;
+    // 1.404: overdue party (jo paisa dena hai) par ek tap me WhatsApp reminder.
+    const tIsoWa = new Date().toISOString().slice(0,10);
+    const isOver = r.side === "recv" && (r.bills||[]).some(function(b){ const iso = mdDueIso(b); return iso && iso < tIsoWa && (b.amt||0) > 0.5; });
     return '<div class="mdrow" data-out="'+esc(r.party)+'|'+r.side+'">'
       + '<div class="no">'+esc(r.party)+'</div>'
       + '<div class="amt">'+amtCell+'</div>'
-      + '<div class="pt">'+ptLine+'</div>'
+      + '<div class="pt">'+ptLine
+      + (isOver ? ' <button type="button" class="btn ghost small" data-outwa="'+esc(r.party)+'|'+r.side+'" style="padding:1px 8px;font-size:11px;margin-left:6px">Overdue \u00b7 WhatsApp</button>' : '')
+      + '</div>'
       + '</div>';
   }).join("") || '<div class="empty">Nothing on this side in this period, as far as the vouchers saved on this PC show.</div>');
   const recv = all.filter(function(r){ return r.side === "recv"; }).reduce(function(a,r){ return a + r.total; }, 0);
@@ -9250,13 +9257,20 @@ function mdOutUpiLines(pr, total){
   if(!pr || !pr.upi || !(total > 0)) return [];
   return ["", "Pay by UPI: " + pr.upi + " (amount " + inr(total) + ")"];
 }
+// 1.404: WhatsApp bhejna ek function me - detail ka button aur list ka
+// "Overdue" button dono yahi chalate hain.
+function mdOutFind(key){
+  return mdOutRows().filter(function(x){ return (x.party + "|" + x.side) === key; })[0];
+}
 document.addEventListener("click", function(e){
+  const lb = e.target.closest && e.target.closest("[data-outwa]");
+  if(lb){ const r = mdOutFind(lb.dataset.outwa); if(r) mdOutSendWa(r, null); return; }
   const b = e.target.closest && e.target.closest("#outReminderWa");
   if(!b) return;
-  const key = MD.outSel || "";
-  const r = mdOutRows().filter(function(x){ return (x.party + "|" + x.side) === key; })[0];
-  if(!r) return;
-  const m = $("#outReminderMsg");
+  const r = mdOutFind(MD.outSel || "");
+  if(r) mdOutSendWa(r, $("#outReminderMsg"));
+}, false);
+function mdOutSendWa(r, m){
   Promise.resolve(typeof shLoad === "function" ? shLoad() : null).then(function(pr){
     const txt = mdOutReminderText(r) + mdOutUpiLines(pr, Math.abs(Number(r.total)||0)).join("\n");
     const w = window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
@@ -9265,6 +9279,132 @@ document.addEventListener("click", function(e){
       navigator.clipboard.writeText(txt).then(function(){ if(m) m.textContent = "WhatsApp did not open here, so the reminder was copied. Paste it in WhatsApp."; },
         function(){ if(m) m.textContent = "WhatsApp did not open. Use Copy reminder."; });
     } else if(m){ m.textContent = "WhatsApp did not open. Use Copy reminder."; }
+    else { alert("WhatsApp did not open. Open the party and use Copy reminder."); }
+  });
+}
+// 1.404: party ki statement PDF - khule bill, kul rakam, aur bill profile me
+// UPI ID ho to usi rakam ka UPI QR. Phone/Edge par seedha share, warna download
+// (phir WhatsApp me attach). Poora ledger "Open party ledger" ke PDF button se.
+function mdOutStmtPage(r, pr){
+  const W=1240, H=1754, M=70, cv=document.createElement("canvas"); cv.width=W; cv.height=H;
+  const g=cv.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,W,H);
+  const total = Math.abs(Number(r.total)||0);
+  const firm = (pr && pr.name) || reportFirm() || "";
+  g.fillStyle="#cfe2fc"; g.fillRect(0,0,W,150);
+  g.fillStyle="#0b2a55"; g.font="bold 40px Arial"; g.fillText(firm || "Statement", M, 70);
+  g.font="24px Arial"; g.fillText("Outstanding statement as of " + new Date().toLocaleDateString("en-IN"), M, 115);
+  g.font="bold 30px Arial"; g.fillStyle="#12233d"; g.fillText(r.party, M, 215);
+  g.font="24px Arial"; g.fillText((r.side==="pay" ? "We owe " : "Amount due: ") + inr(total), M, 255);
+  let y = 310; const cols=[M, M+330, M+620, W-M];
+  g.fillStyle="#cfe2fc"; g.fillRect(M,y,W-2*M,44); g.fillStyle="#0b2a55"; g.font="bold 22px Arial";
+  g.fillText("Bill No.", cols[0]+10, y+30); g.fillText("Date", cols[1]+10, y+30); g.fillText("Days", cols[2]+10, y+30);
+  g.textAlign="right"; g.fillText("Open amount", cols[3]-10, y+30); g.textAlign="left"; y += 44;
+  const bills = (r.bills||[]).filter(function(o){ return (o.amt||0) > 0.5; }).sort(function(a,b){ return String(a.iso||"").localeCompare(String(b.iso||"")); });
+  g.font="22px Arial";
+  let shown = 0;
+  bills.forEach(function(o, i){
+    if(y > H-560) return;
+    g.fillStyle = i%2 ? "#eaf3ff" : "#fff"; g.fillRect(M,y,W-2*M,40); g.fillStyle="#12233d";
+    g.fillText(String(o.no||"-").slice(0,22), cols[0]+10, y+28); g.fillText(String(o.date||""), cols[1]+10, y+28);
+    g.fillText(o.age==null ? "-" : String(o.age), cols[2]+10, y+28);
+    g.textAlign="right"; g.fillText(inr(o.amt), cols[3]-10, y+28); g.textAlign="left"; y += 40; shown++;
+  });
+  if(shown < bills.length){ g.fillStyle="#666"; g.fillText("+ " + (bills.length-shown) + " more bills (see the party ledger)", M+10, y+30); y += 44; }
+  g.strokeStyle="#0b2a55"; g.beginPath(); g.moveTo(M,y+6); g.lineTo(W-M,y+6); g.stroke();
+  g.font="bold 24px Arial"; g.fillStyle="#0b2a55"; g.fillText("Total", M+10, y+42);
+  g.textAlign="right"; g.fillText(inr(total), cols[3]-10, y+42); g.textAlign="left"; y += 90;
+  if(r.side === "recv" && pr && pr.upi && total > 0 && typeof qrcode === "function"){
+    const q = qrcode(0, "M");
+    q.addData("upi://pay?pa=" + encodeURIComponent(pr.upi).replace(/%40/g,"@") + "&pn=" + encodeURIComponent(pr.name || "") + "&am=" + total.toFixed(2) + "&cu=INR");
+    q.make();
+    const n = q.getModuleCount(), size = 360, mm = size/n;
+    g.fillStyle="#14204a";
+    for(let a=0;a<n;a++) for(let c=0;c<n;c++) if(q.isDark(a,c)) g.fillRect(M+c*mm, y+a*mm, Math.ceil(mm), Math.ceil(mm));
+    g.font="bold 26px Arial"; g.fillText("Scan to pay " + inr(total), M+size+40, y+60);
+    g.font="22px Arial"; g.fillText("UPI ID: " + pr.upi, M+size+40, y+100);
+    g.fillText("Any UPI app: GPay, PhonePe, Paytm, BHIM", M+size+40, y+140);
+  }
+  g.fillStyle="#666"; g.font="18px Arial"; g.fillText("Made with MunimJi from the books in Tally.", M, H-30);
+  return cv;
+}
+// 1.404: Roz shaam ka summary. Aaj ki sales, kitna aaya, kitna gaya (DASH.today)
+// aur kal kya due hai (DASH.forecast ki upcoming list, sirf Tally ki due date).
+// Text wahi jo sync me aaya; PC app khula ho to 9 baje notification.
+function eveSummaryText(){
+  const td = (DASH && DASH.today) || null;
+  if(!td) return "";
+  const d = td.today || {}, out = [];
+  out.push("Aaj ka summary, " + (td.date_label || ""));
+  out.push("Sales: " + inr(d.sales||0) + " (" + (d.sales_n||0) + ")");
+  out.push("Received: " + inr(d.receipts||0) + " (" + (d.receipts_n||0) + ")");
+  out.push("Paid: " + inr(d.payments||0) + " (" + (d.payments_n||0) + ")");
+  if(typeof td.cash_bank === "number") out.push("Cash + Bank: " + inr(Math.abs(td.cash_bank)) + (td.cash_bank < 0 ? " Cr" : ""));
+  const fc = (DASH && DASH.forecast) || null;
+  const tom = function(side){ return ((fc && fc[side] && fc[side].upcoming) || []).filter(function(b){ return b && b.days === 1; }); };
+  const inB = tom("in"), outB = tom("out");
+  const sum = function(l){ return l.reduce(function(a,b){ return a + (Number(b.amount)||0); }, 0); };
+  if(!fc){ out.push("Due tomorrow: not known (no due dates in this sync)"); }
+  else if(!inB.length && !outB.length){ out.push("Due tomorrow: nothing with a Tally due date"); }
+  else {
+    if(inB.length) out.push("To receive tomorrow: " + inr(sum(inB)) + " - " + inB.map(function(b){ return b.party; }).slice(0,5).join(", "));
+    if(outB.length) out.push("To pay tomorrow: " + inr(sum(outB)) + " - " + outB.map(function(b){ return b.party; }).slice(0,5).join(", "));
+  }
+  if(td.last_entry && td.last_entry !== td.date) out.push("(No entry dated today in Tally yet.)");
+  return out.join("\n");
+}
+function eveNotifyOn(){ try{ return localStorage.getItem("mj_eve_notify") === "1"; }catch(e){ return false; } }
+document.addEventListener("click", function(e){
+  const w = e.target.closest && e.target.closest("#eveWa");
+  const n = e.target.closest && e.target.closest("#eveNotify");
+  if(!w && !n) return;
+  const m = $("#eveMsg");
+  if(w){
+    const txt = eveSummaryText();
+    if(!txt){ if(m) m.textContent = "No sync yet, so there is nothing to send."; return; }
+    const win = window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
+    if(!win && navigator.clipboard) navigator.clipboard.writeText(txt).then(function(){ if(m) m.textContent = "WhatsApp did not open, so the summary was copied."; });
+    return;
+  }
+  if(eveNotifyOn()){ try{ localStorage.removeItem("mj_eve_notify"); }catch(err){} n.textContent = "Remind me at 9 pm"; if(m) m.textContent = "Evening reminder turned off."; return; }
+  if(!("Notification" in window)){ if(m) m.textContent = "This screen cannot show notifications."; return; }
+  Notification.requestPermission().then(function(p){
+    if(p !== "granted"){ if(m) m.textContent = "Notifications are blocked here, so the 9 pm reminder cannot show."; return; }
+    try{ localStorage.setItem("mj_eve_notify", "1"); }catch(err){}
+    n.textContent = "Evening reminder at 9 pm: on";
+    if(m) m.textContent = "At 9 pm, while Munimji is open on this PC, the day's summary will pop up.";
+  });
+}, false);
+// Har minute dekho: 9 baje ke baad, aaj pehli baar, aur reminder on ho to.
+setInterval(function(){
+  try{
+    if(!eveNotifyOn() || !("Notification" in window) || Notification.permission !== "granted") return;
+    const now = new Date();
+    if(now.getHours() < 21) return;
+    const key = now.getFullYear() + "-" + (now.getMonth()+1) + "-" + now.getDate();
+    if(localStorage.getItem("mj_eve_last") === key) return;
+    const txt = eveSummaryText();
+    if(!txt) return;
+    localStorage.setItem("mj_eve_last", key);
+    const nt = new Notification("Munimji: aaj ka summary", {body: txt.split("\n").slice(1).join("\n")});
+    nt.onclick = function(){ window.focus(); window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank"); };
+  }catch(e){}
+}, 60000);
+document.addEventListener("click", function(e){
+  const b = e.target.closest && e.target.closest("#outStmtPdf");
+  if(!b) return;
+  const r = mdOutFind(MD.outSel || "");
+  if(!r) return;
+  const m = $("#outReminderMsg");
+  Promise.resolve(typeof shLoad === "function" ? shLoad() : null).then(function(pr){
+    const name = ("Statement " + r.party).replace(/[\\\/:*?"<>|]+/g," ").trim();
+    const blob = lmPdfBlob({pages:[mdOutStmtPage(r, pr||{})]});
+    const f = (typeof File === "function") ? new File([blob], name + ".pdf", {type:"application/pdf"}) : null;
+    if(f && navigator.canShare && navigator.canShare({files:[f]})){
+      navigator.share({files:[f], title:name}).catch(function(err){ if(err && err.name !== "AbortError") lmSave(blob, name + ".pdf"); });
+      return;
+    }
+    lmSave(blob, name + ".pdf");
+    if(m) m.textContent = "Statement PDF saved. Attach it in WhatsApp." + ((pr && pr.upi) ? "" : " Add your UPI ID in the bill profile to put a pay QR on it.");
   });
 }, false);
 // 1.89: "Copy reminder" - text clipboard me, taaki wo apne WhatsApp se bheje.
@@ -15924,8 +16064,13 @@ window.loadQueue = loadQueue; window.paintQueue = paintQueue;
     h += '</div>';
     let note = 'As of the last sync, '+esc(td.date_label||'')+'. This month is '+esc(m.from_label||'')+' to '+esc(m.to_label||'')+', compared with the same days last month.';
     if(td.last_entry && td.last_entry !== td.date) note += ' No entry dated today has come from Tally yet; the latest is '+esc(td.last_entry_label||'')+'.';
+    // 1.404: shaam ka summary - WhatsApp par bhejo, aur 9 baje yaad dilao.
+    const eve = '<div class="row" style="margin-top:10px;gap:8px;align-items:center;flex-wrap:wrap">'
+      + '<button type="button" class="btn ghost small" id="eveWa">Send evening summary on WhatsApp</button>'
+      + '<button type="button" class="btn ghost small" id="eveNotify">'+(eveNotifyOn() ? 'Evening reminder at 9 pm: on' : 'Remind me at 9 pm')+'</button>'
+      + '<span class="muted" id="eveMsg" style="font-size:12px"></span></div>';
     return '<div class="dcard span2"><div class="dhead">Today &middot; Aaj ka haal<span class="dsel">'+esc(td.date_label||'')+'</span></div>'+h
-      + '<div class="dsub" style="margin-top:10px">'+note+'</div></div>';
+      + '<div class="dsub" style="margin-top:10px">'+note+'</div>'+eve+'</div>';
   }
   /* 1.369: Agle 30 din - server ka "forecast" (forecast.go). Sirf Tally ki bill due date. */
   function forecastCardHTML(){
@@ -16893,7 +17038,8 @@ function lmPages(m){
   return pages;
 }
 function lmPdfBlob(m){
-  var pages=lmPages(m), parts=[], off=[], len=0;
+  // 1.404: m.pages diya ho to wahi canvas (A4 khada) - party statement ke liye.
+  var pages=m.pages||lmPages(m), parts=[], off=[], len=0;
   function put(s){ var b = typeof s==="string" ? new TextEncoder().encode(s) : s; parts.push(b); len+=b.length; }
   function obj(n, dict, data){ off[n]=len; put(n+" 0 obj\n"+dict); if(data){ put("\nstream\n"); put(data); put("\nendstream"); } put("\nendobj\n"); }
   put("%PDF-1.4\n");
@@ -16902,8 +17048,9 @@ function lmPdfBlob(m){
   pages.forEach(function(cv,i){
     var n=3+i*3, bin=atob(cv.toDataURL("image/jpeg",0.9).split(",")[1]), img=new Uint8Array(bin.length);
     for(var j=0;j<bin.length;j++) img[j]=bin.charCodeAt(j);
-    var c="q 842 0 0 595 0 0 cm /I Do Q";
-    obj(n,"<</Type/Page/Parent 2 0 R/MediaBox[0 0 842 595]/Contents "+(n+1)+" 0 R/Resources<</XObject<</I "+(n+2)+" 0 R>>>>>>");
+    var pw=cv.width>=cv.height?842:595, ph=cv.width>=cv.height?595:842;
+    var c="q "+pw+" 0 0 "+ph+" 0 0 cm /I Do Q";
+    obj(n,"<</Type/Page/Parent 2 0 R/MediaBox[0 0 "+pw+" "+ph+"]/Contents "+(n+1)+" 0 R/Resources<</XObject<</I "+(n+2)+" 0 R>>>>>>");
     obj(n+1,"<</Length "+c.length+">>",c);
     obj(n+2,"<</Type/XObject/Subtype/Image/Width "+cv.width+"/Height "+cv.height+"/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length "+img.length+">>",img);
   });
