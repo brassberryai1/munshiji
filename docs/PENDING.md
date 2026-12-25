@@ -23,7 +23,7 @@ move new work in, and write "Where the last session stopped".
 Last updated: 25 Dec 2026, after 1.418 (+ JS check, leak-check script, gofmt). Older handoff issues: #2 to #9.
 
 ## Where the last session stopped
-After 1.418 + gofmt (Hark session, 25 Dec 2026, 22:30 IST). No app release (no screen change, version still 1.418). Done: Cloud publish exe -> GitHub Releases (75837db, not released yet, ships with the next version); gofmt of src/reply.go and src/main.go (47275c5). Tried again: leak-check step in ci.yml - push refused, the token has no Workflows permission. History rewrite (remove old exes, ~400 MB -> ~4.5 MB) prepared but NOT pushed: owner paused it.
+After 1.418 + gofmt (Hark session, 25 Dec 2026, 22:30 IST). No app release (no screen change, version still 1.418). Done: lmPart PC/phone drift test (9f334d3); Cloud publish exe -> GitHub Releases (75837db, not released yet, ships with the next version); gofmt of src/reply.go and src/main.go (47275c5). Tried again: leak-check step in ci.yml - push refused, the token has no Workflows permission. History rewrite (remove old exes, ~400 MB -> ~4.5 MB) prepared but NOT pushed: owner paused it.
 Exe ships on GitHub Releases (v1.418).
 Next up, in list order: add leak-check to ci.yml (token with Workflows write, or a manual edit), device check of 1.409-1.418 on a real PC and phone (and a fresh sync on live Tally for 1.417), then credit limit sync (needs a live Tally), then the Last Selling Price PC toggle (decide where it lives), then phone Cash & Bank trend. From the Hark list: Bank auto-match (BRS); next app release should note the Release-upload change.
 
@@ -57,7 +57,7 @@ Medium
 - [ ] **GST due alerts** (GSTR-1, 3B) on the dashboard Alerts card (1.418).
 - [ ] **Big payment / low cash alert** on the same Alerts card.
 - [ ] **Party statement PDF, one tap + WhatsApp share** (ledger + open bills).
-- [ ] **`lmPart` drift test**: PC and phone copies run on the same sample in node.
+- [x] **`lmPart` drift test** - done 9f334d3 (Hark, 25 Dec 2026): `src/lmpart_drift_test.go` runs lmMode + lmPart from both pages in node on 11 sample rows; fails on drift.
 
 Low - cleanup
 - [ ] **Daily 9 pm summary on the phone** (sales, receipts, cash, who to chase tomorrow).
