@@ -16996,6 +16996,17 @@ setInterval(lmBar, 1000);
   window.addEventListener('resize',run); document.addEventListener('click',run); run();
 })();
 </script>
+<script>
+// 1.403: PC starts in Ivory & Terracotta, once. The theme script saves
+// 'classic' on every start, so a saved 'classic' also moves; any later choice stays.
+try{
+  if(!localStorage.getItem('munimji_pc_ivory_1403')){
+    var t=localStorage.getItem('munimji_ui_theme_v1');
+    if(!t||t==='classic') localStorage.setItem('munimji_ui_theme_v1','soft-day');
+    localStorage.setItem('munimji_pc_ivory_1403','1');
+  }
+}catch(e){}
+</script>
 <script src="munimji-themes.js"></script>
 <!-- Theme pack ke rang app ke card, menu aur likhavat par -->
 <style id="mjb-css">
@@ -17031,5 +17042,8 @@ html[data-munim-theme]:not([data-munim-theme="classic"]) #railExit,html[data-mun
   sync();
 })();
 </script>
+<style>/* 1.403: theme input colours made a second box inside the search bar */
+html[data-munim-theme]:not([data-munim-theme="classic"]) body #railSearch#railSearch{background:transparent!important;border:0!important;box-shadow:none!important}
+</style>
 </body>
 </html>
