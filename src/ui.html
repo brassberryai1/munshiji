@@ -17099,11 +17099,12 @@ function lmPart(r){
     var seen = {}, names = [];
     (v.items || []).forEach(function(it){
       var n = String((it && it.item) || "").trim(), k = n.toLowerCase();
-      if(n && !seen[k]){ seen[k] = 1; names.push(n); }
+      // 1.412: packing, labour, tax jaisi lines item nahi - sirf maal ka naam.
+      if(n && !seen[k] && !/packing|labour|labor|freight|cartage|hamali|dalali|brokerage|charges|cgst|sgst|igst|cess|round\s*off|discount|tcs|tds/i.test(n)){ seen[k] = 1; names.push(n); }
     });
     var lb = /note/i.test(t) ? t : (/sales/i.test(t) ? "Sales" : (/purchase/i.test(t) ? "Purchase" : t));
     if(names.length) return lb + " - " + names.slice(0, 3).join(", ") + (names.length > 3 ? " +" + (names.length - 3) + " more" : "");
-    return lb + (other ? " - " + other : "");
+    return lb;
   }
   if(/receipt|payment|contra/i.test(t)){
     var lb2 = /receipt/i.test(t) ? "Receipt" : (/payment/i.test(t) ? "Payment" : t);

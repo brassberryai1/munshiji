@@ -1,8 +1,8 @@
 {
- "version": "1.411",
+ "version": "1.412",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.411.exe",
- "sha256": "2573d0ed706f86908913107a91687e9990a5d48bf28dd0920121168acbae7359",
- "size": 14624256,
- "notes": "1.411: Party/ledger statement ke do roop - Debit | Credit aur Running balance (Date, Particulars, Vch Type, Vch No, Debit, Credit, Balance). Dono me Vch No column. Particulars me Sales/Purchase ke saath item, Receipt/Payment ke saath bank ya cash, narration me NEFT/RTGS/Cheque ho to wo bhi. PDF ke upar GSTIN, pata, contact, phone. PC aur phone dono. Tally me kuch nahi likha jaata."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.412.exe",
+ "sha256": "1153c61801b5ab6827cac0cd02b3abfcdbb1534c41d02036f58ba3dc4c00815c",
+ "size": 14624768,
+ "notes": "1.412: Ledger Particulars saaf - sirf \"Sales - item\" / \"Purchase - item\". Packing, labour, GST jaisi lines nahi dikhti; item na ho to sirf Sales / Purchase. PC aur phone dono."
 }
