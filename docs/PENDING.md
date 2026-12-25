@@ -46,6 +46,24 @@ Stage 3 - automation
 - [ ] **Scheduled auto reminders** - not started. WhatsApp Cloud API / SMTP; 3 days before, on due date, every 7 days overdue; quiet hours 10:00-19:00; stop on receipt.
 - [ ] **Salesman check-in / visit remarks** - not started.
 
+## Hark suggestions, by priority (owner said add them, 25 Dec 2026)
+High - do first
+- [ ] **Exe to GitHub Releases**: stop committing `Munshi-*.exe` (each ~14.6 MB, repo ~465 MB); `update.json` points at the release asset. Update AGENTS.md section 4 to match.
+- [ ] **Data-leak check in CI**: fail if a GSTIN, PAN, phone number, `hisab-data.json` or settings file is staged (repo is public).
+- [ ] **Phone page in the JS check**: `checkjs_test.go` only checks `src/ui.html`; add `src/phone/index.html`.
+- [ ] **Bank auto-match (BRS)**: bank statement vs Tally receipts/payments; `bankscan.go` already reads statements. (Same as "Bank auto-match" in Older ideas.)
+
+Medium
+- [ ] **GST due alerts** (GSTR-1, 3B) on the dashboard Alerts card (1.418).
+- [ ] **Big payment / low cash alert** on the same Alerts card.
+- [ ] **Party statement PDF, one tap + WhatsApp share** (ledger + open bills).
+- [ ] **`lmPart` drift test**: PC and phone copies run on the same sample in node.
+
+Low - cleanup
+- [ ] **Daily 9 pm summary on the phone** (sales, receipts, cash, who to chase tomorrow).
+- [ ] **Remove duplicates**: `src/pages/` (old phone page copy), `src/mock-tally.py` (same as `src/dummybooks/mock-tally.py`) - check with `git grep` first, separate `chore:` commit.
+- [ ] **gofmt** `src/reply.go` and `src/main.go` (pre-existing), separate `chore:` commit.
+
 ## Needs a decision from the owner
 - [ ] **Party portal link** - one link per customer with ledger, open bills and a Pay button. Decide hosting (Firebase, already in `fbcloud.go`?) and privacy: this repo is public, so per-party data must stay in the owner's cloud, never on GitHub Pages.
 - [ ] **Menu Studio redesign** (#4) - design file `munimji_menu_studio_architecture_preview.html` is not in the repo; ask for it first.
