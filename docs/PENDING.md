@@ -23,17 +23,18 @@ Show the owner the "Next up" items and ask which one to do before changing any c
 At the end of a session, update this file in the same push: tick what you finished (with commit + version),
 move new work in, and write "Where the last session stopped".
 
-Last updated: 25 Dec 2026, after 1.421. Older handoff issues: #2 to #9.
+Last updated: 25 Dec 2026, after 1.422. Older handoff issues: #2 to #9.
 
 ## Where the last session stopped
-After 1.421 (Hark session, 25 Dec 2026, ~23:35 IST). 1.420: Aaj ka haal and Agle 30 din cards removed (owner's ask). gofmt chore e56ef2c. 1.421: Cash & Bank trend on the phone 1.172 home. Releases v1.420 and v1.421 carry their exes. Stopped at ~70% of the daily budget before starting credit limit sync (Go sync change across several ledger read paths in balances.go / tallyreq.go; tag CREDITLIMIT not yet seen on a live Tally). CI leak-check line still blocked (token has no Workflows permission).
-Next up, in list order: add leak-check to ci.yml (token with Workflows write, or a manual edit), device check of 1.409-1.421 on a real PC and phone (and a fresh sync on live Tally for 1.417), then credit limit sync (best with a live Tally to confirm the CREDITLIMIT tag), then decide the Last Selling Price item (PC has no Sales invoice screen, so a PC toggle would control nothing; maybe a phone Settings toggle instead), decide the PC evening-summary handlers left without buttons in 1.420. From the Hark list: Bank auto-match (BRS).
+After 1.421 (Hark session, 25 Dec 2026, ~23:35 IST). 1.420: Aaj ka haal and Agle 30 din cards removed (owner's ask). gofmt chore e56ef2c. 1.421: Cash & Bank trend on the phone 1.172 home. 1.422: last-rate on/off switch on the phone Sales bill. Releases v1.420-v1.422 carry their exes. Stopped at ~85% of the daily budget before starting credit limit sync (Go sync change across several ledger read paths in balances.go / tallyreq.go; tag CREDITLIMIT not yet seen on a live Tally). CI leak-check line still blocked (token has no Workflows permission).
+Next up, in list order: add leak-check to ci.yml (token with Workflows write, or a manual edit), device check of 1.409-1.421 on a real PC and phone (and a fresh sync on live Tally for 1.417), then credit limit sync (best with a live Tally to confirm the CREDITLIMIT tag), then GSTR-2B vs purchase book match (owner's pick from the app review), decide the PC evening-summary handlers left without buttons in 1.420. From the Hark list: Bank auto-match (BRS).
 
 ## Next up (MunimJi AI feature blueprint)
 
 Stage 1 - no outside cost
 - [ ] **Credit limit & overdue warning** - overdue part done in 1.410 (phone, `src/phone/index.html` `partyDueWarn` / `paintPartyWarn`): on party pick in Sales invoice it shows outstanding + oldest bill days (overdue days when Tally sent due dates, else bill age) and turns red when that is over the alert days (30/45/60, default 45, picked in the banner, key `munimji_due_alert_days`). Warn only. Still pending: credit limit (Tally's ledger CreditLimit is not synced to the phone yet - needs a Go sync change), Block Entry mode (needs Admin PIN from Staff roles). PC has no Sales invoice screen (only Purchase Invoice), so there is no PC side for this banner.
-- [ ] **Last Selling Price** - phone hint exists (key `munimji_lastrate_hint`); PC toggle in Settings > Invoice Settings pending.
+- [x] **Last Selling Price** - phone hint (1.404) + on/off switch in 1.422 (Hark, 25 Dec 2026): "Show last rate to this party" checkbox on the phone Sales bill (`ivLastRate`), saved in key `munimji_lastrate_hint`; turning it off clears the hints at once. No PC side: the PC has no Sales invoice screen.
+- [ ] **Check 1.422 last-rate switch on a real phone** (off, reopen the bill: stays off).
 - [x] **1-click WhatsApp reminder** - done in 1.414: on every Sundry Debtors row. PC (`src/ui.html` Outstanding list): every "owes you" party with a balance gets a WhatsApp button (labelled "Overdue - WhatsApp" when a bill is past due, else "WhatsApp"; before 1.414 only overdue parties had it). Phone (`src/phone/index.html`): green WhatsApp button on every row of Debtors (`openAgeing`) and the Chase list (`openChase`), same `waReminder` text as the home Chase List.
 - [ ] **Check 1.414 WhatsApp buttons on a real PC and phone** (row tap still opens the party; button tap only opens WhatsApp).
 - [x] Privacy blur (eye button) - PC 77ca306, phone 1.404.
@@ -93,7 +94,7 @@ Later
 - [ ] Cash Flow and Ratio Analysis reports on PC, matching the phone (same as Older ideas).
 
 Quick wins
-- [ ] **Last Selling Price on/off switch in phone Settings** (key `munimji_lastrate_hint`; PC has no Sales invoice screen, so this replaces the "PC toggle" idea - owner to confirm).
+- [x] **Last Selling Price on/off switch** - done in 1.422, on the phone Sales bill itself (see Stage 1).
 - [ ] **Evening summary back as a button on the Alerts card**, PC and phone (PC handlers `eveWa` / `eveNotify` from 1.404 have had no buttons since 1.420).
 - [ ] **CI leak-check line** (same as Hark High list; needs token with Workflows write).
 
