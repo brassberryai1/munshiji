@@ -722,6 +722,14 @@ body.th-dark .ph-mode button.on{background:#3D394F;color:#fff}
 body.th-dark .ph-ib{background:rgba(255,255,255,.10);color:#fff}
 .ph-ib svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .ph-ib .bdot{position:absolute;top:3px;right:4px;width:5px;height:5px;border-radius:50%;background:#EFB2C7}
+/* 1.404: Privacy blur - PC jaisa aankh ka button. Dabate hi har rakam dhundhli,
+   taaki saamne baitha staff ya grahak balance na padh sake. Sirf dikhawa badalta
+   hai, data nahi; PDF/share par asar nahi. */
+#phPriv .pvslash{display:none}
+html.privblur #phPriv .pvslash{display:inline}
+html.privblur #phPriv{background:#cfe2fc;color:#0b2a55}
+html.privblur .pvamt,html.privblur td.num,html.privblur th.num,html.privblur .num,html.privblur .amt,html.privblur canvas,html.privblur svg.chart{filter:blur(6px);user-select:none}
+@media print{html.privblur .pvamt,html.privblur td.num,html.privblur .num,html.privblur .amt,html.privblur canvas{filter:none}}
 .ph-plus{width:28px;height:28px;border-radius:50%;border:0;color:#1B1730;font-size:15px;line-height:1;padding:0;
   background:linear-gradient(180deg,#FDE6EE,#F9CDDD 46%,#EFB2C7);
   box-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 rgba(150,70,100,.28),0 2px 0 #E2A5BB,0 6px 12px -6px rgba(226,120,158,.55)}
@@ -1027,7 +1035,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.403 -->
+<!-- BUILD:1.404 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1403,7 +1411,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.403";                       // is page ka apna build
+var BUILD = "1.404";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -12945,10 +12953,12 @@ function phStrip(){
     + '<button data-th="th-dark" title="Dark"><svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></button></div>'
     + '<button class="ph-ib" id="phShare" title="Share this page" style="display:none">'
     + '<svg viewBox="0 0 24 24"><path d="M12 15V4"/><path d="M8.5 7.5L12 4l3.5 3.5"/><path d="M6 12v6.5a1.5 1.5 0 0 0 1.5 1.5h9a1.5 1.5 0 0 0 1.5-1.5V12"/></svg></button>'
+    + '<button class="ph-ib" id="phPriv" title="Hide amounts (privacy blur)" aria-label="Hide amounts" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="pvslash" d="M4 4l16 16"/></svg></button>'
     + '<button class="ph-ib" id="phSearch" title="Search party, bill number or amount" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>'
     + '<button class="ph-ib" id="phBell" title="What changed"><span class="bdot"></span><svg viewBox="0 0 24 24"><path d="M12 3.5a5 5 0 0 1 5 5v4l1.5 2.5h-13L7 12.5v-4a5 5 0 0 1 5-5z"/><path d="M10 18.5a2 2 0 0 0 4 0"/></svg></button>'
     + '<button class="ph-plus" id="phPlus" title="New entry">+</button>';
   hd.appendChild(el);
+  if(window.phPrivWire) window.phPrivWire();
   el.querySelectorAll(".ph-mode button").forEach(function(b){
     b.onclick = function(){ try{ applyTheme(b.dataset.th); stack.length = 0; NAV_ACTIVE = "dash"; draw(); }catch(e){} phModePaint(); };
   });
@@ -14323,7 +14333,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.403</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.404</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
@@ -16143,5 +16153,57 @@ html[data-munim-theme]:not([data-munim-theme="classic"]) .lmparty .lmpval{color:
 html[data-munim-theme]:not([data-munim-theme="classic"]) .lmparty .lmsrc,html[data-munim-theme]:not([data-munim-theme="classic"]) .lmparty .lmnone{color:var(--mj-muted)!important;-webkit-text-fill-color:var(--mj-muted)!important}
 html[data-munim-theme]:not([data-munim-theme="classic"]) .vlastb{background:color-mix(in srgb,var(--mj-accent) 10%,var(--mj-card));border-color:color-mix(in srgb,var(--mj-accent) 30%,var(--mj-border));color:var(--mj-accent-2)}
 </style>
+<script>
+// 1.404: Privacy blur (phone). Same as the PC eye button: rakam ke text ko
+// <span class="pvamt"> me lapet-te hain (sirf jab blur chalu ho), baaki number
+// cells CSS se dhundhle hote hain. Pasand is phone ke localStorage me rehti hai.
+(function(){
+  var KEY = 'munimji_privblur_v1', RX = /(-?(?:\u20b9|Rs\.?)\s?[0-9][0-9,]*(?:\.[0-9]+)?(?:\s?(?:Dr|Cr))?)/;
+  var obs = null, queued = false;
+  function wrap(root){
+    if(!root || !document.createTreeWalker) return;
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode:function(n){
+      var p = n.parentNode;
+      if(!p || !RX.test(n.nodeValue)) return NodeFilter.FILTER_REJECT;
+      if(p.closest && p.closest('script,style,textarea,input,select,option,.pvamt,#phPriv')) return NodeFilter.FILTER_REJECT;
+      return NodeFilter.FILTER_ACCEPT;
+    }});
+    var list = [], n;
+    while((n = w.nextNode())) list.push(n);
+    list.forEach(function(t){
+      var parts = t.nodeValue.split(RX), f = document.createDocumentFragment();
+      parts.forEach(function(x, i){
+        if(!x) return;
+        if(i % 2){ var sp = document.createElement('span'); sp.className = 'pvamt'; sp.textContent = x; f.appendChild(sp); }
+        else f.appendChild(document.createTextNode(x));
+      });
+      t.parentNode.replaceChild(f, t);
+    });
+  }
+  function soon(){
+    if(queued) return; queued = true;
+    requestAnimationFrame(function(){ queued = false; if(obs){ obs.disconnect(); wrap(document.body); obs.observe(document.body, {childList:true, subtree:true, characterData:true}); } });
+  }
+  function set(on){
+    document.documentElement.classList.toggle('privblur', on);
+    var b = document.getElementById('phPriv');
+    if(b){ b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.title = on ? 'Show amounts' : 'Hide amounts (privacy blur)'; }
+    try{ localStorage.setItem(KEY, on ? '1' : '0'); }catch(e){}
+    if(on && !obs && window.MutationObserver){ obs = new MutationObserver(soon); obs.observe(document.body, {childList:true, subtree:true, characterData:true}); soon(); }
+    if(!on && obs){ obs.disconnect(); obs = null; }
+  }
+  // phStrip() builds the header buttons after load, so it calls this once the button exists.
+  window.phPrivWire = function(){
+    var b = document.getElementById('phPriv');
+    if(!b || b.dataset.pw) return;
+    b.dataset.pw = '1';
+    b.addEventListener('click', function(){ set(!document.documentElement.classList.contains('privblur')); });
+    var on = false; try{ on = localStorage.getItem(KEY) === '1'; }catch(e){}
+    set(on);
+  };
+  function start(){ if(document.getElementById('phPriv')) window.phPrivWire(); }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
 </body>
 </html>

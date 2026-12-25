@@ -1,8 +1,8 @@
 {
- "version": "1.403",
+ "version": "1.404",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.403.exe",
- "sha256": "481bda9395e5832ea3194125468b2a58dbdf79fdd988ca9d693e3360476e6361",
- "size": 14588928,
- "notes": "1.403: PC menu ab saat hisson me. PC par Ivory & Terracotta rang (Theme button se badal sakte hain). Phone ke Profit trend chart par mahina dabane se Sales aur Purchases dikhte hain. Tally me kuch nahi likha jaata."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.404.exe",
+ "sha256": "90dd505ac7b52860ae3020547abf5ec05a50e16709bee9e5759038c9be527a42",
+ "size": 14605312,
+ "notes": "1.404: Party statement ke upar party ki pehchaan (period, pata, GSTIN, contact). PC aur phone par aankh ka button - dabate hi saari rakam dhundhli (privacy). Phone sales bill par isi party ko pichhla rate. Statement chune hue theme ke rang me. Full check me balanced purchase ab galat nahi dikhti. Tally me kuch nahi likha jaata."
 }
