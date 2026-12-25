@@ -1,6 +1,7 @@
 # PENDING.md - the one pending list for Munshiji
 
 ## Reported by the owner - do first
+- [ ] **TOP: phone home charts do not open on tap like PC** (owner, 25 Dec 2026, screenshot). 1.409 wired tap only on the phone Profit trend; add the PC behaviour (first tap = tooltip, second tap = open that month) to every phone home chart. Do this first next session.
 - [x] **Ledger statement: two layouts + Vch No** (25 Dec 2026) - done in 1.411, PC (`src/ui.html` `mdShowParty`) and phone (`openLedgerDetail`). Switch "Debit | Credit" / "Running balance" above the table (key `munimji_ledger_view`). Running = Date, Particulars, Vch Type, Vch No, Debit, Credit, Balance. Both have a Vch No column. Particulars (`lmPart`): Sales/Purchase - item names (3 + "more"), Receipt/Payment - bank ledger, "Cash Receipt" for cash, mode NEFT/RTGS/IMPS/UPI/Cheque (no.) read from the narration only (Tally's bank-allocation transaction type is not synced yet). PDF header now carries GSTIN, address, contact, phone (`lmInfoLines`). Excel export takes whichever layout is shown. 1.412 (owner): Sales/Purchase particulars show only "Sales - item" / "Purchase - item" - packing, labour, freight, GST, round off lines are left out; with no item it is just "Sales" / "Purchase".
 - [ ] **Check 1.411 ledger layouts on a real PC and phone** (not seen in a browser in the build session; phone T layout scrolls sideways at 640px).
 - [ ] Payment mode from Tally itself: sync the bank allocation TRANSACTIONTYPE / instrument no. so mode does not depend on the narration.
