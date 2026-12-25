@@ -1,8 +1,8 @@
 {
- "version": "1.386",
+ "version": "1.387",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.386.exe",
- "sha256": "6e668c703ccc09912a909045ebb6831796a9c8d36eaf781466ad22a2566fbcaf",
- "size": 18731008,
- "notes": "1.386: the Sales screen is the register from your design - one card with the total for the period, a Gross/Net switch and the invoice count with the average bill, month and voucher-type chips that really filter, the monthly sales trend with the amount over each bar, and the invoice rows with Unpaid / Part / Paid labels from Tally's open bills. Tapping a month narrows the list to it. The year-before line now says so plainly when the snapshot has no last-year vouchers instead of showing this year's figure twice. Nothing is written to Tally without your approval."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.387.exe",
+ "sha256": "c3f707a0adbe102556de3993ba5177b63d0377b5bbe09ab23bea5e88c8f75363",
+ "size": 18741760,
+ "notes": "1.387: the party screen is the one from your design - the total due in one card with the date it is as of, oldest bill, then the month-by-month chart of what you sold that party and what they paid, where a month with no voucher is a dashed gap rather than a zero bar, and tapping a month opens that month's vouchers. Credit limit, average pay cycle, PDC and on-account are left blank with a line saying this snapshot does not carry them instead of a guessed number. Open bills show Overdue or Upcoming only where Tally sent a due date, and the WhatsApp reminder writes the message here for you to send yourself. Nothing is written to Tally."
 }
