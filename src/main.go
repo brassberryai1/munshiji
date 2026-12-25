@@ -452,13 +452,13 @@ type Party struct {
 
 // PartyPlace: party ka state/address, jo Tally ke ledger master se aaya.
 type PartyPlace struct {
-	State     string            `json:"state,omitempty"`
-	Address   string            `json:"address,omitempty"`
-	GSTIN     string            `json:"gstin,omitempty"`
-	City      string            `json:"city,omitempty"`
-	Pincode   string            `json:"pincode,omitempty"`
-	StateCode string            `json:"state_code,omitempty"`
-	Broker    string            `json:"broker,omitempty"`
+	State     string `json:"state,omitempty"`
+	Address   string `json:"address,omitempty"`
+	GSTIN     string `json:"gstin,omitempty"`
+	City      string `json:"city,omitempty"`
+	Pincode   string `json:"pincode,omitempty"`
+	StateCode string `json:"state_code,omitempty"`
+	Broker    string `json:"broker,omitempty"`
 	// 1.404: party ka sampark - ledger master me jo Tally bheje (mobile/phone,
 	// contact person, email). Party statement ke upar dikhta hai.
 	Phone   string            `json:"phone,omitempty"`
@@ -2115,21 +2115,21 @@ func exportData(encrypted bool, password string) error {
 	}
 
 	data := map[string]interface{}{
-		"app_name":          APP_NAME,
-		"cash_bank_rows":    cbRows,
-		"cash_bank_total":   map[string]interface{}{"amount": totAmt, "side": totSide, "exact": totExact},
-		"company":           company,
-		"is_sample":         false,
-		"generated_at":      now,
-		"fin_year":          finYear,
-		"snapshot_id":       fmt.Sprintf("SNAP-%s", time.Now().Format("20060102-150405")),
-		"sales_monthly":     salesMonthly,
+		"app_name":        APP_NAME,
+		"cash_bank_rows":  cbRows,
+		"cash_bank_total": map[string]interface{}{"amount": totAmt, "side": totSide, "exact": totExact},
+		"company":         company,
+		"is_sample":       false,
+		"generated_at":    now,
+		"fin_year":        finYear,
+		"snapshot_id":     fmt.Sprintf("SNAP-%s", time.Now().Format("20060102-150405")),
+		"sales_monthly":   salesMonthly,
 		// 1.407: sync period se pehle ke 12 mahine, sirf tooltip ki tulna ke liye.
 		"sales_monthly_prev": SALES_MONTHLY_PREV,
-		"sales_by_ledger":   salesLed,
-		"purchases_monthly": purchMonthly,
-		"debtors":           debtors,
-		"creditors":         creditors,
+		"sales_by_ledger":    salesLed,
+		"purchases_monthly":  purchMonthly,
+		"debtors":            debtors,
+		"creditors":          creditors,
 		// 10:45pm: har ledger ka opening, jaisa Tally ne bheja. Yahi saved copy
 		// me jaata hai aur phone ko bhi milta hai - doosri jagah se nahi.
 		"ledger_openings":      openRowsOut,
@@ -2657,7 +2657,7 @@ type VoucherFull struct {
 	Computed  map[string]string `json:"computed,omitempty"`
 	Weight    *WeightBlock      `json:"weight,omitempty"`
 	Bill      []BillRow         `json:"bill,omitempty"`
-	Bank      []VBank           `json:"bank,omitempty"` // 1.417: Tally ki bank allocation
+	Bank      []VBank           `json:"bank,omitempty"`  // 1.417: Tally ki bank allocation
 	Money     *bool             `json:"money,omitempty"` // 1.57: paisa hilata hai ya nahi
 	// 1.199: amount kahan se aaya - "tally", "party", "sides", ya khaali.
 	// Screen isi se apna shabd chunti hai; bina iske label jhooth bol sakta hai.

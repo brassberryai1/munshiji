@@ -5,9 +5,9 @@ package main
 // data chhoot na jaye.
 
 import (
-	"math"
 	"encoding/binary"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -337,10 +337,10 @@ func voucherOwnAmount(block string) float64 {
 // neeche AMOUNT hota hi nahi - sirf ledger lines hoti hain, jahan debit line
 // ka amount negative hota hai. Isliye:
 //
-//	1. "tally"  - voucher ka apna AMOUNT (bahar wali line), jahan ho
-//	2. "party"  - party ledger line (ISPARTYLEDGER Yes) ka amount
-//	3. "sides"  - Dr jod aur Cr jod me se bada
-//	4. "none"   - kuch bhi nahi mila: amount khaali, andaza nahi
+//  1. "tally"  - voucher ka apna AMOUNT (bahar wali line), jahan ho
+//  2. "party"  - party ledger line (ISPARTYLEDGER Yes) ka amount
+//  3. "sides"  - Dr jod aur Cr jod me se bada
+//  4. "none"   - kuch bhi nahi mila: amount khaali, andaza nahi
 func voucherAmountOf(block string) (float64, string) {
 	own := voucherOwnAmount(block)
 	lineAmt, lineSrc := amountFromLines(block)
@@ -1203,7 +1203,6 @@ func voucherFieldsOf(block string) string {
 	}
 	return strings.Join(out, "\n")
 }
-
 
 // 1.148: Rajiv ke TDL files ka [System: UDF] - TYPE:INDEX -> field ka naam.
 // (Salesman1.txt, for Dalali.txt, spicehouse.txt.) Yahi naam Tally tab
