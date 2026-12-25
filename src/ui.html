@@ -15937,7 +15937,7 @@ window.loadQueue = loadQueue; window.paintQueue = paintQueue;
       const fill = (i===selIdx) ? 'url(#bgr2)' : 'url(#bgr)';
       // 1.396: har bar clickable - hover par rang gehra, title me mahina aur amount.
       // 1.401: native title der se aata tha - ab turant tooltip, amount aur pichhle mahine se badlav.
-      const tip = [it.raw||it.m, 'Sales '+inr(it.v), i ? dtipChange(it.v, items[i-1].v, items[i-1].m) : '', dtipLastYear(items, i), '~Click to open'];
+      const tip = [it.raw||it.m, 'Sales '+inr(it.v), i ? dtipChange(it.v, items[i-1].v, items[i-1].m) : '', dtipLastYear(items, i, (typeof DASH !== 'undefined' && DASH) ? DASH.sales_monthly_prev : null), '~Click to open'];
       s += '<rect class="dbar" data-i="'+i+'" data-tip="'+esc(tip.filter(Boolean).join('\n'))+'" x="'+x.toFixed(1)+'" y="'+(H-h).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="3" fill="'+fill+'"></rect>';
     });
     return s+'</svg>';
@@ -15960,13 +15960,19 @@ window.loadQueue = loadQueue; window.paintQueue = paintQueue;
     const m2 = String(raw||'').match(/^(\d{4})-(\d{2})/);
     return m2 ? (m2[1] + '-' + m2[2]) : '';
   }
-  function dtipLastYear(items, i){
+  /* 1.407: prev = sync period se pehle ke mahine (DASH.sales_monthly_prev,
+     [{month, amount}]). Chart me wo mahina na ho to wahan dekhte hain. */
+  function dtipLastYear(items, i, prev){
     const k = ymKey(items[i] && items[i].raw);
     if(!k) return '';
     const want = (Number(k.slice(0,4)) - 1) + k.slice(4);
     const lbl = MON[Number(k.slice(5,7))-1] + ' ' + want.slice(0,4);
     for(let j=0;j<items.length;j++){
       if(ymKey(items[j].raw) === want) return dtipChange(items[i].v, items[j].v, lbl);
+    }
+    const p = Array.isArray(prev) ? prev : [];
+    for(let j=0;j<p.length;j++){
+      if(p[j] && ymKey(p[j].month) === want) return dtipChange(items[i].v, Number(p[j].amount)||0, lbl);
     }
     return '~' + lbl + ' not in this sync';
   }

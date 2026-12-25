@@ -1,8 +1,8 @@
 {
- "version": "1.406",
+ "version": "1.407",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.406.exe",
- "sha256": "c21815f97925a0e7ba86bd475c4a8e5370b81814095c81ec5a04cdbdda0f383a",
- "size": 14607360,
- "notes": "1.406: Dashboard ke chart par mahine ke saath pichhle saal ka wahi mahina bhi (Sales, Cash & Bank, Profit trend). Profit trend par mahina dabane se us mahine ki Sales book khulti hai. Tally me kuch nahi likha jaata."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.407.exe",
+ "sha256": "1f5806ee103f16ea3e714ed5f4f66e8dec0395f76fb103ce1726a81104ca3446",
+ "size": 14614528,
+ "notes": "1.407: Dashboard ke Sales chart par pichhle saal ka wahi mahina ab sync period se pehle ke vouchers se bhi milta hai (jo is sync me pehle se hain). Mahina na mile to tooltip saaf 'not in this sync' kehta hai. Tally me kuch nahi likha jaata."
 }

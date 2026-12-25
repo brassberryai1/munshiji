@@ -1305,6 +1305,12 @@ func exportData(encrypted bool, password string) error {
 		}
 	}
 	vchRows = kept
+	// 1.407: range se bahar ki rows hatne se pehle, pichhle 12 mahino ki sales
+	// ka mahine-war jod - dashboard ka "last year" tooltip isi se milata hai.
+	SALES_MONTHLY_PREV = prevYearSalesMonthly(vchRows, FROM_DATE)
+	if len(SALES_MONTHLY_PREV) > 0 {
+		logSync(fmt.Sprintf("Sales last year: %d months found in this sync for %s (used only for the dashboard's last-year comparison)", len(SALES_MONTHLY_PREV), prevYearWindow(FROM_DATE)))
+	}
 	// 1.138: quirks #6 - register apna date filter kabhi kabhi nahi maanta aur
 	// poora saal bhej deta hai. Jo rows range se bahar hain unhe yahin hata
 	// diya jaata hai, taaki har screen ek hi period dikhaye.
@@ -2118,6 +2124,8 @@ func exportData(encrypted bool, password string) error {
 		"fin_year":          finYear,
 		"snapshot_id":       fmt.Sprintf("SNAP-%s", time.Now().Format("20060102-150405")),
 		"sales_monthly":     salesMonthly,
+		// 1.407: sync period se pehle ke 12 mahine, sirf tooltip ki tulna ke liye.
+		"sales_monthly_prev": SALES_MONTHLY_PREV,
 		"sales_by_ledger":   salesLed,
 		"purchases_monthly": purchMonthly,
 		"debtors":           debtors,
