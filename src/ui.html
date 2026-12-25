@@ -16958,7 +16958,7 @@ setInterval(lmBar, 1000);
   }
   function ageing(){
     var out=[];
-    document.querySelectorAll('#tab-dashboard .dleg span, #tab-dashboard .dleg div').forEach(function(e){
+    document.querySelectorAll('#tab-dashboard .dleg *').forEach(function(e){
       var m=!e.children.length&&e.textContent.match(/^\s*₹\s*([\d,]+(\.\d+)?)\s*$/);
       if(m) out.push([['0-30','31-60','61-90','90+'][out.length],Number(m[1].replace(/,/g,''))]);
     });
@@ -16988,5 +16988,39 @@ setInterval(lmBar, 1000);
 })();
 </script>
 <script src="munimji-themes.js"></script>
+<!-- Theme pack ke rang app ke card, menu aur likhavat par -->
+<style id="mjb-css">
+html[data-munim-theme]:not([data-munim-theme="classic"])[data-mode]{--bg:var(--mj-bg);--card:var(--mj-surface);--card2:var(--mj-surface);--ink:var(--mj-text);--ink2:var(--mj-text);--ink3:var(--mj-muted);--txt:var(--mj-text);--txt2:var(--mj-muted);--text:var(--mj-text);--text-2:var(--mj-muted);--muted:var(--mj-muted);--muted-2:var(--mj-muted);--line:var(--mj-border);--line2:var(--mj-border);--line-soft:var(--mj-border);--brd:var(--mj-border);--acc:var(--mj-accent);--accent:var(--mj-accent)}
+html[data-munim-theme]:not([data-munim-theme="classic"]) .wrap,html[data-munim-theme]:not([data-munim-theme="classic"]) .shell,html[data-munim-theme]:not([data-munim-theme="classic"]) .main,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid{background:var(--mj-bg)!important;color:var(--mj-text)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) .dcard,html[data-munim-theme]:not([data-munim-theme="classic"]) .card,html[data-munim-theme]:not([data-munim-theme="classic"]) .railcard,html[data-munim-theme]:not([data-munim-theme="classic"]) .accrow,html[data-munim-theme]:not([data-munim-theme="classic"]) .kc,html[data-munim-theme]:not([data-munim-theme="classic"]) .tile,html[data-munim-theme]:not([data-munim-theme="classic"]) .srchbar,html[data-munim-theme]:not([data-munim-theme="classic"]) select,html[data-munim-theme]:not([data-munim-theme="classic"]) input,html[data-munim-theme]:not([data-munim-theme="classic"]) #cmdBox{background:var(--mj-card)!important;color:var(--mj-text)!important;border-color:var(--mj-border)!important;box-shadow:var(--mj-shadow)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) .rail#rail,html[data-munim-theme]:not([data-munim-theme="classic"]) .rail{background:var(--mj-surface)!important;border-color:var(--mj-border)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid h1,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid h2,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid h3,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid td,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid th,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid label,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .dcard *,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .card *:not(.btn),html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .railcard *:not(.btn),html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .accrow *:not(.btn),html[data-munim-theme]:not([data-munim-theme="classic"]) .rail .rnav button,html[data-munim-theme]:not([data-munim-theme="classic"]) .rail .rnav button *,html[data-munim-theme]:not([data-munim-theme="classic"]) .rail .rfoot *:not(#railExit):not(.btn){color:var(--mj-text)!important;-webkit-text-fill-color:var(--mj-text)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .dhead,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .dhead *,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .dsub,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .dsub *,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .muted,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .note,html[data-munim-theme]:not([data-munim-theme="classic"]) .rail .rnav .pm-head+*,html[data-munim-theme]:not([data-munim-theme="classic"]) .rail .rnav .pm-prev{color:var(--mj-muted)!important;-webkit-text-fill-color:var(--mj-muted)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid svg text{fill:var(--mj-text)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .btn:not(.primary){background:var(--mj-surface)!important;color:var(--mj-text)!important;-webkit-text-fill-color:var(--mj-text)!important;border:1px solid var(--mj-border)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .btn.primary{background:var(--mj-accent)!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) #railNav button.on,html[data-munim-theme]:not([data-munim-theme="classic"]) #railNav button.active{background:var(--mj-border)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) .rail div:not(#railExit),html[data-munim-theme]:not([data-munim-theme="classic"]) .rail span,html[data-munim-theme]:not([data-munim-theme="classic"]) .rail b,html[data-munim-theme]:not([data-munim-theme="classic"]) .rail small,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid button:not(.btn),html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid button:not(.btn) *{color:var(--mj-text)!important;-webkit-text-fill-color:var(--mj-text)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) .srchbar input{background:transparent!important;box-shadow:none!important;border:0!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) #railExit,html[data-munim-theme]:not([data-munim-theme="classic"]) #railExit *{color:#fff!important;-webkit-text-fill-color:#fff!important}
+</style>
+<script id="mjb-js">
+(function(){
+  var d=document.documentElement, DARK={'abyssal-teal':1,'cyber-jade':1}, keep=null;
+  // Theme chuna ho to Warm Paper band aur light/dark theme ke saath; Classic par pehle jaisa.
+  function sync(){
+    var t=d.getAttribute('data-munim-theme')||'classic';
+    if(t==='classic'){
+      if(keep){ if(keep.warm) d.setAttribute('data-warm',''); d.setAttribute('data-mode',keep.mode); keep=null; }
+      return;
+    }
+    if(!keep) keep={mode:d.getAttribute('data-mode')||'light',warm:d.hasAttribute('data-warm')};
+    if(d.hasAttribute('data-warm')) d.removeAttribute('data-warm');
+    var m=DARK[t]?'dark':'light'; if(d.getAttribute('data-mode')!==m) d.setAttribute('data-mode',m);
+  }
+  new MutationObserver(sync).observe(d,{attributes:true,attributeFilter:['data-munim-theme','data-mode','data-warm']});
+  sync();
+})();
+</script>
 </body>
 </html>
