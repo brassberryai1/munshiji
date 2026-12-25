@@ -16881,5 +16881,62 @@ function lmBar(){
 }
 setInterval(lmBar, 1000);
 </script>
+<!-- 1.402: page window ke andar (niche kuch na kate) + Purchases/Receipts/Outstanding card me chhote bar chart -->
+<style id="ux2-css">
+.pagegrid{overflow-y:scroll!important;box-sizing:border-box;scrollbar-width:auto;scrollbar-color:#B65C34 transparent}
+#tab-dashboard .ux2host{position:relative}
+#tab-dashboard .ux2mini{position:absolute;right:14px;bottom:12px;width:36%;height:52%;pointer-events:none}
+.modal .box,.sheet,#cmdBox{max-height:92vh;overflow-y:auto}
+</style>
+<script id="ux2-js">
+(function(){
+  var g=document.querySelector('.pagegrid'), t=0;
+  // Page ki unchai window ke andar: niche kuch na kate, scrollbar dikhe.
+  function size(){
+    if(!g||!g.offsetHeight) return;
+    var r=g.getBoundingClientRect(), k=r.height/g.offsetHeight||1;
+    var h=Math.floor((window.innerHeight-Math.max(0,r.top)-6)/k)+'px';
+    if(g.style.height!==h){ g.style.height=h; g.style.maxHeight=h; g.style.flex='0 0 auto'; }
+  }
+  function months(re){
+    var a={};
+    if(typeof mvRows!=='function') return [];
+    mvRows().forEach(function(v){
+      var d=mdYmdISO(v); if(!d||!re.test(String(v.type||''))) return;
+      a[d.slice(0,7)]=(a[d.slice(0,7)]||0)+Math.abs(Number(v.amount||0));
+    });
+    return Object.keys(a).sort().map(function(m){ return [m,a[m]]; });
+  }
+  function ageing(){
+    var out=[];
+    document.querySelectorAll('#tab-dashboard .dleg span, #tab-dashboard .dleg div').forEach(function(e){
+      var m=!e.children.length&&e.textContent.match(/^\s*₹\s*([\d,]+(\.\d+)?)\s*$/);
+      if(m) out.push([['0-30','31-60','61-90','90+'][out.length],Number(m[1].replace(/,/g,''))]);
+    });
+    return out.slice(0,4);
+  }
+  function svg(rows,color){
+    var max=Math.max.apply(null,rows.map(function(r){return r[1];}))||1, w=100/rows.length;
+    return '<svg class="ux2mini" viewBox="0 0 100 100" preserveAspectRatio="none">'+rows.map(function(r,i){
+      var h=Math.max(2,96*r[1]/max);
+      return '<rect x="'+(i*w+w*0.15)+'" y="'+(100-h)+'" width="'+(w*0.7)+'" height="'+h+'" rx="1.5" fill="'+color+'"/>';
+    }).join('')+'</svg>';
+  }
+  function charts(){
+    document.querySelectorAll('#tab-dashboard .dcard').forEach(function(c){
+      var head=c.querySelector('.dhead'); if(!head||c.querySelector('.ux2mini,.dchart,svg')) return;
+      var n=head.textContent.trim().toLowerCase(), rows=[], col='';
+      if(n.indexOf('purchases')===0){ rows=months(/purchase/i); col='#7f9be0'; }
+      else if(n.indexOf('receipts')===0){ rows=months(/receipt/i); col='#4bb592'; }
+      else if(n==='outstanding'){ rows=ageing(); col='#d3a94a'; }
+      if(rows.length<2) return;
+      c.classList.add('ux2host'); c.insertAdjacentHTML('beforeend',svg(rows,col));
+    });
+  }
+  function run(){ clearTimeout(t); t=setTimeout(function(){ size(); charts(); },120); }
+  new MutationObserver(run).observe(document.body,{subtree:true,childList:true});
+  window.addEventListener('resize',run); document.addEventListener('click',run); run();
+})();
+</script>
 </body>
 </html>
