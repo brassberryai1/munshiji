@@ -1,8 +1,8 @@
 {
- "version": "1.397",
+ "version": "1.398",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.397.exe",
- "sha256": "f7b60afee72afe33cba9b4adb7307d6fe90a02e57dcca8b65b5c0149021fd48a",
- "size": 14505472,
- "notes": "1.397: PC par Dark mode ab sach me lagta hai. Pehle Warm Paper setting har baar mode ko Light kar deti thi; ab Warm Paper sirf Light mode ka rang hai. 1.396 ke dashboard click (Cash/Bank chip, Sales ki mahine wali bar, ageing pie) wahi hain. Tally me kuch nahi likha jaata."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.398.exe",
+ "sha256": "184e7678de0570d2a77bd1a9f3c6084f75d81d7b07cc7f2b001efca03e3074fb",
+ "size": 15411712,
+ "notes": "1.398: PC par party ledger ab Debit aur Credit slip me, PDF / Share / Excel ke saath. Tally me kuch nahi likha jaata."
 }
