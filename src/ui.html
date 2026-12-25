@@ -7535,6 +7535,50 @@ function mdBrokerage(){
           otherLines:otherLines, fromField:fromField, fromLedger:fromLedger, fromNone:fromNone, fieldVouchers:fieldVouchers,
           noNameVouchers:noNameVouchers, noNameAmt:noNameAmt};
 }
+/* 1.395: ek broker ki report khuli ho to doosra broker dekhne ke liye
+   wapas list par jaana padta tha. Ab report ke upar hi broker chunne ka
+   dropdown aur pichhla/agla button - bina Close kiye seedha badal jaata hai. */
+function mdBrokerNames(){
+  const d = MD.brk || {rows:[]};
+  return (d.rows||[]).map(function(x){ return x.broker; });
+}
+function mdBrokerPicker(cur){
+  const names = mdBrokerNames();
+  if(names.length < 2) return "";
+  const i = names.indexOf(cur);
+  return '<div class="brkpick" style="display:flex;align-items:center;gap:8px;margin:0 0 14px;padding:8px 10px;border:1px solid rgba(0,0,0,.08);border-radius:10px;background:rgba(0,0,0,.02)">'
+    + '<span class="muted" style="font-size:12px;white-space:nowrap">Broker</span>'
+    + '<button type="button" class="brkstep" data-step="-1" title="Previous broker"'+(i <= 0 ? ' disabled' : '')+' style="padding:4px 10px;cursor:pointer">&#8249;</button>'
+    + '<select id="brkPick" style="flex:1;min-width:0;padding:6px 8px;font:inherit;border-radius:8px;border:1px solid rgba(0,0,0,.15);background:#fff">'
+    + names.map(function(n){ return '<option value="'+esc(n)+'"'+(n === cur ? ' selected' : '')+'>'+esc(n)+'</option>'; }).join("")
+    + '</select>'
+    + '<button type="button" class="brkstep" data-step="1" title="Next broker"'+(i >= names.length-1 ? ' disabled' : '')+' style="padding:4px 10px;cursor:pointer">&#8250;</button>'
+    + '<span class="muted" style="font-size:12px;white-space:nowrap">'+(i+1)+' of '+names.length+'</span>'
+    + '</div>';
+}
+function mdBrokerGo(name){
+  if(!name) return;
+  mdShowBrokerage(name);
+  // left list me bhi wahi row chuni hui dikhe
+  try{
+    document.querySelectorAll('#mdRows .mdrow[data-party]').forEach(function(el){
+      el.classList.toggle("on", el.getAttribute("data-party") === name);
+    });
+  }catch(e){}
+}
+document.addEventListener("change", function(e){
+  const t = e.target;
+  if(t && t.id === "brkPick") mdBrokerGo(t.value);
+});
+document.addEventListener("click", function(e){
+  const b = e.target && e.target.closest ? e.target.closest(".brkstep") : null;
+  if(!b || b.disabled) return;
+  const sel = document.getElementById("brkPick");
+  if(!sel) return;
+  const names = mdBrokerNames();
+  const j = names.indexOf(sel.value) + Number(b.getAttribute("data-step"));
+  if(j >= 0 && j < names.length) mdBrokerGo(names[j]);
+});
 function mdShowBrokerage(party){
   const d = MD.brk || {rows:[]};
   const r = d.rows.filter(function(x){ return x.broker === party; })[0];
@@ -7544,7 +7588,7 @@ function mdShowBrokerage(party){
   // 1.68: broker name nahi - wahi columns, sirf broker ka column hataya.
   if(r.noname){
     const vs = r.vs.slice().sort(function(a,b2){ return (Date.parse(b2.date)||0) - (Date.parse(a.date)||0); });
-    box.innerHTML = '<div class="row" style="justify-content:space-between;align-items:flex-start;gap:10px">'
+    box.innerHTML = mdBrokerPicker(party) + '<div class="row" style="justify-content:space-between;align-items:flex-start;gap:10px">'
       + '<div style="min-width:0"><h2 style="margin:0">(no broker on these vouchers)</h2>'
       + '<div class="sub2">'+r.vs.length+' voucher'+(r.vs.length===1?'':'s')+' with a Dalali line, and no broker field filled on the voucher</div></div>'
       + '<div style="text-align:right"><div class="muted">Total</div><div class="bigline" style="font-size:20px">'+(total ? inr(total) : 'no amount')+'</div></div></div>'
@@ -7569,7 +7613,7 @@ function mdShowBrokerage(party){
   }
   // 1.106: naam kis field se aaya - wahi line jise Rajiv ne maanga.
   const fld = (r.vs.filter(function(v){ return v.field; })[0] || {}).field || "";
-  let h = '<div class="row" style="justify-content:space-between;align-items:flex-start;gap:10px">'
+  let h = mdBrokerPicker(party) + '<div class="row" style="justify-content:space-between;align-items:flex-start;gap:10px">'
     + '<div style="min-width:0"><h2 style="margin:0">'+esc(r.broker)+'</h2>'
     + '<div class="sub2">Brokerage on '+r.vs.length+' voucher'+(r.vs.length===1?'':'s')+(fld ? ' \u00b7 name from the voucher\u2019s '+esc(fld)+' field' : '')+'</div></div>'
     + '<div style="text-align:right"><div class="muted">Total</div><div class="bigline" style="font-size:20px">'+(total ? inr(total) : 'no amount')+'</div></div></div>';
