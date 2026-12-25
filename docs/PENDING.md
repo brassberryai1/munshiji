@@ -24,6 +24,7 @@ Last updated: 25 Dec 2026, after 1.418 (+ JS check, leak-check script). Older ha
 
 ## Where the last session stopped
 After 1.418 + checks (Hark session, 25 Dec 2026). Done, no app release (no screen change, no exe, version still 1.418): phone page added to the JS parse check; duplicates removed (src/pages, src/mock-tally.py); trial repo cleanup refused (token has no access to that repo); data-leak check script added (`scripts/leak-check.sh`); adding it to CI is pending (token had no workflow scope). go vet (both tags), go test and go test -tags write pass.
+Exe now ships on GitHub Releases (v1.418).
 Next up, in list order: add leak-check to ci.yml (needs a token with workflow scope or a manual edit), device check of 1.409-1.418 on a real PC and phone (and a fresh sync on live Tally for 1.417), then credit limit sync (needs a live Tally), then the Last Selling Price PC toggle (decide where it lives), then phone Cash & Bank trend. From the Hark list: Exe to GitHub Releases, then Bank auto-match (BRS).
 
 ## Next up (MunimJi AI feature blueprint)
@@ -47,7 +48,7 @@ Stage 3 - automation
 
 ## Hark suggestions, by priority (owner said add them, 25 Dec 2026)
 High - do first
-- [ ] **Exe to GitHub Releases**: stop committing `Munshi-*.exe` (each ~14.6 MB, repo ~465 MB); `update.json` points at the release asset. Update AGENTS.md section 4 to match.
+- [x] **Exe to GitHub Releases** - done f1abd87 (Hark, 25 Dec 2026): release v1.418 carries `Munshi-1.418.exe`; `update.json` `exe_url` points there; exe removed from git, `*.exe` ignored; AGENTS.md section 4 updated. Still pending: (a) the in-app Cloud publish (`fbcloud.go`, 1.170) still uploads the exe into the Pages repo with `ghPutFile` - switch it to a Release upload in a future app release; (b) old exes still sit in git history (~400 MB) - removing them needs a history rewrite + force push, only with the owner's yes.
 - [ ] **Data-leak check in CI** - script done after 1.418 (Hark, 25 Dec 2026, db799fe): `scripts/leak-check.sh` fails on a GSTIN, PAN, Indian mobile number, or a tracked `hisab-data*.json`, `*settings*.json`, `.env`, service-account json, key/DB/log file or `private/`; made-up values in `scripts/leak-allow.txt`. Run it by hand before each push for now. **Still pending: add it to `.github/workflows/ci.yml`** as the first step (`working-directory: .`, `run: sh scripts/leak-check.sh`) - the Hark token had no `workflow` scope, so GitHub refused the CI change. Not covered: bank A/c numbers.
 - [x] **Phone page in the JS check** - done after 1.418 (Hark, 25 Dec 2026, 40db67a): `checkjs_test.go` now runs `node --check` on every inline script of `src/ui.html` and `src/phone/index.html` (src= blocks skipped), plus a failure-path test.
 - [ ] **Bank auto-match (BRS)**: bank statement vs Tally receipts/payments; `bankscan.go` already reads statements. (Same as "Bank auto-match" in Older ideas.)
