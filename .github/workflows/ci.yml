@@ -1,0 +1,24 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: src/go.mod
+      - name: vet
+        run: go vet ./...
+      - name: test (read-only build)
+        run: go test -count=1 ./...
+      - name: test (write build)
+        run: go test -count=1 -tags write ./...
+      - name: build windows exe (read-only, as shipped)
+        run: GOOS=windows GOARCH=amd64 go build -ldflags="-s -w -H=windowsgui" -o /tmp/Munshi.exe .
