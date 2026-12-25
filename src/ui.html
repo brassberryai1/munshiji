@@ -7864,6 +7864,41 @@ function mdPaintInsights(q){
    nahi bika, 60/90/120, key munimji_alert_stock_days, default 90). Wahi
    /api/insights jo "Dead stock & ageing" screen padhti hai; din sync ke
    aakhri voucher se gine jaate hain. Tap = woh list, usi din ke saath. */
+/* 1.419: GST due + cash alerts. alGstDue aur alCash PC (src/ui.html) aur phone
+   (src/phone/index.html) me bilkul same hain; alerts_drift_test.go dono ko
+   node me chalata hai. Monthly filer ki tareekhen: GSTR-1 11 ko, GSTR-3B 20 ko,
+   pichhle mahine ke liye (QRMP ki tareekhen alag). Return file hua ya nahi, ye
+   Tally nahi bhejta - isliye sirf yaad dilana. Cash: Tally closing Cash + Bank
+   chuni hui seema se kam = Low cash; aaj ke Payments usi seema se zyada = Big
+   payment. Seema 50k / 1L / 5L, key munimji_alert_low_cash, default 1L. */
+var AL_CASH_OPTS = [50000, 100000, 500000];
+function alGstDue(now){
+  var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  var y = now.getFullYear(), m = now.getMonth(), d = now.getDate(), day0 = new Date(y, m, d);
+  function due(yy, mm, dd, form){
+    var at = new Date(yy, mm, dd), pm = new Date(yy, mm - 1, 1);
+    return {form: form, period: MON[pm.getMonth()] + " " + pm.getFullYear(),
+      label: dd + " " + MON[at.getMonth()] + " " + at.getFullYear(), days: Math.round((at - day0) / 864e5)};
+  }
+  if(d <= 11) return [due(y, m, 11, "GSTR-1"), due(y, m, 20, "GSTR-3B")];
+  if(d <= 20) return [due(y, m, 20, "GSTR-3B"), due(y, m + 1, 11, "GSTR-1")];
+  return [due(y, m + 1, 11, "GSTR-1"), due(y, m + 1, 20, "GSTR-3B")];
+}
+function alCash(td, at){
+  td = td || {};
+  var t = td.today || {}, out = {low: false, big: false, cash: null, paid: Number(t.payments || 0), paid_n: Number(t.payments_n || 0)};
+  if(typeof td.cash_bank === "number"){ out.cash = td.cash_bank; out.low = td.cash_bank < at; }
+  out.big = out.paid > 0 && out.paid >= at;
+  return out;
+}
+function alCashAt(){
+  var n = 0; try{ n = Number(localStorage.getItem("munimji_alert_low_cash")); }catch(e){}
+  return AL_CASH_OPTS.indexOf(n) >= 0 ? n : 100000;
+}
+function alCashChip(n){ return n >= 100000 ? (n / 100000) + "L" : (n / 1000) + "k"; }
+function alGstText(g){
+  return g.map(function(x){ return x.form + " for " + x.period + ": " + x.label + (x.days === 0 ? ", today" : ", in " + x.days + (x.days === 1 ? " day" : " days")); }).join("; ");
+}
 const ALERT_PARTY_DAYS = [30, 45, 60], ALERT_STOCK_DAYS = [60, 90, 120];
 function alertDays(key, opts, def){
   let n = 0; try{ n = Number(localStorage.getItem(key)); }catch(e){}
@@ -7906,14 +7941,28 @@ function pcAlertsPaint(){
   h += row("dead", "Dead stock", it.length, it.length===1?"item":"items",
     it.length ? "Not sold for "+sd+"+ days: "+names(it, function(x){ return x.item+" ("+(x.days<0?"never sold":x.days+"d")+")"; }) : "Every item sold in the last "+sd+" days.",
     chips("stock", ALERT_STOCK_DAYS, sd));
-  h += '<div class="dsub">Days counted to the last voucher in this sync'+(d.anchor ? " ("+esc(d.anchor)+")" : "")+'. Tap a row for the full list.</div></div>';
+  // 1.419: GST due aur Cash / Big payment - same rows phone par (phAlertsHTML).
+  const gst = alGstDue(new Date()), soon = gst.filter(function(x){ return x.days <= 7; }).length;
+  h += '<div class="darow"><div class="dahead"><b>GST due</b></div>'
+    + '<div class="dan'+(gst[0].days <= 3 ? " bad" : "")+'">'+(soon ? soon+" due in 7 days" : "Next in "+gst[0].days+" days")+'</div>'
+    + '<div class="dsub">'+esc(alGstText(gst))+'. Monthly filer dates; QRMP dates differ.</div></div>';
+  const cat = alCashAt(), cs = alCash(DASH && DASH.today, cat), cn = (cs.low?1:0) + (cs.big?1:0);
+  const cbits = [];
+  if(cs.cash !== null) cbits.push((cs.low ? "Low cash: " : "Cash + Bank ")+inr(Math.abs(cs.cash))+(cs.cash < 0 ? " Cr" : "")+(cs.low ? " is under "+inr(cat) : ""));
+  cbits.push(cs.big ? "Big payment: "+inr(cs.paid)+" paid today ("+cs.paid_n+(cs.paid_n===1?" entry":" entries")+")" : (cs.paid ? "Paid today "+inr(cs.paid) : "No payment today"));
+  h += '<div class="darow"><div class="dahead"><b>Cash &amp; payments</b><span class="dachips">'
+    + AL_CASH_OPTS.map(function(n){ return '<button type="button" class="dachip'+(n===cat?" on":"")+'" data-alk="cash" data-alv="'+n+'">'+alCashChip(n)+'</button>'; }).join("")
+    + '</span></div><div class="dan'+(cn?" bad":"")+'">'+(cn ? cn+(cn===1?" alert":" alerts") : "None")+'</div>'
+    + '<div class="dsub">'+esc(cbits.join("; "))+'. Limit '+inr(cat)+'.</div></div>';
+  h += '<div class="dsub">Days counted to the last voucher in this sync'+(d.anchor ? " ("+esc(d.anchor)+")" : "")+'. Tap a party or stock row for the full list.</div></div>';
   box.innerHTML = h;
 }
 document.addEventListener("click", function(e){
   const c = e.target && e.target.closest ? e.target.closest("[data-alk]") : null;
   if(c){
     e.stopPropagation();
-    try{ localStorage.setItem(c.getAttribute("data-alk")==="party" ? "munimji_alert_party_days" : "munimji_alert_stock_days", c.getAttribute("data-alv")); }catch(err){}
+    const ak = c.getAttribute("data-alk");
+    try{ localStorage.setItem(ak==="party" ? "munimji_alert_party_days" : (ak==="cash" ? "munimji_alert_low_cash" : "munimji_alert_stock_days"), c.getAttribute("data-alv")); }catch(err){}
     pcAlertsPaint(); return;
   }
   const r = e.target && e.target.closest ? e.target.closest("[data-alopen]") : null;

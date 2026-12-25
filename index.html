@@ -1054,7 +1054,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.418 -->
+<!-- BUILD:1.419 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1430,7 +1430,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.418";                       // is page ka apna build
+var BUILD = "1.419";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -4385,6 +4385,41 @@ function renderHome(){
    nahi bika, 60/90/120, key munimji_alert_stock_days, default 90). Wahi
    xrInactiveCustomers / xrInactiveItems jo Extra Reports me hain; din aaj se.
    Tap = woh report, usi din ke saath. PC par same card (src/ui.html pcAlertsPaint). */
+/* 1.419: GST due + cash alerts. alGstDue aur alCash PC (src/ui.html) aur phone
+   (src/phone/index.html) me bilkul same hain; alerts_drift_test.go dono ko
+   node me chalata hai. Monthly filer ki tareekhen: GSTR-1 11 ko, GSTR-3B 20 ko,
+   pichhle mahine ke liye (QRMP ki tareekhen alag). Return file hua ya nahi, ye
+   Tally nahi bhejta - isliye sirf yaad dilana. Cash: Tally closing Cash + Bank
+   chuni hui seema se kam = Low cash; aaj ke Payments usi seema se zyada = Big
+   payment. Seema 50k / 1L / 5L, key munimji_alert_low_cash, default 1L. */
+var AL_CASH_OPTS = [50000, 100000, 500000];
+function alGstDue(now){
+  var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  var y = now.getFullYear(), m = now.getMonth(), d = now.getDate(), day0 = new Date(y, m, d);
+  function due(yy, mm, dd, form){
+    var at = new Date(yy, mm, dd), pm = new Date(yy, mm - 1, 1);
+    return {form: form, period: MON[pm.getMonth()] + " " + pm.getFullYear(),
+      label: dd + " " + MON[at.getMonth()] + " " + at.getFullYear(), days: Math.round((at - day0) / 864e5)};
+  }
+  if(d <= 11) return [due(y, m, 11, "GSTR-1"), due(y, m, 20, "GSTR-3B")];
+  if(d <= 20) return [due(y, m, 20, "GSTR-3B"), due(y, m + 1, 11, "GSTR-1")];
+  return [due(y, m + 1, 11, "GSTR-1"), due(y, m + 1, 20, "GSTR-3B")];
+}
+function alCash(td, at){
+  td = td || {};
+  var t = td.today || {}, out = {low: false, big: false, cash: null, paid: Number(t.payments || 0), paid_n: Number(t.payments_n || 0)};
+  if(typeof td.cash_bank === "number"){ out.cash = td.cash_bank; out.low = td.cash_bank < at; }
+  out.big = out.paid > 0 && out.paid >= at;
+  return out;
+}
+function alCashAt(){
+  var n = 0; try{ n = Number(localStorage.getItem("munimji_alert_low_cash")); }catch(e){}
+  return AL_CASH_OPTS.indexOf(n) >= 0 ? n : 100000;
+}
+function alCashChip(n){ return n >= 100000 ? (n / 100000) + "L" : (n / 1000) + "k"; }
+function alGstText(g){
+  return g.map(function(x){ return x.form + " for " + x.period + ": " + x.label + (x.days === 0 ? ", today" : ", in " + x.days + (x.days === 1 ? " day" : " days")); }).join("; ");
+}
 var PH_ALERT_PARTY = [30, 45, 60], PH_ALERT_STOCK = [60, 90, 120];
 function phAlertDays(key, opts, def){
   var n = 0; try{ n = Number(localStorage.getItem(key)); }catch(e){}
@@ -4416,14 +4451,27 @@ function phAlertsHTML(){
     h += row("stock", "Dead stock", it.length, it.length===1?"item":"items",
       it.length ? "Not sold for "+sd+"+ days"+(val ? ", "+esc(inr(val))+" on the shelf" : "")+": "+names(it, function(r){ return r.name; }) : "Every item sold in the last "+sd+" days.",
       chips("stock", PH_ALERT_STOCK, sd));
-    return h + '<div class="phal-sub" style="margin-top:6px">Tap a row for the full list.</div></div>';
+    // 1.419: GST due aur Cash / Big payment - same rows PC par (pcAlertsPaint).
+    var gst = alGstDue(new Date()), soon = gst.filter(function(x){ return x.days <= 7; }).length;
+    h += '<div class="phal-row"><div class="phal-head"><b>GST due</b></div>'
+      + '<div class="phal-n'+(gst[0].days <= 3 ? " bad" : "")+'">'+(soon ? soon+" due in 7 days" : "Next in "+gst[0].days+" days")+'</div>'
+      + '<div class="phal-sub">'+esc(alGstText(gst))+'. Monthly filer dates; QRMP dates differ.</div></div>';
+    var cat = alCashAt(), cs = alCash(D.today, cat), cn = (cs.low?1:0) + (cs.big?1:0), cbits = [];
+    if(cs.cash !== null) cbits.push((cs.low ? "Low cash: " : "Cash + Bank ")+inr(Math.abs(cs.cash))+(cs.cash < 0 ? " Cr" : "")+(cs.low ? " is under "+inr(cat) : ""));
+    cbits.push(cs.big ? "Big payment: "+inr(cs.paid)+" paid today ("+cs.paid_n+(cs.paid_n===1?" entry":" entries")+")" : (cs.paid ? "Paid today "+inr(cs.paid) : "No payment today"));
+    h += '<div class="phal-row"><div class="phal-head"><b>Cash &amp; payments</b><span>'
+      + AL_CASH_OPTS.map(function(n){ return '<button type="button" class="phal-chip'+(n===cat?" on":"")+'" data-phalk="cash" data-phalv="'+n+'">'+alCashChip(n)+'</button>'; }).join("")
+      + '</span></div><div class="phal-n'+(cn?" bad":"")+'">'+(cn ? cn+(cn===1?" alert":" alerts") : "None")+'</div>'
+      + '<div class="phal-sub">'+esc(cbits.join("; "))+'. Limit '+esc(inr(cat))+'.</div></div>';
+    return h + '<div class="phal-sub" style="margin-top:6px">Tap a customer or stock row for the full list.</div></div>';
   }catch(e){ return ""; }
 }
 document.addEventListener("click", function(e){
   var c = e.target && e.target.closest ? e.target.closest("[data-phalk]") : null;
   if(c){
     e.stopPropagation();
-    try{ localStorage.setItem(c.getAttribute("data-phalk")==="party" ? "munimji_alert_party_days" : "munimji_alert_stock_days", c.getAttribute("data-phalv")); }catch(err){}
+    var ak = c.getAttribute("data-phalk");
+    try{ localStorage.setItem(ak==="party" ? "munimji_alert_party_days" : (ak==="cash" ? "munimji_alert_low_cash" : "munimji_alert_stock_days"), c.getAttribute("data-phalv")); }catch(err){}
     try{ draw(true); }catch(err){}
     return;
   }
@@ -14750,7 +14798,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.418</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.419</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.

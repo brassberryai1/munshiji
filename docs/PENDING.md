@@ -20,12 +20,11 @@ Show the owner the "Next up" items and ask which one to do before changing any c
 At the end of a session, update this file in the same push: tick what you finished (with commit + version),
 move new work in, and write "Where the last session stopped".
 
-Last updated: 25 Dec 2026, after 1.418 (+ JS check, leak-check script, gofmt). Older handoff issues: #2 to #9.
+Last updated: 25 Dec 2026, after 1.419. Older handoff issues: #2 to #9.
 
 ## Where the last session stopped
-After 1.418 + gofmt (Hark session, 25 Dec 2026, 22:30 IST). No app release (no screen change, version still 1.418). Done: lmPart PC/phone drift test (9f334d3); Cloud publish exe -> GitHub Releases (75837db, not released yet, ships with the next version); gofmt of src/reply.go and src/main.go (47275c5). Tried again: leak-check step in ci.yml - push refused, the token has no Workflows permission. History rewrite (remove old exes, ~400 MB -> ~4.5 MB) prepared but NOT pushed: owner paused it.
-Exe ships on GitHub Releases (v1.418).
-Next up, in list order: add leak-check to ci.yml (token with Workflows write, or a manual edit), device check of 1.409-1.418 on a real PC and phone (and a fresh sync on live Tally for 1.417), then credit limit sync (needs a live Tally), then the Last Selling Price PC toggle (decide where it lives), then phone Cash & Bank trend. From the Hark list: Bank auto-match (BRS); next app release should note the Release-upload change.
+After 1.419 (Hark session, 25 Dec 2026, ~22:55 IST). 1.419 released: GST due + Cash & payments rows on the Alerts card (PC and phone), Cloud publish exe to GitHub Releases (75837db), lmPart and alerts PC/phone drift tests. Release v1.419 carries Munshi-1.419.exe. CI leak-check line still blocked (token has no Workflows permission). History rewrite (old exes, ~400 MB -> ~4.5 MB) prepared, paused by the owner.
+Next up, in list order: add leak-check to ci.yml (token with Workflows write, or a manual edit), device check of 1.409-1.419 on a real PC and phone (and a fresh sync on live Tally for 1.417), then credit limit sync (needs a live Tally), then the Last Selling Price PC toggle (decide where it lives), then phone Cash & Bank trend. From the Hark list: Bank auto-match (BRS).
 
 ## Next up (MunimJi AI feature blueprint)
 
@@ -54,8 +53,9 @@ High - do first
 - [ ] **Bank auto-match (BRS)**: bank statement vs Tally receipts/payments; `bankscan.go` already reads statements. (Same as "Bank auto-match" in Older ideas.)
 
 Medium
-- [ ] **GST due alerts** (GSTR-1, 3B) on the dashboard Alerts card (1.418).
-- [ ] **Big payment / low cash alert** on the same Alerts card.
+- [x] **GST due alerts** - done in 1.419, PC and phone: "GST due" row on the Alerts card, next GSTR-1 (11th) and GSTR-3B (20th) for the previous month with days left, red at 3 days or less (`alGstDue`). Monthly-filer dates only (QRMP differs); Tally does not say whether a return is filed, so it is a reminder.
+- [ ] **Check 1.419 alert rows on a real PC and phone** (GST due, Cash & payments, the 50k/1L/5L chips).
+- [x] **Big payment / low cash alert** - done in 1.419, PC and phone: "Cash & payments" row (`alCash`): Low cash when Tally closing Cash + Bank is under the limit, Big payment when today's Payments reach it; limit 50k / 1L / 5L, key `munimji_alert_low_cash`, default 1L. `src/alerts_drift_test.go` keeps the PC and phone copies identical.
 - [ ] **Party statement PDF, one tap + WhatsApp share** (ledger + open bills).
 - [x] **`lmPart` drift test** - done 9f334d3 (Hark, 25 Dec 2026): `src/lmpart_drift_test.go` runs lmMode + lmPart from both pages in node on 11 sample rows; fails on drift.
 
