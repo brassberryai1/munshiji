@@ -872,6 +872,9 @@ body.th-dark .h172dc{fill:#fff}
 .h172pv span{font-size:11px;font-weight:400;color:var(--ph-ink3);margin-left:8px;letter-spacing:0}
 .h172chart{margin-top:8px}
 .h172line{width:100%;height:92px;display:block}
+/* 1.409: tap ke liye - iPhone par click isi se aata hai; chuna hua mahina halka rang */
+.h172hit{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.h172hit.on{fill:rgba(42,74,168,.16)}
 .h172x{display:flex;justify-content:space-between;font-size:10px;color:var(--ph-ink3);margin-top:6px}
 .h172none{font-size:11px;color:var(--ph-ink3);padding:12px 0 4px;line-height:1.5}
 .h172trow{display:flex;align-items:baseline;gap:10px}
@@ -1035,7 +1038,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.408 -->
+<!-- BUILD:1.409 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1411,7 +1414,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.408";                       // is page ka apna build
+var BUILD = "1.409";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -4476,22 +4479,42 @@ function h172lines(a, b){
   }
   // 1.403: tap a month to read its figures. Purchases are matched by month
   // name, so a month with no purchases never shows its neighbour's amount.
+  // 1.409: tip ab PC jaisa - pichhle mahine aur pichhle saal se farak; usi
+  // mahine par doosra tap us mahine ki Sales kholta hai (PC 1.406 jaisa).
   var hits = a.map(function(x, i){
-    var p = b.filter(function(y){ return y.m === x.m; })[0];
-    var tip = x.m + ': Sales ' + h172money(x.v) + ' \u00b7 Purchases ' + (p ? h172money(p.v) : '\u2014');
+    var key = x.raw || x.m;
+    var p = b.filter(function(y){ return (y.raw || y.m) === key; })[0];
+    var tip = key + ': Sales ' + h172money(x.v) + ' \u00b7 Purchases ' + (p ? h172money(p.v) : '\u2014');
+    if(i > 0){
+      var d = x.v - a[i-1].v, pm = a[i-1].raw || a[i-1].m;
+      tip += ' \u00b7 ' + (d === 0 ? ('Same as ' + pm) : ((d > 0 ? '\u25b2 ' : '\u25bc ') + h172money(Math.abs(d)) + ' vs ' + pm));
+    }
+    if(x.raw){
+      var ly = lastYearSales(x.raw, x.v);
+      tip += ' \u00b7 ' + (ly || 'same month last year not in this sync');
+    }
     var w = W/(n-1);
-    return '<rect class="h172hit" x="'+(i*w-w/2).toFixed(1)+'" y="0" width="'+w.toFixed(1)+'" height="'+H+'" fill="transparent" data-tip="'+esc(tip)+'"/>';
+    return '<rect class="h172hit" x="'+(i*w-w/2).toFixed(1)+'" y="0" width="'+w.toFixed(1)+'" height="'+H+'" fill="transparent" data-i="'+i+'" data-m="'+esc(x.raw||'')+'" data-tip="'+esc(tip)+'"/>';
   }).join('');
   return '<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" class="h172line">'
     + '<path d="'+path(a)+' L'+W+' '+H+' L0 '+H+' Z" fill="rgba(42,74,168,.10)"/>'
     + '<path d="'+path(a)+'" fill="none" stroke="#2A4AA8" stroke-width="1.6"/>'
     + '<path d="'+path(b)+'" fill="none" stroke="#93A7DE" stroke-width="1.6"/>' + hits + '</svg>';
 }
+/* 1.409: iPhone Safari document tak click tabhi bhejta hai jab element
+   "clickable" ho - isliye .h172hit par cursor:pointer (CSS) hai. Pehla tap
+   figure dikhata hai, usi mahine par doosra tap us mahine ki Sales kholta hai. */
 document.addEventListener('click', function(ev){
   var el = ev.target;
-  if(!el || !el.getAttribute || el.getAttribute('class') !== 'h172hit') return;
+  if(!el || !el.classList || !el.classList.contains('h172hit')) return;
   var card = el.closest('.h172card'), cap = card && card.querySelector('.h172tip');
-  if(cap) cap.textContent = el.getAttribute('data-tip');
+  if(el.classList.contains('on') && el.getAttribute('data-m')){
+    openMonth('sales', el.getAttribute('data-m'));
+    return;
+  }
+  if(card) card.querySelectorAll('.h172hit.on').forEach(function(r){ r.classList.remove('on'); });
+  el.classList.add('on');
+  if(cap) cap.textContent = el.getAttribute('data-tip') + (el.getAttribute('data-m') ? ' \u00b7 Tap again to open Sales' : '');
 });
 function renderHome172(){
   var t = (D.dash && D.dash.books && D.dash.books.totals) || {};
@@ -4568,8 +4591,9 @@ function renderHome172(){
 
   /* profit trend */
   var pl = D.pnl || {};
-  var sm = (D.sales_monthly || []).slice(-12).map(function(r){ return {m:String(r.month||'').slice(0,3), v:nOf(r.amount)}; });
-  var pm = (D.purchases_monthly || []).slice(-12).map(function(r){ return {m:String(r.month||'').slice(0,3), v:nOf(r.amount)}; });
+  // 1.409: raw = poora mahina ("Apr 2026"), tap par last-year aur Sales kholne ke liye
+  var sm = (D.sales_monthly || []).slice(-12).map(function(r){ return {m:String(r.month||'').slice(0,3), raw:String(r.month||''), v:nOf(r.amount)}; });
+  var pm = (D.purchases_monthly || []).slice(-12).map(function(r){ return {m:String(r.month||'').slice(0,3), raw:String(r.month||''), v:nOf(r.amount)}; });
   // 10:10pm: net profit 0 ho to 0 dikhe - gross par mat girao. Sirf tab
   // gross par jao jab Tally ne net_profit bheja hi na ho.
   var pf = (typeof pl.net_profit === "number" ? pl.net_profit : (nOf(pl.gross_profit) || 0));
@@ -14358,7 +14382,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.408</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.409</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.

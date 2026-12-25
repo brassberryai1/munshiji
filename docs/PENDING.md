@@ -1,8 +1,9 @@
 # PENDING.md - the one pending list for Munshiji
 
 ## Reported by the owner - do first
-- [ ] **Charts do not respond to touch** (25 Dec 2026): tapping a bar / candle / chart point on mobile shows nothing. Phone page charts and the PC dashboard on a touch screen should show the same tooltip as mouse hover (month, amount, change vs last month and vs same month last year) on tap, and open the month on a second tap. Check `src/phone/index.html` (barsHTML, h172lines, Profit trend) and `src/ui.html` (hoverCols, #dtip: hover-only today).
-- [ ] **Phone parity for the PC dashboard features**: last-year comparison on Cash & Bank and Profit trend on the phone (1.408 added it only to Monthly sales), and Profit trend month tap opening that month's Sales like the PC (1.406).
+- [x] **Charts do not respond to touch** (25 Dec 2026) - done in 1.409. PC (`src/ui.html` `dtipInit`): on a touch screen the first tap on a bar / chart month shows the same tooltip as mouse hover (month, amount, change vs last month and vs same month last year, "Tap again to open"); a second tap on the same month opens it; a tap elsewhere or a scroll hides it. Phone (`src/phone/index.html` `h172lines`): Profit trend tap shows Sales, Purchases, change vs last month and vs same month last year; `.h172hit` now has `cursor:pointer` so iPhone Safari delivers the tap. Phone Monthly sales bars already opened the month on tap (rows with the amount printed).
+- [ ] **Check 1.409 on a real touch PC, an iPhone and an Android phone** (could not be run in a browser in the build session).
+- [ ] **Phone parity for the PC dashboard features** - partly done in 1.409: phone Profit trend now has the last-year line and a second tap opens that month's Sales (like PC 1.406). Still pending: the phone home has no Cash & Bank month chart at all, so the PC's Cash & Bank last-year tooltip has nothing to sit on there yet; decide whether to add a small Cash & Bank trend on the phone home.
 
 **Every AI (Claude, Codex, Gemini, Copilot, Cursor, Hark) reads this first, at the start of every session.**
 Owner's rule: every screen feature or fix goes to **both PC and phone** in the same release (AGENTS.md section 0).
@@ -10,11 +11,12 @@ Show the owner the "Next up" items and ask which one to do before changing any c
 At the end of a session, update this file in the same push: tick what you finished (with commit + version),
 move new work in, and write "Where the last session stopped".
 
-Last updated: 25 Dec 2026, after 1.408 (8b7730a). Older handoff issues: #2, #3, #4, #5, #6, #7, #8.
+Last updated: 25 Dec 2026, after 1.409. Older handoff issues: #2 to #9.
 
 ## Where the last session stopped
-After 1.408. Done that session: previous-year sales feed (`sales_monthly_prev`, 1.407) and the
-last-year line on the phone's Monthly sales (1.408). Nothing half-written was committed.
+After 1.409 (Hark session, 25 Dec 2026). Done: touch on charts, PC and phone (see the first item above), released as 1.409
+with a read-only exe. Nothing half-written was committed. Next up: "Check 1.409 on a real touch PC / phone", then
+Credit limit & overdue warning or the PC Last Selling Price toggle.
 
 ## Next up (MunimJi AI feature blueprint)
 

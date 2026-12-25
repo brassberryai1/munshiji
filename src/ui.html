@@ -15991,14 +15991,16 @@ window.loadQueue = loadQueue; window.paintQueue = paintQueue;
     if(window.__dtipOn) return; window.__dtipOn = true;
     const tip = document.createElement('div'); tip.id = 'dtip'; document.body.appendChild(tip);
     let cur = null, card = null;
+    // 1.409: touch par hover nahi hota. Pehla tap tooltip dikhata hai, usi
+    // patti/bar par doosra tap mahina kholta hai (mouse ka click jaisa).
+    let tapEl = null, eatClick = false, touchAt = 0;
     const hide = function(){
       tip.style.display = 'none';
       if(card && card.dataset.dttl !== undefined){ card.title = card.dataset.dttl; delete card.dataset.dttl; }
       cur = null; card = null;
     };
-    document.addEventListener('mousemove', function(ev){
-      const el = ev.target && ev.target.closest ? ev.target.closest('.dchart [data-tip]') : null;
-      if(!el){ if(cur) hide(); return; }
+    const tipEl = function(t){ return t && t.closest ? t.closest('.dchart [data-tip]') : null; };
+    const show = function(el, cx, cy, touch){
       if(el !== cur){
         hide(); cur = el;
         // card ka "Open ..." title chart ke upar na aaye
@@ -16011,17 +16013,42 @@ window.loadQueue = loadQueue; window.paintQueue = paintQueue;
           if(ln.charAt(0) === '\u25b2') cls = 'up';
           else if(ln.charAt(0) === '\u25bc') cls = 'dn';
           else if(ln.charAt(0) === '~' || ln.charAt(0) === '='){ cls = 'mu'; ln = ln.slice(1); }
+          if(touch) ln = ln.replace(/^Click to open/, 'Tap again to open');
           d.className = cls; d.textContent = ln; tip.appendChild(d);
         });
         tip.style.display = 'block';
       }
       const r = tip.getBoundingClientRect();
-      let x = ev.clientX + 14, y = ev.clientY - r.height - 12;
-      if(x + r.width > window.innerWidth - 8) x = ev.clientX - r.width - 14;
-      if(y < 8) y = ev.clientY + 18;
+      let x = cx + 14, y = cy - r.height - 12;
+      if(x + r.width > window.innerWidth - 8) x = cx - r.width - 14;
+      if(x < 8) x = 8;
+      if(y < 8) y = cy + 18;
       tip.style.left = x + 'px'; tip.style.top = y + 'px';
+    };
+    document.addEventListener('mousemove', function(ev){
+      // tap ke baad browser ek nakli mousemove bhejta hai; tooltip wahi rahe
+      if(Date.now() - touchAt < 800) return;
+      const el = tipEl(ev.target);
+      if(!el){ if(cur) hide(); return; }
+      show(el, ev.clientX, ev.clientY);
     });
-    document.addEventListener('scroll', hide, true);
+    document.addEventListener('pointerdown', function(ev){
+      if(ev.pointerType === 'mouse') return;
+      touchAt = Date.now();
+      const el = tipEl(ev.target);
+      if(!el){ hide(); tapEl = null; eatClick = false; return; }
+      // doosra tap: click chalne do (mahina khule), tooltip hata do
+      if(el === tapEl && el === cur){ eatClick = false; hide(); tapEl = null; return; }
+      hide();  // touch ka label ("Tap again to open") naye sire se bane
+      show(el, ev.clientX, ev.clientY, true);
+      tapEl = el; eatClick = true;
+    }, true);
+    document.addEventListener('click', function(ev){
+      if(!eatClick) return;
+      eatClick = false;
+      if(tapEl && tapEl.contains(ev.target)){ ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation(); }
+    }, true);
+    document.addEventListener('scroll', function(){ hide(); tapEl = null; }, true);
   }
   function gstDueNext(now, day){
     const t = new Date(now.getFullYear(), now.getMonth(), now.getDate());
