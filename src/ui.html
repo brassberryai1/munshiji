@@ -17285,6 +17285,23 @@ html[data-munim-theme]:not([data-munim-theme="classic"]) #railExit,html[data-mun
 </script>
 <style>/* 1.403: theme input colours made a second box inside the search bar */
 html[data-munim-theme]:not([data-munim-theme="classic"]) body #railSearch#railSearch{background:transparent!important;border:0!important;box-shadow:none!important}
+/* 1.404: party statement (table + party band) follows the chosen theme.
+   Classic keeps its blue; every other theme takes its own accent. */
+html[data-munim-theme]:not([data-munim-theme="classic"]) .lmslip,html[data-munim-theme]:not([data-munim-theme="classic"]) .lmslip table#lmT{background:var(--mj-card)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) .lmslip table#lmT th,html[data-munim-theme]:not([data-munim-theme="classic"]) .lmslip table#lmT td{border-color:color-mix(in srgb,var(--mj-accent) 28%,var(--mj-border))!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) .lmslip table#lmT tr>*{background:var(--mj-card)!important;color:var(--mj-text)!important;-webkit-text-fill-color:var(--mj-text)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) .lmslip table#lmT tbody tr:nth-child(even)>*{background:color-mix(in srgb,var(--mj-accent) 7%,var(--mj-card))!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) .lmslip table#lmT thead tr>*,html[data-munim-theme]:not([data-munim-theme="classic"]) .lmslip table#lmT tfoot tr:last-child>*{background:color-mix(in srgb,var(--mj-accent) 18%,var(--mj-card))!important;color:var(--mj-accent-2)!important;-webkit-text-fill-color:var(--mj-accent-2)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) .lmslip table#lmT .mid{border-left-color:var(--mj-accent)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) .lmslip table#lmT tfoot tr>*{border-top-color:var(--mj-accent)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) .lmslip table#lmT tfoot tr:last-child>*{border-bottom-color:var(--mj-accent)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) .lmparty,html[data-munim-theme]:not([data-munim-theme="classic"]) .lmparty .lmpcell{background:color-mix(in srgb,var(--mj-accent) 8%,var(--mj-card))!important;border-color:color-mix(in srgb,var(--mj-accent) 28%,var(--mj-border))!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) .lmparty .lmplbl,html[data-munim-theme]:not([data-munim-theme="classic"]) .lmparty .lmpval a{color:var(--mj-accent-2)!important;-webkit-text-fill-color:var(--mj-accent-2)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) .lmparty .lmpval{color:var(--mj-text)!important;-webkit-text-fill-color:var(--mj-text)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) .lmparty .lmsrc,html[data-munim-theme]:not([data-munim-theme="classic"]) .lmparty .lmnone{color:var(--mj-muted)!important;-webkit-text-fill-color:var(--mj-muted)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) .vlastb{background:color-mix(in srgb,var(--mj-accent) 10%,var(--mj-card));border-color:color-mix(in srgb,var(--mj-accent) 30%,var(--mj-border));color:var(--mj-accent-2)}
+html[data-munim-theme]:not([data-munim-theme="classic"]) #mdDetail:has(.lmslip),html[data-munim-theme]:not([data-munim-theme="classic"]) #mdDetail:has(.lmslip) .row,html[data-munim-theme]:not([data-munim-theme="classic"]) #mdDetail:has(.lmslip) .row *{background:var(--mj-card)!important;color:var(--mj-text)!important;-webkit-text-fill-color:var(--mj-text)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) body #mdDetail#mdDetail:has(.lmslip) button{background:color-mix(in srgb,var(--mj-accent) 18%,var(--mj-card))!important;color:var(--mj-accent-2)!important;-webkit-text-fill-color:var(--mj-accent-2)!important}
 </style>
 </body>
 </html>
