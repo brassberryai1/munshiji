@@ -1,8 +1,0 @@
-{
- "version": "1.385",
- "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.385.exe",
- "sha256": "3dea03185637eb319fba6979569b036bd7cc4cabda342f9e636fde80e5e34219",
- "size": 18722816,
- "notes": "1.385: the dashboard now opens on the Bank and Cash card from your design, with the four tiles under it (Sales with the change against last month, Receivables with the overdue figure, Payables with what falls due in seven days, Purchases for this month), the amber needs-attention strip, and every graph tappable: a month on the bars opens that month's vouchers, with an honest line when the phone does not hold them all. Nothing is written to Tally without your approval."
-}

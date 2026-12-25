@@ -1,8 +1,0 @@
-{
- "version": "1.387",
- "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.387.exe",
- "sha256": "c3f707a0adbe102556de3993ba5177b63d0377b5bbe09ab23bea5e88c8f75363",
- "size": 18741760,
- "notes": "1.387: the party screen is the one from your design - the total due in one card with the date it is as of, oldest bill, then the month-by-month chart of what you sold that party and what they paid, where a month with no voucher is a dashed gap rather than a zero bar, and tapping a month opens that month's vouchers. Credit limit, average pay cycle, PDC and on-account are left blank with a line saying this snapshot does not carry them instead of a guessed number. Open bills show Overdue or Upcoming only where Tally sent a due date, and the WhatsApp reminder writes the message here for you to send yourself. Nothing is written to Tally."
-}
