@@ -1,0 +1,8 @@
+{
+ "version": "1.388",
+ "zip_url": "",
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.388.exe",
+ "sha256": "0deccd2c53a0958fefffa76e24a8f7aa30bc9048d38aa046caab567850baec1e",
+ "size": 18748416,
+ "notes": "1.388: the Reports screen is the grid from your design - six tiles (collection trend, top customers, inactive customers and top items worked out from your own vouchers, with sales manager and average collection days left blank because this snapshot does not carry them) and the full report list under More reports, searchable, each row opening the screen it belongs to. Nothing is written to Tally."
+}
