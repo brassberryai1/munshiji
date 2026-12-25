@@ -16311,10 +16311,19 @@ window.loadQueue = loadQueue; window.paintQueue = paintQueue;
   var dash=q('[data-tab="dashboard"]'); if(dash) nav.insertBefore(dash,nav.firstChild);
   var scan=q('[data-tab="scan"]');
   if(scan){ var s=scan.querySelector('span'); if(s) s.textContent='Bank / PDF Scan'; }
-  group('Data Entry',[scan,q('[data-tab="queue"]'),q('[data-tab="rx"]'),q('[data-tab="pending"]')]);
-  group('Books',[document.getElementById('kidsBooks')]);
-  group('Reports',[document.getElementById('kidsReports')]);
-  group('More',[q('[data-tab="settings"]'),q('[data-tab="sync"]')]);
+  /* 1.403: seven sections. The same buttons are only moved, so their clicks,
+     badges and screens stay as they were. */
+  function books(keys){
+    var w=document.createElement('div'); w.className='rkids';
+    keys.forEach(function(k){ var el=q('[data-book="'+k+'"]'); if(el) w.appendChild(el); });
+    return w;
+  }
+  group('Registers & Books',[books(['sales','purch','rec','pay','cash','bank','jnl','dn'])]);
+  group('Ledgers & Parties',[books(['party','out','brk'])]);
+  group('New Entry / Scan',[scan]);
+  group('Reports & GST',[books(['bs3','bs','pnl','tb','stock','openings'])]);
+  group('Sync & Queue',[q('[data-tab="sync"]'),q('[data-tab="rx"]'),q('[data-tab="queue"]'),q('[data-tab="pending"]')]);
+  group('More & Settings',[q('[data-tab="settings"]')]);
   var k=document.getElementById('kidsReports'); if(k) k.removeAttribute('hidden');
   open(nav.querySelector('.pm'));
   /* Settings ke cards sirf Settings par */
