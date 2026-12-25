@@ -1,8 +1,8 @@
 {
- "version": "1.402",
+ "version": "1.403",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.402.exe",
- "sha256": "06aa682d4777e7fe32bf3cd3c9b2930543b9ed1e744216c3041402663d1f5893",
- "size": 14554624,
- "notes": "1.402: Outstanding me 'Send on WhatsApp' - reminder seedha WhatsApp me, bill profile ki UPI ID aur rakam ke saath. Dashboard par GST due dates card (GSTR-1 11 tareekh, GSTR-3B 20 tareekh, kitne din bache). Tally me kuch nahi likha jaata."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.403.exe",
+ "sha256": "481bda9395e5832ea3194125468b2a58dbdf79fdd988ca9d693e3360476e6361",
+ "size": 14588928,
+ "notes": "1.403: PC menu ab saat hisson me. PC par Ivory & Terracotta rang (Theme button se badal sakte hain). Phone ke Profit trend chart par mahina dabane se Sales aur Purchases dikhte hain. Tally me kuch nahi likha jaata."
 }
