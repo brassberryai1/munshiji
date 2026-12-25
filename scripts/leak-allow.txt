@@ -1,0 +1,18 @@
+# Made-up or public sample values that scripts/leak-check.sh may ignore.
+# One exact value per line. Never add a real customer's GSTIN, PAN or phone.
+# GSTIN placeholder shown in the app (server.go error text, ui.html input)
+27AAAPL1234C1ZV
+# Public sample GSTIN used in TallyPrime / GST docs (companybank_test.go)
+07AABCU9603R1ZM
+# Demo parties (demo.go)
+07AACFA1234B1Z5
+24AACCS9876K1Z2
+08AAFCK5555L1ZW
+24AAECG4321M1ZP
+# Test fixtures
+07AAACA1111A1Z1
+24AAAAA0000A1Z5
+07ABCDE1234F1Z5
+07AABCS1234A1Z2
+9800000000
+9811111111

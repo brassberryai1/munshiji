@@ -40,6 +40,7 @@ The full standard is `docs/FLAWLESS-REPO-WORKFLOW.md`; coding behaviour is in
 - Never commit: tokens, API keys, passwords, `.env`, Tally exports, `hisab-data.json`, settings files, logs, caches, or any customer detail (GSTIN, PAN, bank A/c, signature, letterhead, phone numbers).
 - Customer details are read from the user's PC at run time (`privateDir()`), never baked into source or the exe.
 - Run `git status` before every push; nothing temporary or sensitive may be staged.
+- Run `sh scripts/leak-check.sh` before every push (CI runs it too): it fails on a GSTIN, PAN, mobile number or data/secret file. Only made-up values go in `scripts/leak-allow.txt`.
 - A leaked secret: revoke/rotate first, then purge it from history. Deleting the file is not enough.
 
 ## 4. Munshiji-specific rules
