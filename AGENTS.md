@@ -6,6 +6,17 @@ Copilot, Gemini, Hark and others). `CLAUDE.md`, `.cursorrules` and
 The full standard is `docs/FLAWLESS-REPO-WORKFLOW.md`; coding behaviour is in
 `docs/CLAUDE.md`. Read both before changing anything.
 
+## 0. Start and end of every session (owner's rule, 25 Dec 2026)
+
+- **First, before any code:** read `docs/PENDING.md` and the newest open GitHub issue titled "Pending after ...".
+  Tell the owner, in short, what was done last time and what is next, then **ask which item to do**. Do not start on your own.
+- Items under "Needs a decision" wait for the owner's answer. Items under "Older ideas" were not re-checked: look at the code first.
+- Watch your session / token limit. At about 90% stop starting new edits; commit only working code (tests pass), push,
+  and open a new issue "Pending after <version> (<commit>)" listing done, pending, and where you stopped.
+- **Before the last push:** update `docs/PENDING.md` (tick what you finished with commit + version, add new pending work,
+  rewrite "Where the last session stopped"). That file is the one list; never leave pending work only in chat.
+- Never write a token, password or key in code, commits, issues or reports.
+
 ## 1. Core idea (non-negotiable)
 
 - **Predictability** - explicit inputs, outputs, and errors. Never fail silently.
