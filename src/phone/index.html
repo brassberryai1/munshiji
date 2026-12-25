@@ -966,6 +966,21 @@ body.th-dark .tot-row td{background:rgba(255,255,255,.05)!important;color:#F5F3F
   window.addEventListener("resize",later);
 })();
 </script>
+<style id="lm-css">
+.lmload{width:100%;min-height:240px;margin-top:12px}.lmload i{display:block;height:26px;border-radius:6px;margin-bottom:6px;background:#e9dfd0;animation:lmp 1s infinite alternate}.lmload span{font-size:13px}
+@keyframes lmp{to{opacity:.4}}
+.lmslip{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;margin-top:10px}
+.lmslip>div{flex:1 1 360px;min-width:0;overflow-x:auto}
+.lmslip table#lmT{display:table!important;width:100%!important;border-collapse:collapse;font-size:12.5px;background:transparent!important}
+.lmslip table#lmT th,.lmslip table#lmT td{padding:4px 8px!important;border:1px solid #cdbfa8!important;line-height:1.3;height:auto!important}
+.lmslip table#lmT tr>*{color:#1d150f!important;-webkit-text-fill-color:#1d150f!important;background:#fff!important}
+.lmslip table#lmT tbody tr:nth-child(even)>*{background:#f3e3c6!important}
+.lmslip table#lmT thead tr>*,.lmslip table#lmT tfoot tr>*{background:#3b2314!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font-weight:700}
+.lmslip .num{text-align:right;white-space:nowrap}
+#lmBar{position:fixed;right:100px;bottom:18px;z-index:60;display:none;gap:6px;background:#3b2314;padding:7px;border-radius:12px}
+#lmBar button{border:0;border-radius:8px;padding:7px 14px;font-weight:700;cursor:pointer;background:#fff;color:#3b2314}
+.lmbtns{display:flex;gap:8px;margin:10px 0}.lmbtns .btn{flex:1}
+</style>
 </head>
 <body>
 <script>
@@ -995,7 +1010,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.398 -->
+<!-- BUILD:1.399 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1371,7 +1386,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.398";                       // is page ka apna build
+var BUILD = "1.399";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -8214,6 +8229,110 @@ function billsForParty(name){
   out.sort(function(x,y){ return nOf(y.b.due) - nOf(x.b.due); });
   return out;
 }
+/* 1.399: PC jaisa Debit / Credit slip. */
+/* Debit / Credit slip, aur har table par PDF, Share, Excel. */
+function lmAmt(n){ return Number(n).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function lmSlipModel(name, per, rows, open){
+  var dr=[], cr=[], td=0, tc=0;
+  function add(side, date, part, amt, v){ var row=[date, part, lmAmt(amt)]; if(v!==undefined) row.v=v; (side==="dr"?dr:cr).push(row); if(side==="dr") td+=amt; else tc+=amt; }
+  if(open) add(open>0?"dr":"cr", "", "Opening balance", Math.abs(open));
+  rows.forEach(function(r){ var p = r.part + (r.no ? "  (" + r.type + " " + r.no + ")" : "") + (r.note ? " - " + r.note : "");
+    if(r.dr) add("dr", r.date, p, r.dr, r.v); if(r.cr) add("cr", r.date, p, r.cr, r.v); });
+  var bal = td - tc;
+  if(Math.abs(bal) > 0.004) add(bal>0?"cr":"dr", "", "Closing balance " + (bal>0?"(Dr)":"(Cr)"), Math.abs(bal));
+  var total = lmAmt(Math.max(td,tc));
+  return {title:name, sub:"Ledger statement  |  " + per, parts:[
+    {name:"DEBIT", head:["Date","Particulars","Debit"], rows:dr, foot:["","Total",total]},
+    {name:"CREDIT", head:["Date","Particulars","Credit"], rows:cr, foot:["","Total",total]}]};
+}
+function lmSlipHTML(m){
+  return '<div class="lmslip">' + m.parts.map(function(p){
+    function tr(r, tag){ return "<tr"+(r.v!==undefined?' class="tap" data-v="'+r.v+'"':"")+">" + r.map(function(c,i){ return "<"+tag+(i===2?' class="num"':"")+">"+esc(c)+"</"+tag+">"; }).join("") + "</tr>"; }
+    return '<div><table id="lmT"><thead>' + tr(p.head,"th") + "</thead><tbody>" + p.rows.map(function(r){ return tr(r,"td"); }).join("") + "</tbody><tfoot>" + tr(p.foot,"td") + "</tfoot></table></div>";
+  }).join("") + "</div>";
+}
+function lmFind(){
+  var shown = function(e){ return e.getClientRects().length > 0; };
+  var slip = [].filter.call(document.querySelectorAll(".lmslip"), shown)[0];
+  if(slip && slip.lmModel) return slip.lmModel;
+  var best=null, n=0;
+  [].forEach.call(document.querySelectorAll(".pagegrid table"), function(t){ var c=t.querySelectorAll("tbody tr").length; if(c>n && shown(t)){ best=t; n=c; } });
+  if(!best) return null;
+  var cells = function(r){ return [].map.call(r.cells, function(c){ return c.innerText.replace(/\s+/g," ").trim(); }); };
+  var all = [].filter.call(best.rows, shown).map(cells), head = best.tHead ? all.shift() : all[0].map(function(){ return ""; });
+  var h = [].filter.call(document.querySelectorAll(".pagegrid h1,.pagegrid h2"), shown);
+  var title = h.length ? h[h.length-1].innerText.trim() : "Report";
+  return {title:title, sub:"MunimJi report", parts:[{name:"", head:head, rows:all, foot:null}]};
+}
+function lmPages(m){
+  var W=1754, H=1240, M=50, pages=[], cv, g, y;
+  function page(){ cv=document.createElement("canvas"); cv.width=W; cv.height=H; g=cv.getContext("2d"); pages.push(cv);
+    g.fillStyle="#fff"; g.fillRect(0,0,W,H); g.fillStyle="#3b2314"; g.fillRect(0,0,W,110);
+    g.fillStyle="#fff"; g.font="bold 36px Arial"; g.fillText(m.title, M, 55); g.font="22px Arial"; g.fillText(m.sub, M, 90); y=140; }
+  function wrap(text, w){ var out=[], cur=""; String(text).split("").forEach(function(ch){ if(g.measureText(cur+ch).width > w){ var k=cur.lastIndexOf(" "); if(k>0){ out.push(cur.slice(0,k)); cur=cur.slice(k+1)+ch; } else { out.push(cur); cur=ch; } } else cur+=ch; }); out.push(cur); return out; }
+  page();
+  var two = m.parts.length===2, total = W-2*M;
+  function widths(p, w){ if(two) return [w*.17, w*.59, w*.24]; var len=p.head.map(function(h,i){ return Math.max.apply(null,[String(h).length,6].concat(p.rows.map(function(r){ return Math.min(40,String(r[i]||"").length); }))); }); var s=len.reduce(function(a,b){return a+b;},0); return len.map(function(l){ return w*l/s; }); }
+  /* Debit aur Credit saath-saath, har panna dono taraf se chalta hai */
+  var cols = m.parts.map(function(p,i){ var w = two ? (total-20)/2 : total; return {p:p, x:M+i*(w+20), w:widths(p,w), i:0, done:false}; });
+  var size = two ? 19 : (m.parts[0].head.length > 7 ? 15 : 19), lh = size+7;
+  function row(c, vals, bg, fg, bold){
+    g.font=(bold?"bold ":"")+size+"px Arial";
+    var L=vals.map(function(v,i){ return wrap(v==null?"":v, c.w[i]-14); }), h=Math.max.apply(null,L.map(function(a){return a.length;}))*lh+8, x=c.x;
+    if(c.y+h > H-40) return false;
+    L.forEach(function(lines,i){ g.fillStyle=bg; g.fillRect(x,c.y,c.w[i],h); g.strokeStyle="#cdbfa8"; g.strokeRect(x,c.y,c.w[i],h); g.fillStyle=fg;
+      var right=/^[₹\-]?\s?[\d,]+\.\d\d( ?(Dr|Cr))?$/.test(String(vals[i])); g.textAlign=right?"right":"left";
+      lines.forEach(function(t,k){ g.fillText(t, right?x+c.w[i]-7:x+7, c.y+size+4+k*lh); }); g.textAlign="left"; x+=c.w[i]; });
+    c.y+=h; return true;
+  }
+  for(;;){
+    cols.forEach(function(c){ if(c.done) return; c.y=y; row(c,c.p.head,"#3b2314","#fff",true);
+      while(c.i<c.p.rows.length){ if(!row(c,c.p.rows[c.i], c.i%2?"#f3e3c6":"#fff", "#1d150f")) return; c.i++; }
+      if(!c.p.foot || row(c,c.p.foot,"#3b2314","#fff",true)) c.done=true; });
+    if(cols.every(function(c){ return c.done; })) break;
+    if(pages.length>200) break; page();
+  }
+  pages.forEach(function(c,i){ var k=c.getContext("2d"); k.fillStyle="#666"; k.font="18px Arial"; k.fillText("Page "+(i+1)+" of "+pages.length, W-200, H-14); });
+  return pages;
+}
+function lmPdfBytes(m){
+  var pages=lmPages(m), parts=[], off=[], len=0;
+  function put(s){ var b = typeof s==="string" ? new TextEncoder().encode(s) : s; parts.push(b); len+=b.length; }
+  function obj(n, dict, data){ off[n]=len; put(n+" 0 obj\n"+dict); if(data){ put("\nstream\n"); put(data); put("\nendstream"); } put("\nendobj\n"); }
+  put("%PDF-1.4\n");
+  obj(1,"<</Type/Catalog/Pages 2 0 R>>");
+  obj(2,"<</Type/Pages/Count "+pages.length+"/Kids["+pages.map(function(_,i){ return (3+i*3)+" 0 R"; }).join(" ")+"]>>");
+  pages.forEach(function(cv,i){
+    var n=3+i*3, bin=atob(cv.toDataURL("image/jpeg",0.9).split(",")[1]), img=new Uint8Array(bin.length);
+    for(var j=0;j<bin.length;j++) img[j]=bin.charCodeAt(j);
+    var c="q 842 0 0 595 0 0 cm /I Do Q";
+    obj(n,"<</Type/Page/Parent 2 0 R/MediaBox[0 0 842 595]/Contents "+(n+1)+" 0 R/Resources<</XObject<</I "+(n+2)+" 0 R>>>>>>");
+    obj(n+1,"<</Length "+c.length+">>",c);
+    obj(n+2,"<</Type/XObject/Subtype/Image/Width "+cv.width+"/Height "+cv.height+"/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length "+img.length+">>",img);
+  });
+  var x=len, count=off.length;
+  put("xref\n0 "+count+"\n0000000000 65535 f \n");
+  for(var k=1;k<count;k++) put(String(off[k]).padStart(10,"0")+" 00000 n \n");
+  put("trailer\n<</Size "+count+"/Root 1 0 R>>\nstartxref\n"+x+"\n%%EOF");
+  var all=new Uint8Array(len), at=0; parts.forEach(function(q){ all.set(q,at); at+=q.length; }); return all;
+}
+function lmSave(blob, name){ var a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); }
+function lmDo(what){
+  var m=lmFind(); if(!m) return;
+  var name=(m.title.replace(/[\\\/:*?"<>|]+/g," ").trim()||"Report");
+  if(what==="csv"){
+    var q=function(c){ c=String(c); if(/^[=+@]/.test(c)) c="'"+c; return '"'+c.replace(/"/g,'""')+'"'; };
+    var out=[]; m.parts.forEach(function(p){ if(p.name) out.push(p.name); out.push(p.head.map(q).join(",")); p.rows.forEach(function(r){ out.push(r.map(q).join(",")); }); if(p.foot) out.push(p.foot.map(q).join(",")); out.push(""); });
+    lmSave(new Blob(["\ufeff"+out.join("\r\n")],{type:"text/csv"}), name+".csv"); return;
+  }
+  var blob=new Blob([lmPdfBytes(m)],{type:"application/pdf"});
+  if(what==="share"){
+    var f=new File([blob], name+".pdf", {type:"application/pdf"});
+    if(navigator.canShare && navigator.canShare({files:[f]})){ navigator.share({files:[f], title:m.title}).catch(function(e){ if(e.name!=="AbortError") lmSave(blob, name+".pdf"); }); return; }
+    alert("Is phone par seedha share nahi hota. PDF download ho rahi hai, use WhatsApp ya email me attach kijiye.");
+  }
+  lmSave(blob, name+".pdf");
+}
 var CUR_LED_TABLE = null;
 function ledDateShort(v){
   var t = String(v||"").trim();
@@ -8380,7 +8499,6 @@ function openLedgerDetail(name){
     /* 1.216: screen par wahi purana table format (1.214) - browser khud
        column naapta hai, is liye lamba voucher number kisi column me nahi
        ghusega. Chhah column ka format sirf PDF me hai. */
-    h += '<div class="section-h">Vouchers</div><div class="glass tbl-card"><table class="ledtab"><tr><th>Date</th><th>Voucher</th><th class="num">Dr</th><th class="num">Cr</th><th class="num">Balance</th></tr>';
     var run = opening === null ? 0 : opening;
     var ledRows = [];
     rows.forEach(function(r, i){
@@ -8394,55 +8512,33 @@ function openLedgerDetail(name){
       var vno = String(r.v.no || "");
       var vty = String(r.v.type || "");
       ledRows.push([dts, vno, vty, dr? inr(dr) : "-", cr? inr(cr) : "-", balTxt]);
-      var balNum = inr(Math.abs(run)), balSide = (run>=0? "Dr":"Cr");
-      h += '<tr class="tap" data-v="'+i+'"><td>'+esc(r.v.date||"")+'</td>'
-        + '<td class="vv"><span class="vty">'+esc(vty)+'</span>'+(vno ? '<br><span class="vno">'+esc(vno)+'</span>' : '')+'</td>'
-        + '<td class="num">'+(dr? esc(inr(dr)) : "\u2014")+'</td>'
-        + '<td class="num">'+(cr? esc(inr(cr)) : "\u2014")+'</td>'
-        + '<td class="num balc"><span class="bn">'+esc(balNum)+'</span><span class="bs">'+balSide+'</span></td></tr>';
     });
-    h += '</table></div>';
-    CUR_LED_TABLE = {name:name, opening:opening, derived:derived, tdr:tdr, tcr:tcr, closing:closing,
-                     mismatch:mismatch, anyLine:anyLine, rows:ledRows};
-    if(mismatch){
-      /* 1.220: do alag haal. Opening hai to "short" sahi hai. Opening hi nahi
-         to poora figure hi doosri taraf ho sakta hai - us waqt wo opening
-         likho jo dono ko mila de, "shortfall" nahi. */
-      var gapBody = "";
-      if(opening === null){
-        var needOpen = closing - (tdr - tcr);
-        var stateWords = (opState === "notsent") ? "Tally sent no opening for this ledger."
-          : (opState === "norow") ? "This ledger has no opening row in this copy."
-          : "No openings are saved in this copy.";
-        gapBody = 'Vouchers alone give '+esc(inr(Math.abs(tdr - tcr)))+((tdr - tcr)>=0?" Dr":" Cr")
-          + '. Tally\u2019s closing is '+esc(inr(Math.abs(closing)))+(closing>=0?" Dr":" Cr")
-          + '. An opening of '+esc(inr(Math.abs(needOpen)))+(needOpen>=0?" Dr":" Cr")+' would reconcile them.'
-          + ' ' + stateWords + ' The balance column above runs from zero.';
-      } else {
-        gapBody = '<b>Columns fall '+esc(inr(Math.abs(gap)))+' short of Tally\u2019s closing.</b> '
-          + 'Opening '+esc(inr(Math.abs(opening)))+(opening>=0?" Dr":" Cr")+'. '
-          + 'Dr '+esc(inr(tdr))+' &minus; Cr '+esc(inr(tcr))+' + opening = '
-          + esc(inr(Math.abs(expect)))+(expect>=0?" Dr":" Cr")
-          + ' against Tally\u2019s '+esc(inr(Math.abs(closing)))+(closing>=0?" Dr":" Cr")
-          + '. Cause: the vouchers here do not add up to the opening plus Tally\u2019s closing.'
-          + ' The balance column above still runs from the opening; it just ends at a different figure from Tally\u2019s closing.';
-      }
-      h += '<div class="section-h gapsh"><span>What does not add up</span>'
-        + '<button class="mmi" id="gapMM" aria-expanded="true" aria-label="Minimise the gap note" type="button">\u2212</button></div>';
-      h += '<div class="note gapnote" id="gapBox">'+gapBody+'</div>';
+    var slipRows = [];
+    rows.forEach(function(r, i){
+      var dr = (r.line && r.line.dr) ? nOf(r.line.amount) : 0, cr = (r.line && !r.line.dr) ? nOf(r.line.amount) : 0;
+      if(!anyLine){ var bk = r.v.bucket; if(bk === "sales" || bk === "payment") dr = nOf(r.v.amount); else cr = nOf(r.v.amount); }
+      var other = (r.v.ledgers || []).filter(function(l){ return l && String(l.name||"").toLowerCase() !== String(name).toLowerCase() && !!l.dr !== (dr > cr); }).map(function(l){ return l.name; });
+      slipRows.push({date:r.v.date||"", type:r.v.type||"", no:r.v.no||"", dr:dr, cr:cr, v:i, note:String(r.v.narration||""), part:other.slice(0,3).join(", ") || r.v.type || "-"});
+    });
+    /* PC jaisa: opening Tally ke closing se peeche ka hisaab. */
+    var slipOpen = (led && anyLine) ? closing - (tdr - tcr) : null;
+    var per = (D.totals && D.totals.from) ? D.totals.from + " to " + D.totals.to : "Synced period";
+    var slip = lmSlipModel(name, per, slipRows, slipOpen);
+    if(slipOpen && (opening === null || Math.abs(opening - slipOpen) > 0.5)){
+      slip.parts.forEach(function(p){ p.rows.forEach(function(x){ if(x[1] === "Opening balance") x[1] = "Opening (worked back)"; }); });
     }
-    h += '<div class="section-h notsh"><span>How these figures are worked out</span>'
-      + '<button class="mmi" id="noteMM" aria-expanded="true" aria-label="Minimise the note" type="button">\u2212</button></div>';
-    h += '<div class="note" id="noteBox">'
-      + (anyLine
-          ? ((opening === null)
-              ? ("With no opening from Tally (" + (opState === "notsent" ? "Tally sent no opening for this ledger" : (opState === "norow" ? "this ledger has no opening row in this copy" : "no openings are saved in this copy")) + "), the balance column starts at zero and adds each row\u2019s Dr and Cr - it is Munimji\u2019s running total, not Tally\u2019s balance. The closing figure above is Tally\u2019s own. Tap a row to open that voucher.")
-              : (derived
-                  ? ("The balance column runs from the opening worked out above (" + esc(inr(Math.abs(opening))) + (opening>=0?" Dr":" Cr") + ") plus each row\u2019s Dr and Cr, so it lands on Tally\u2019s closing by construction; the closing figure above is Tally\u2019s own. If any voucher for this period has not been read yet, that voucher is inside this opening. Tap a row to open that voucher.")
-                  : ("The balance column runs from Tally\u2019s opening of " + esc(inr(Math.abs(opening))) + (opening>=0?" Dr":" Cr") + " plus each row\u2019s Dr and Cr; the closing figure above is Tally\u2019s own. Tap a row to open that voucher.")))
-          : "Tally did not send the ledger lines on these vouchers, so only the voucher amounts are shown. Tap a row to open the voucher.")
-      + '</div>';
+    h += '<div class="section-h">Vouchers</div>' + lmSlipHTML(slip)
+      + '<div class="lmbtns"><button class="btn primary" data-lm="pdf">PDF</button><button class="btn ghost" data-lm="share">Share</button><button class="btn ghost" data-lm="csv">Excel</button></div>';
+    CUR_LED_TABLE = {name:name, opening:opening, derived:derived, tdr:tdr, tcr:tcr, closing:closing,
+                     mismatch:mismatch, anyLine:anyLine, rows:ledRows, slip:slip};
+    var lmNote = !anyLine ? "Tally did not send the ledger lines on these vouchers, so only the voucher amounts are shown."
+      : !led ? "Tally sent no closing balance for this ledger, so the closing here is only added up from these vouchers."
+      : (opening !== null && !mismatch) ? "Opening is Tally\u2019s own and it matches Tally\u2019s closing."
+      : "Opening is Munimji\u2019s own arithmetic: Tally\u2019s closing balance minus these vouchers. " + (opening === null ? "Tally sent no opening for this ledger." : "Tally\u2019s own opening (above) does not match these vouchers.");
+    h += '<div class="note">' + esc(lmNote) + ' Tap a row to open that voucher.</div>';
     setTimeout(function(){
+      var box = document.querySelector('.lmslip'); if(box) box.lmModel = slip;
+      document.querySelectorAll('[data-lm]').forEach(function(el){ el.onclick = function(){ lmDo(el.dataset.lm); }; });
       document.querySelectorAll('tr.tap[data-v]').forEach(function(el){
         el.onclick = function(){ var r = rows[Number(el.dataset.v)]; if(r) openBill(r.v); };
       });
@@ -10814,7 +10910,7 @@ function ledgerPdf(lt){
   return bytes;
 }
 function pdfForShare(facts){
-  if(CUR_LED_TABLE && CUR_LED_TABLE.rows && CUR_LED_TABLE.rows.length) return ledgerPdf(CUR_LED_TABLE);
+  if(CUR_LED_TABLE && CUR_LED_TABLE.rows && CUR_LED_TABLE.rows.length) return lmPdfBytes(CUR_LED_TABLE.slip);
   return pdfBuild(facts);
 }
 function pdfBuild(facts){
@@ -14118,7 +14214,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.398</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.399</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
