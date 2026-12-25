@@ -40,7 +40,7 @@ repo-name/
 ### How Munshiji maps onto it (agreed exceptions)
 
 - **Go tests live next to the code in `src/`** (`*_test.go`). That is how Go works; there is no separate `tests/` folder.
-- **The repo root is the GitHub Pages site** that the phone and the PC updater read: `index.html`, `sw.js`, `drive.js`, `version.json`, `update.json`, `manifest.webmanifest`, icons, and the current `Munshi-<version>.exe`. These stay at the root on purpose.
+- **The repo root is the GitHub Pages site** that the phone and the PC updater read: `index.html`, `sw.js`, `drive.js`, `version.json`, `update.json`, `manifest.webmanifest`, and icons. These stay at the root on purpose. The exe is not in git: it is a GitHub Release asset that `update.json` points to (since 1.418).
 - **Test fixtures** live in `src/testdata/` and `src/dummybooks/` (Go convention) instead of `data/`.
 - The app reads no environment variables today, so there is no `.env.example`. Add one the day a variable is introduced.
 

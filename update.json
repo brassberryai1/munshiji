@@ -1,7 +1,7 @@
 {
  "version": "1.418",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.418.exe",
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.418/Munshi-1.418.exe",
  "sha256": "287ca0abca1eb8d69768ec50e63ca8122770db85a8e0742fa111b6bd2ef34f4e",
  "size": 14656512,
  "notes": "1.418: Dashboard par Alerts card - Inactive parties (30/45/60 din) aur Dead stock (60/90/120 din). Tap karo to poori list. PC aur phone dono."

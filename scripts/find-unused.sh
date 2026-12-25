@@ -12,4 +12,4 @@ for f in $(git ls-files | grep -vE '\.go$|^\.|^docs/|^scripts/|AGENTS.md|CLAUDE.
   n=$(git grep -l -F "$b" -- ':!*.exe' | grep -v -x -F "$f" | head -1 || true)
   [ -z "$n" ] && echo "$f"
 done
-echo "== keep: index.html sw.js drive.js version.json update.json manifest.webmanifest icons and the current exe are served by GitHub Pages"
+echo "== keep: index.html sw.js drive.js version.json update.json manifest.webmanifest icons are served by GitHub Pages; the exe is a GitHub Release asset"

@@ -51,7 +51,7 @@ The full standard is `docs/FLAWLESS-REPO-WORKFLOW.md`; coding behaviour is in
   (`version`, `exe_url`, `sha256`, `size`, `notes`). `phonezip_test.go` fails if the phone page and `AppVersion` differ.
 - **Phone page: edit `src/phone/` only**, then run `./src/phone/sync-root.sh` and commit both sides. Never hand-edit the root copies.
 - **Windows exe**: in `src/`, `GOOS=windows GOARCH=amd64 go build -ldflags="-s -w -H=windowsgui" -o ../Munshi-<version>.exe .` with the Go version in `src/go.mod`. The shipped exe is the **read-only build** (no `-tags write`): it never writes to Tally.
-- **Keep only the current exe** at the root (the one `update.json` points to). Delete every older `Munshi-*.exe` in the same release commit. Git history keeps the old ones.
+- **The exe goes to GitHub Releases, never into git** (since 1.418, 25 Dec 2026; each exe is ~15 MB and the repo history was ~400 MB). For each release: create release `v1.<build>` on the release commit, upload `Munshi-<version>.exe` as its asset, and set `update.json` `exe_url` to `https://github.com/brassberryai1/munshiji/releases/download/v1.<build>/Munshi-<version>.exe` with that file's `sha256` and `size`. `*.exe` is in `.gitignore`; do not commit one.
 - Comments explain the *why* and carry the version that introduced them (`// 1.392: ...`), matching the existing style.
 - Every release commit message starts with the version and says what changed and why.
 
@@ -59,7 +59,7 @@ The full standard is `docs/FLAWLESS-REPO-WORKFLOW.md`; coding behaviour is in
 
 ```
 /                      GitHub Pages site the phone and updater read (index.html, sw.js, drive.js,
-                       version.json, update.json, manifest, icons, current Munshi-<ver>.exe)
+                       version.json, update.json, manifest, icons; the exe lives on GitHub Releases)
 src/                   Go application + its *_test.go files, ui.html, phone/ (phone page source)
 src/testdata/, src/dummybooks/   test fixtures (small, no real customer data)
 docs/                  setup, build, audit notes, this workflow
