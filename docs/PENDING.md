@@ -5,6 +5,7 @@
 - [ ] **Phone parity for the PC dashboard features**: last-year comparison on Cash & Bank and Profit trend on the phone (1.408 added it only to Monthly sales), and Profit trend month tap opening that month's Sales like the PC (1.406).
 
 **Every AI (Claude, Codex, Gemini, Copilot, Cursor, Hark) reads this first, at the start of every session.**
+Owner's rule: every screen feature or fix goes to **both PC and phone** in the same release (AGENTS.md section 0).
 Show the owner the "Next up" items and ask which one to do before changing any code (see `AGENTS.md` section 0).
 At the end of a session, update this file in the same push: tick what you finished (with commit + version),
 move new work in, and write "Where the last session stopped".

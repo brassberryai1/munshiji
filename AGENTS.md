@@ -16,6 +16,7 @@ The full standard is `docs/FLAWLESS-REPO-WORKFLOW.md`; coding behaviour is in
 - **Before the last push:** update `docs/PENDING.md` (tick what you finished with commit + version, add new pending work,
   rewrite "Where the last session stopped"). That file is the one list; never leave pending work only in chat.
 - Never write a token, password or key in code, commits, issues or reports.
+- **PC and phone together, every time:** any feature or fix that shows on screen goes into both `src/ui.html` (PC) and `src/phone/index.html` (phone) in the same release, including touch (tap must do what mouse hover does). If one side truly cannot have it, write why in the commit and in `docs/PENDING.md`.
 
 ## 1. Core idea (non-negotiable)
 
