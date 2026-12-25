@@ -1,0 +1,61 @@
+# AGENTS.md - rules every AI (and every person) must follow in this repo
+
+This file is read automatically by AI coding tools (Codex, Claude Code, Cursor,
+Copilot, Gemini, Hark and others). `CLAUDE.md`, `.cursorrules` and
+`.github/copilot-instructions.md` point here. **Follow all of it, every time.**
+The full standard is `docs/FLAWLESS-REPO-WORKFLOW.md`; coding behaviour is in
+`docs/CLAUDE.md`. Read both before changing anything.
+
+## 1. Core idea (non-negotiable)
+
+- **Predictability** - explicit inputs, outputs, and errors. Never fail silently.
+- **Cleanliness** - unused file, branch, or dependency? Delete it. Git history is the backup.
+- **Separation** - code, config, secrets, and runtime data never mix.
+
+## 2. Writing code
+
+- Validate inputs early; fail loudly with the step, the input, and the reason.
+- One responsibility per file/function; keep functions readable on one screen.
+- No hardcoded secrets or machine-specific paths.
+- Smallest change that solves the asked problem; touch nothing else (see `docs/CLAUDE.md`).
+- Before every commit, in `src/`:
+  - `go vet ./...`
+  - `go test ./...` (read-only build) **and** `go test -tags write ./...` (write build) - both must pass.
+  - Test the happy path and at least one failure path for what you changed.
+
+## 3. Data and secrets - this repo is PUBLIC
+
+- Never commit: tokens, API keys, passwords, `.env`, Tally exports, `hisab-data.json`, settings files, logs, caches, or any customer detail (GSTIN, PAN, bank A/c, signature, letterhead, phone numbers).
+- Customer details are read from the user's PC at run time (`privateDir()`), never baked into source or the exe.
+- Run `git status` before every push; nothing temporary or sensitive may be staged.
+- A leaked secret: revoke/rotate first, then purge it from history. Deleting the file is not enough.
+
+## 4. Munshiji-specific rules
+
+- **Version bump, every release** - all of these move together to the same `1.<build>`:
+  `src/build.go` (`AppVersion`), `src/phone/index.html` (`BUILD:` comment, `var BUILD`, footer `v1.x`),
+  `src/phone/sw.js` (cache name), `src/phone/version.json`, and `update.json`
+  (`version`, `exe_url`, `sha256`, `size`, `notes`). `phonezip_test.go` fails if the phone page and `AppVersion` differ.
+- **Phone page: edit `src/phone/` only**, then run `./src/phone/sync-root.sh` and commit both sides. Never hand-edit the root copies.
+- **Windows exe**: in `src/`, `GOOS=windows GOARCH=amd64 go build -ldflags="-s -w -H=windowsgui" -o ../Munshi-<version>.exe .` with the Go version in `src/go.mod`. The shipped exe is the **read-only build** (no `-tags write`): it never writes to Tally.
+- **Keep only the current exe and the one before it** at the root. Delete older `Munshi-*.exe` in the same release.
+- Comments explain the *why* and carry the version that introduced them (`// 1.392: ...`), matching the existing style.
+- Every release commit message starts with the version and says what changed and why.
+
+## 5. Repository layout
+
+```
+/                      GitHub Pages site the phone and updater read (index.html, sw.js, drive.js,
+                       version.json, update.json, manifest, icons, current Munshi-<ver>.exe)
+src/                   Go application + its *_test.go files, ui.html, phone/ (phone page source)
+src/testdata/, src/dummybooks/   test fixtures (small, no real customer data)
+docs/                  setup, build, audit notes, this workflow
+scripts/               helper automation (find-unused.sh)
+.github/workflows/     CI: vet, tests (both builds), Windows build
+```
+
+## 6. Cleaning up
+
+Follow the walkthrough in `docs/FLAWLESS-REPO-WORKFLOW.md`: `git status` -> `scripts/find-unused.sh` ->
+`git grep` each candidate -> delete -> build + both test runs -> separate `chore:` commit.
+Never rename files to `_old`/`_v2`. Never mix cleanup with feature work.

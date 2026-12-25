@@ -1,0 +1,37 @@
+# Secrets - never commit (this repo is public)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*secret*
+*credentials*
+
+# Runtime data from the user's PC / Tally
+hisab-data.json
+settings.json
+*.log
+logs/
+private/
+spice-invoice/
+company-bank/
+
+# Build outputs (the release exe at the root is committed on purpose)
+src/*.exe
+src/munshi
+/munshi
+dist/
+build/
+*.test
+*.out
+
+# Caches and editor/OS junk
+node_modules/
+__pycache__/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.tmp
+*.swp
+*~

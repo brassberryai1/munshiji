@@ -25,6 +25,9 @@ func entryFor(kind string) phoneEntry {
 }
 
 func TestQueueChecksPassOnACompleteEntry(t *testing.T) {
+	if !writeBuildForTest {
+		t.Skip("needs the write build (-tags write): the read-only build makes no voucher XML")
+	}
 	row := queueRowFor(entryFor("Sales"), reviewEnv())
 	if row.FailCount != 0 || row.WarnCount != 0 || row.Unknown != 0 {
 		t.Fatalf("expected a clean row, got fail=%d warn=%d unknown=%d: %+v", row.FailCount, row.WarnCount, row.Unknown, row.Checks)

@@ -1,3 +1,5 @@
+//go:build write
+
 package main
 
 import (
