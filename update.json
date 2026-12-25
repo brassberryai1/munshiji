@@ -1,8 +1,8 @@
 {
- "version": "1.388",
+ "version": "1.389",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.388.exe",
- "sha256": "0deccd2c53a0958fefffa76e24a8f7aa30bc9048d38aa046caab567850baec1e",
- "size": 18748416,
- "notes": "1.388: the Reports screen is the grid from your design - six tiles (collection trend, top customers, inactive customers and top items worked out from your own vouchers, with sales manager and average collection days left blank because this snapshot does not carry them) and the full report list under More reports, searchable, each row opening the screen it belongs to. Nothing is written to Tally."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.389.exe",
+ "sha256": "be1843ea8c9d1843bbd5e8f5894f1297ad0b74a68a32be6f9ab6dc06d69923d6",
+ "size": 16541696,
+ "notes": "1.389: back to the 1.383 screens exactly as you had them - the old Reports screen and the old bottom menu, and nothing from 1.384 to 1.388 (no new forms, no new dashboard, no new sales register, no new party detail, no reports grid). Your eight-section fix list, the two silent caps fix and the version alignment are all still in. Nothing is written to Tally."
 }
