@@ -4458,11 +4458,25 @@ function h172lines(a, b){
       return (i ? 'L' : 'M') + px.toFixed(1) + ' ' + py.toFixed(1);
     }).join(' ');
   }
+  // 1.403: tap a month to read its figures. Purchases are matched by month
+  // name, so a month with no purchases never shows its neighbour's amount.
+  var hits = a.map(function(x, i){
+    var p = b.filter(function(y){ return y.m === x.m; })[0];
+    var tip = x.m + ': Sales ' + h172money(x.v) + ' \u00b7 Purchases ' + (p ? h172money(p.v) : '\u2014');
+    var w = W/(n-1);
+    return '<rect class="h172hit" x="'+(i*w-w/2).toFixed(1)+'" y="0" width="'+w.toFixed(1)+'" height="'+H+'" fill="transparent" data-tip="'+esc(tip)+'"/>';
+  }).join('');
   return '<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" class="h172line">'
     + '<path d="'+path(a)+' L'+W+' '+H+' L0 '+H+' Z" fill="rgba(42,74,168,.10)"/>'
     + '<path d="'+path(a)+'" fill="none" stroke="#2A4AA8" stroke-width="1.6"/>'
-    + '<path d="'+path(b)+'" fill="none" stroke="#93A7DE" stroke-width="1.6"/></svg>';
+    + '<path d="'+path(b)+'" fill="none" stroke="#93A7DE" stroke-width="1.6"/>' + hits + '</svg>';
 }
+document.addEventListener('click', function(ev){
+  var el = ev.target;
+  if(!el || !el.getAttribute || el.getAttribute('class') !== 'h172hit') return;
+  var card = el.closest('.h172card'), cap = card && card.querySelector('.h172tip');
+  if(cap) cap.textContent = el.getAttribute('data-tip');
+});
 function renderHome172(){
   var t = (D.dash && D.dash.books && D.dash.books.totals) || {};
   var cnt = (D.dash && D.dash.counts) || {};
@@ -4547,6 +4561,7 @@ function renderHome172(){
     + '<div class="h172pv'+(pf < 0 ? ' neg' : '')+'">'+figTap(pf, '', pf < 0)+'<span>'+(pf < 0 ? 'net loss' : 'net profit')+'</span></div>';
   if(sm.length >= 2){
     h += '<div class="h172chart">'+h172lines(sm, pm)+'</div>'
+      + '<div class="h172tip sub" aria-live="polite">Tap a month to see its figures</div>'
       + '<div class="h172x">'+sm.map(function(x){ return '<span>'+esc(x.m)+'</span>'; }).join('')+'</div>';
   } else {
     h += '<div class="h172none">One month in this sync, so there is no trend line yet.</div>';
