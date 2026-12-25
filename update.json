@@ -1,8 +1,8 @@
 {
- "version": "1.384",
+ "version": "1.385",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.384.exe",
- "sha256": "38d6ebfb3f4b88ef4eba57cae210b281cb4f0db1d9916b752811707bde35f6c0",
- "size": 16799744,
- "notes": "1.384: the Sales and Purchase forms on the phone now have the Tally-style Item, Accounting and Voucher switch, bags and weight on every line, GST% per line, the Buyer, Despatch, E-Way and Order sections, and a Net / GST / TOTAL bar. The PC approval inbox shows the whole draft bill, read only. Nothing is written to Tally without your approval."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.385.exe",
+ "sha256": "3dea03185637eb319fba6979569b036bd7cc4cabda342f9e636fde80e5e34219",
+ "size": 18722816,
+ "notes": "1.385: the dashboard now opens on the Bank and Cash card from your design, with the four tiles under it (Sales with the change against last month, Receivables with the overdue figure, Payables with what falls due in seven days, Purchases for this month), the amber needs-attention strip, and every graph tappable: a month on the bars opens that month's vouchers, with an honest line when the phone does not hold them all. Nothing is written to Tally without your approval."
 }
