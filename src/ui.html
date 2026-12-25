@@ -1805,6 +1805,17 @@ table.mini td{padding:8px 8px;border-bottom:1px solid var(--line2)}
 .fctab .up{color:var(--green);font-weight:600}.fctab .dn{color:var(--terra);font-weight:600}
 .dcard .dfig{font-size:30px;font-weight:600;letter-spacing:-.025em;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.08}
 .dcard .dsub{font-size:11px;color:var(--ink3);margin-top:7px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+/* 1.396: dashboard ke andar clickable bar, ageing hisse aur Cash/Bank chip */
+.dcard .dbar{cursor:pointer;transform-box:fill-box;transform-origin:50% 100%;transition:transform .16s ease,opacity .16s ease,filter .16s ease}
+.dcard .dchart svg:hover .dbar{opacity:.55}
+.dcard .dchart svg .dbar:hover{opacity:1;fill:url(#bgr2);transform:scale(1.06,1.08);filter:drop-shadow(0 2px 4px rgba(31,60,147,.35))}
+.dcard .dseg{cursor:pointer;transition:stroke-width .16s ease,opacity .16s ease}
+.dcard .dial:hover .dseg{opacity:.5}
+.dcard .dial .dseg:hover{opacity:1;stroke-width:21}
+.dcard .dlegrow{cursor:pointer;border-radius:6px;padding:2px 4px;margin:-2px -4px;transition:background .15s ease}
+.dcard .dlegrow:hover{background:rgba(20,26,54,.06)}
+.dcard .cbchip{cursor:pointer;padding:2px 9px;border-radius:999px;background:rgba(42,74,168,.08);color:var(--ink2,#2a3350);transition:background .15s ease,color .15s ease}
+.dcard .cbchip:hover{background:#2A4AA8;color:#fff}
 .dcard .dsub .up{color:var(--green);font-weight:600}
 .dcard .dsub .dn{color:var(--terra);font-weight:600}
 .dcard .dchart{margin-top:12px}
@@ -6336,7 +6347,12 @@ function mdPaintOut(q){
       });
     });
   }
-  $("#mdTitle").textContent = "Outstanding";
+  /* 1.396: umar ka filter (0-30 / 31-60 / 61-90 / 90+) - sirf wo parties
+     jinke bill us umar me hain, aur amount bhi usi umar ka. */
+  if(MD.outAge){
+    list = list.filter(function(r){ return ((r.buckets||{})[MD.outAge]||0) > 0; });
+  }
+  $("#mdTitle").textContent = "Outstanding" + (MD.outAge ? " \u00b7 " + MD.outAge + " days" : "");
   $("#mdCount").textContent = "\u00b7 " + list.length;
   try{ const w = document.querySelector(".mdwrap.mdcol"); if(w) w.classList.add("outsplit"); }catch(e){}
   if($("#mdSub")) $("#mdSub").textContent = (side === "pay")
@@ -6358,7 +6374,9 @@ function mdPaintOut(q){
     });
     return a;
   };
-  const shownTotal = MD.outBand
+  const shownTotal = MD.outAge
+    ? list.reduce(function(a,r){ return a + ((r.buckets||{})[MD.outAge]||0); }, 0)
+    : MD.outBand
     ? list.reduce(function(a,r){ return a + mdBandAmt(r); }, 0)
     : list.reduce(function(a,r){ return a + (r.total||0); }, 0);
   // 1.164: upar ek hero - total ek donut me, aur neeche Current / Overdue.
@@ -6407,9 +6425,11 @@ function mdPaintOut(q){
         : '<div style="margin-top:8px;font-size:12px;color:var(--muted)">These bills came in without a bill date, so Current and Overdue are not split - the ring is the whole amount.</div>')
     + (MD.outBand ? '<div style="margin-top:8px"><button type="button" class="btn ghost small" data-outband="clear">Showing '
         + (MD.outBand==="cur" ? "Current" : "Overdue") + ' bills only - show all</button></div>' : '')
+    + (MD.outAge ? '<div style="margin-top:8px"><button type="button" class="btn ghost small" data-outband="clear">Showing '
+        + esc(MD.outAge) + ' days bills only - show all</button></div>' : '')
     + '</div>';
   const listHead = '<div class="mdrow" style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600">'
-    + '<div class="no">Party</div><div class="amt">'+(MD.outBand ? (MD.outBand==="cur" ? "Current amount" : "Overdue amount") : "Amount")+'</div></div>'
+    + '<div class="no">Party</div><div class="amt">'+(MD.outAge ? (esc(MD.outAge) + " days amount") : MD.outBand ? (MD.outBand==="cur" ? "Current amount" : "Overdue amount") : "Amount")+'</div></div>'
     + '<div style="font-size:11.5px;color:var(--muted);padding:2px 0 6px">The age split beside each party is worked out by Munimji from the bill dates Tally sent, as of today - Tally does not send that split.</div>';
   const totalRow = list.length
     ? '<div class="mdrow ttot"><div class="no">Total</div><div class="amt">'+inr(shownTotal)+'</div>'
@@ -6422,8 +6442,8 @@ function mdPaintOut(q){
     const bsum = (r.buckets["0-30"]||0)+(r.buckets["31-60"]||0)+(r.buckets["61-90"]||0)+(r.buckets["90+"]||0);
     const ageLine = (bsum > 0) ? ' \u00b7 ' + mdOutAgeLine(r.buckets) : '';
     const bAmt = MD.outBand ? mdBandAmt(r) : 0;
-    const amtCell = MD.outBand ? inr(bAmt) : inr(r.total);
-    const ptLine = MD.outBand
+    const amtCell = MD.outAge ? inr((r.buckets||{})[MD.outAge]||0) : MD.outBand ? inr(bAmt) : inr(r.total);
+    const ptLine = (MD.outBand || MD.outAge)
       ? tag + ' \u00b7 ' + inr(r.total) + ' in all' + ageLine
       : tag + ageLine;
     return '<div class="mdrow" data-out="'+esc(r.party)+'|'+r.side+'">'
@@ -7237,6 +7257,9 @@ async function openTypeScreen(t){
 }
 async function openBookScreen(bk){
   MD.book = bk; MD.type = ""; MD.sel = ""; MD.ledName = ""; MD.ledBook = "";
+  // 1.396: dashboard ke ageing hisse se aaye to sirf usi umar ke bills.
+  MD.outAge = MD.outAgeNext || ""; MD.outAgeNext = "";
+  if(MD.outAge) MD.outBand = "";
   const rb = document.querySelector('.rail button[data-book="'+bk+'"]');
   document.querySelectorAll(".rail button").forEach(x=>x.classList.remove("on","ron"));
   if(rb) rb.classList.add("on");
@@ -9131,12 +9154,13 @@ document.addEventListener("keydown", function(e){
 
 document.addEventListener("click", function(e){
   const os = e.target.closest && e.target.closest("#mdRows [data-outside]");
-  if(os){ MD.outSide = os.dataset.outside; MD.outSel = ""; MD.outBand = ""; mdPaint(); return; }
+  if(os){ MD.outSide = os.dataset.outside; MD.outSel = ""; MD.outBand = ""; MD.outAge = ""; mdPaint(); return; }
   /* 1.179: Current / Overdue band - click se us band ke bill wali parties. */
   const ob = e.target.closest && e.target.closest("#mdRows [data-outband]");
   if(ob){
     const v = ob.dataset.outband;
     MD.outBand = (v === "clear") ? "" : (MD.outBand === v ? "" : v);
+    MD.outAge = ""; // 1.396: band ya "show all" par umar ka filter hat jaata hai
     MD.outSel = "";
     mdPaint();
     return;
@@ -15702,7 +15726,8 @@ window.loadQueue = loadQueue; window.paintQueue = paintQueue;
     return String(s||'').slice(0,3);
   }
   function series(list){
-    return (list||[]).map(r=>({m: shortMon(r.month||r.ym||r.label), v: Math.abs(Number(r.amount||r.value||0))}));
+    // 1.396: raw label bhi saath - bar par click usi se mahina pehchanta hai.
+    return (list||[]).map(r=>({m: shortMon(r.month||r.ym||r.label), raw: String(r.month||r.ym||r.label||''), v: Math.abs(Number(r.amount||r.value||0))}));
   }
   function barsSVG(items, selIdx){
     if(!items.length) return '';
@@ -15718,7 +15743,9 @@ window.loadQueue = loadQueue; window.paintQueue = paintQueue;
       const h = Math.max(6, (it.v/max)*(H-8));
       const x = i*(bw+gap);
       const fill = (i===selIdx) ? 'url(#bgr2)' : 'url(#bgr)';
-      s += '<rect x="'+x.toFixed(1)+'" y="'+(H-h).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="3" fill="'+fill+'"/>';
+      // 1.396: har bar clickable - hover par rang gehra, title me mahina aur amount.
+      s += '<rect class="dbar" data-i="'+i+'" x="'+x.toFixed(1)+'" y="'+(H-h).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="3" fill="'+fill+'">'
+        + '<title>'+esc(it.raw||it.m)+' \u00b7 '+inr(it.v)+' \u00b7 click to open</title></rect>';
     });
     return s+'</svg>';
   }
@@ -15758,9 +15785,10 @@ window.loadQueue = loadQueue; window.paintQueue = paintQueue;
     segs.forEach(g=>{
       const len = total > 0 ? (g.v/total)*C : 0;
       if(len <= 0.5) return;
-      s += '<circle cx="50" cy="50" r="'+R+'" fill="none" stroke="'+g.c+'" stroke-width="17"'
+      // 1.396: har hissa clickable - us umar ke bills ki report khulti hai.
+      s += '<circle class="dseg" data-age="'+(g.k||'')+'" cx="50" cy="50" r="'+R+'" fill="none" stroke="'+g.c+'" stroke-width="17"'
         + ' stroke-dasharray="'+Math.max(0,len-2).toFixed(1)+' '+(C-Math.max(0,len-2)).toFixed(1)+'"'
-        + ' stroke-dashoffset="'+(-off).toFixed(1)+'" transform="rotate(-90 50 50)"/>';
+        + ' stroke-dashoffset="'+(-off).toFixed(1)+'" transform="rotate(-90 50 50)"><title>'+g.l+' \u00b7 '+inr(g.v)+' \u00b7 click to open</title></circle>';
       off += len;
     });
     s += '</g>';
@@ -15881,15 +15909,51 @@ window.loadQueue = loadQueue; window.paintQueue = paintQueue;
     const inS = mkeys.map(k=>({m:shortMon(k), v:money[k].in||0}));
 
     const segs = [
-      {c:'#8DD1B6', v:Number(age.b0_30||0),  l:'0-30 d',  lc:'var(--amb1)'},
-      {c:'#6FBF9F', v:Number(age.b31_60||0), l:'31-60 d', lc:'var(--amb2)'},
-      {c:'#D9B65A', v:Number(age.b61_90||0), l:'61-90 d', lc:'var(--amb3)'},
-      {c:'#B99A4E', v:Number(age.b90p||0),   l:'90+ d',   lc:'var(--amb4)'}
+      {c:'#8DD1B6', v:Number(age.b0_30||0),  l:'0-30 d',  lc:'var(--amb1)', k:'0-30'},
+      {c:'#6FBF9F', v:Number(age.b31_60||0), l:'31-60 d', lc:'var(--amb2)', k:'31-60'},
+      {c:'#D9B65A', v:Number(age.b61_90||0), l:'61-90 d', lc:'var(--amb3)', k:'61-90'},
+      {c:'#B99A4E', v:Number(age.b90p||0),   l:'90+ d',   lc:'var(--amb4)', k:'90+'}
     ];
     const ageTotal = segs.reduce((a,s)=>a+s.v,0);
     const debTotal = Number(deb.total||ageTotal||0);
 
     const card = (cls, inner)=>'<div class="dcard '+cls+'">'+inner+'</div>';
+    /* 1.396: Sales ka bar -> usi mahine ki Sales book. Ageing ka hissa ->
+       usi umar ke bills. Cash/Bank chip -> Cash book ya wahi bank khata. */
+    const dashInnerClick = function(el){
+      const bar = el.closest('.dbar');
+      if(bar){
+        const it = salesS[Number(bar.dataset.i)];
+        const mm = it && String(it.raw||'').match(/^([A-Za-z]{3})[a-z]*\s+(\d{4})/);
+        const mi = mm ? MON.indexOf(mm[1].charAt(0).toUpperCase()+mm[1].slice(1,3).toLowerCase()) : -1;
+        const key = mi >= 0 ? (mm[2] + '-' + (mi < 9 ? '0' : '') + (mi+1)) : '';
+        Promise.resolve(openBookScreen('sales')).then(function(){
+          if(!key) return;
+          const b = monthBounds(key);
+          if($('#mdFrom')) $('#mdFrom').value = b.from;
+          if($('#mdTo')) $('#mdTo').value = b.to;
+          if($('#mdMonth')) $('#mdMonth').value = key;
+          MD.acctKey = '';
+          mdPaint();
+        });
+        return true;
+      }
+      const ag = el.closest('[data-age]');
+      if(ag && ag.dataset.age){
+        MD.outAgeNext = ag.dataset.age;
+        openBookScreen('out');
+        return true;
+      }
+      const ch = el.closest('[data-cbacct]');
+      if(ch){
+        const nm = ch.dataset.cbacct;
+        if(typeof mdKindOf === 'function' && mdKindOf(nm) === 'cash'){ openBookScreen('cash'); return true; }
+        MD.bankAcct = nm;
+        openBookScreen('bank');
+        return true;
+      }
+      return false;
+    };
     const head = (label, sel)=>'<div class="dhead">'+label+(sel?'<span class="dsel">'+sel+' &#9662;</span>':'')+'</div>';
 
     // 3:31pm: funds aur overdraft alag, warna ek net figure side nahi batata.
@@ -15919,7 +15983,8 @@ window.loadQueue = loadQueue; window.paintQueue = paintQueue;
     let h = '';
     h += card('', head('Cash &amp; Bank','This month')
       + '<div class="dfig dfig-2">'+cbFigHTML+'</div>'
-      + '<div class="dsub">'+(cbNames.length?cbNames.map(esc).join(' &middot; '):'no cash or bank balance in this sync')+'</div>'
+      // 1.396: har naam ek chip - Cash par Cash book, bank par wahi bank khata.
+      + '<div class="dsub">'+(cbNames.length?cbNames.map(n=>'<span class="cbchip" data-cbacct="'+esc(n)+'" title="Open '+esc(n)+'">'+esc(n)+'</span>').join(''):'no cash or bank balance in this sync')+'</div>'
       + noteHTML
       + '<div class="dchart">'+(oneMonth?'<div class="dnone">One month in this sync, so there is no line to draw yet.</div>':sparkSVG(inS))+'</div>');
 
@@ -15942,7 +16007,7 @@ window.loadQueue = loadQueue; window.paintQueue = paintQueue;
       + '<div class="dialwrap">'+dialSVG(segs, ageTotal||1, 'TOTAL DUE', inr(debTotal))
       + '<div style="flex:1 1 auto;min-width:0">'
       + '<div class="dleg" style="display:grid!important;grid-template-columns:1fr!important;gap:7px!important;width:100%">'
-        +segs.map(s=>'<div style="display:flex!important;align-items:center!important;gap:8px!important;white-space:nowrap!important">'
+        +segs.map(s=>'<div class="dlegrow" data-age="'+s.k+'" title="Open '+s.l+' bills" style="display:flex!important;align-items:center!important;gap:8px!important;white-space:nowrap!important">'
           +'<i style="background:'+s.lc+';width:8px;height:8px;border-radius:3px;display:inline-block;flex:0 0 8px"></i>'
           +'<span style="flex:1 1 auto;color:var(--muted);font-size:11px">'+s.l+'</span>'
           +'<b style="color:var(--text);font-weight:500;font-size:11.5px;text-align:right">'+inr(s.v)+'</b></div>').join('')+'</div>'
@@ -15984,6 +16049,8 @@ window.loadQueue = loadQueue; window.paintQueue = paintQueue;
         if(!c.dataset.book && !c.dataset.tab) return;
         // 1.175: card par seedha handler - tile jaisa hi, rail ke button jaisa hi.
         c.onclick = function(ev){
+          // 1.396: card ke andar ki cheez par click - pehle wo, phir poora card.
+          if(ev && ev.target && ev.target.closest && dashInnerClick(ev.target)){ ev.preventDefault(); ev.stopPropagation(); return; }
           if(ev){ ev.preventDefault(); ev.stopPropagation(); }
           const bk = c.dataset.book, tb = c.dataset.tab;
           if(tb){

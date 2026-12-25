@@ -1,8 +1,8 @@
 {
- "version": "1.395",
+ "version": "1.396",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.395.exe",
- "sha256": "49461c0b278f887ed139e29bd0215d1de5508db94c5acb557dd41ec1fdea223f",
- "size": 14500352,
- "notes": "1.395: Brokerage screen par ek broker ki report khuli ho to ab upar hi Broker dropdown aur pichhla/agla button hai - doosra broker dekhne ke liye wapas list par jaana nahi padta. Phone page par 1.394 ke Extra Reports wahi hain. Tally me kuch nahi likha jaata."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.396.exe",
+ "sha256": "145412160f036ff450d90e4e292c4487e1c41794806578a3085e47f386321607",
+ "size": 14505472,
+ "notes": "1.396: Dashboard par Cash & Bank card me har khata ek chip hai - Cash par click se Cash book, bank par click se wahi bank khata. Sales card ki har mahine ki bar par click se usi mahine ki Sales book khulti hai. Outstanding ageing pie ke har hisse (aur legend) par click se sirf usi umar (0-30, 31-60, 61-90, 90+ din) ke bills. Hover par bar/hissa gehra aur thoda bada hota hai. Tally me kuch nahi likha jaata."
 }
