@@ -23,11 +23,11 @@ Show the owner the "Next up" items and ask which one to do before changing any c
 At the end of a session, update this file in the same push: tick what you finished (with commit + version),
 move new work in, and write "Where the last session stopped".
 
-Last updated: 25 Dec 2026, after 1.422. Older handoff issues: #2 to #9.
+Last updated: 25 Dec 2026, after 1.423. Older handoff issues: #2 to #9.
 
 ## Where the last session stopped
-After 1.421 (Hark session, 25 Dec 2026, ~23:35 IST). 1.420: Aaj ka haal and Agle 30 din cards removed (owner's ask). gofmt chore e56ef2c. 1.421: Cash & Bank trend on the phone 1.172 home. 1.422: last-rate on/off switch on the phone Sales bill. Releases v1.420-v1.422 carry their exes. Stopped at ~85% of the daily budget before starting credit limit sync (Go sync change across several ledger read paths in balances.go / tallyreq.go; tag CREDITLIMIT not yet seen on a live Tally). CI leak-check line still blocked (token has no Workflows permission).
-Next up, in list order: add leak-check to ci.yml (token with Workflows write, or a manual edit), device check of 1.409-1.421 on a real PC and phone (and a fresh sync on live Tally for 1.417), then credit limit sync (best with a live Tally to confirm the CREDITLIMIT tag), then GSTR-2B vs purchase book match (owner's pick from the app review), decide the PC evening-summary handlers left without buttons in 1.420. From the Hark list: Bank auto-match (BRS).
+After 1.423 (Hark session, 25 Dec 2026, ~23:55 IST). 1.423: GSTR-2B vs purchase book match on PC (card under GSTR-1) and phone (Tax & GST Reports), owner's pick. Release v1.423 carries its exe. Stopped after this one release to stay inside the session limit. CI leak-check line still blocked (token has no Workflows permission).
+Next up, in list order: add leak-check to ci.yml (token with Workflows write, or a manual edit), device check of 1.409-1.421 on a real PC and phone (and a fresh sync on live Tally for 1.417), then credit limit sync (best with a live Tally to confirm the CREDITLIMIT tag), then GSTR-2B credit/debit notes + amendments, decide the PC evening-summary handlers left without buttons in 1.420. From the Hark list: Bank auto-match (BRS).
 
 ## Next up (MunimJi AI feature blueprint)
 
@@ -72,7 +72,9 @@ Low - cleanup
 Gaps found by reading the code after 1.421. "(same as ...)" means it is already listed above; do it from there.
 
 High - money and control
-- [ ] **GSTR-2B vs purchase book match** - no GSTR-2B code yet. Upload/read the 2B JSON, match supplier GSTIN + bill no + amount against Purchase vouchers; list missing-in-2B, missing-in-books, amount mismatch, so ITC is not lost.
+- [x] **GSTR-2B vs purchase book match** - done in 1.423 (Hark, 25 Dec 2026), PC and phone. PC: new "GSTR-2B vs purchase book" card under the GSTR-1 card (`#g2bCard`); phone: Reports > Tax & GST Reports > "GSTR-2B vs Purchases" (`openG2B`). The 2B JSON is read in the browser (never uploaded); purchases come from the synced vouchers, GSTIN from `party_place` when Tally sent it. Match: supplier bill no. (purchase voucher's Reference field, else voucher no., normalised) + GSTIN; then last number of the bill no. + total within Rs 1 (year written differently); then GSTIN + date + total ("bill no. differs"). Rows: matches / total differs / GST differs / bill no. differs / in 2B not in books (ITC not booked) / in books not in 2B (ITC at risk; only purchases dated in the 2B month). Shows ITC at risk and ITC not booked totals, itcavl=N flagged; CSV download. Shared JS (`g2bRead`, `g2bMatch`, ...) is identical on both pages, `src/g2b_drift_test.go` runs both in node. Not covered yet: CDNR (credit/debit notes) and B2BA (amendments).
+- [ ] **Check 1.423 GSTR-2B match with a real 2B JSON from the portal** on PC and phone (field names `rtnprd`, `docdata.b2b[].inv[]` with `inum`/`dt`/`val`/`cgst`/`sgst`/`igst`/`cess`/`itcavl` are from the portal's documented format; confirm on a real download, and that purchases carry the supplier bill no. in Reference).
+- [ ] **GSTR-2B: credit/debit notes (CDNR) and amendments (B2BA)** - next step after 1.423.
 - [ ] **Credit limit from Tally + Block Entry** (same as Stage 1 "Credit limit & overdue warning").
 - [ ] **Bank auto-match (BRS)** (same as Hark High list).
 - [ ] **Staff roles + Admin PIN** (same as Stage 2).
@@ -115,7 +117,7 @@ Quick wins
 - [ ] Ask in Hindi (voice or typing) for reports
 - [ ] Purchase bill photo to entry
 - [ ] Bank auto-match (BRS)
-- [ ] GSTR-3B summary and GSTR-2B vs books match
+- [ ] GSTR-3B summary (GSTR-2B vs books match done in 1.423)
 - [ ] Cash Flow and Ratio Analysis reports on PC
 - [ ] Cost centre P&L, godown-wise stock, batch/expiry, reorder level
 - [ ] Interest on overdue bills, budget vs actual

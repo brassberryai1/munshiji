@@ -1,8 +1,8 @@
 {
- "version": "1.422",
+ "version": "1.423",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.422/Munshi-1.422.exe",
- "sha256": "cf74083ed3ba2043a0eb51fd386d7ad722d201272b9796c753adc2eb7d2535aa",
- "size": 14665216,
- "notes": "1.422: phone Sales bill par 'Show last rate to this party' ka on/off switch - pasand yaad rehti hai."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.423/Munshi-1.423.exe",
+ "sha256": "d2b7262efbb05a7dbf0c03792384190af57df2c6520a4decc104d2c383a4cf2c",
+ "size": 14698496,
+ "notes": "1.423: GSTR-2B vs purchase book match - PC card (GSTR-1 ke neeche) aur phone Tax & GST Reports; ITC at risk aur 2B me hai par book nahi hua, dono dikhte hain."
 }
