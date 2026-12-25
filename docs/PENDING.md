@@ -20,12 +20,12 @@ Show the owner the "Next up" items and ask which one to do before changing any c
 At the end of a session, update this file in the same push: tick what you finished (with commit + version),
 move new work in, and write "Where the last session stopped".
 
-Last updated: 25 Dec 2026, after 1.418 (+ JS check, leak-check script). Older handoff issues: #2 to #9.
+Last updated: 25 Dec 2026, after 1.418 (+ JS check, leak-check script, gofmt). Older handoff issues: #2 to #9.
 
 ## Where the last session stopped
-After 1.418 + checks (Hark session, 25 Dec 2026). Done, no app release (no screen change, no exe, version still 1.418): phone page added to the JS parse check; duplicates removed (src/pages, src/mock-tally.py); trial repo cleanup refused (token has no access to that repo); data-leak check script added (`scripts/leak-check.sh`); adding it to CI is pending (token had no workflow scope). go vet (both tags), go test and go test -tags write pass.
-Exe now ships on GitHub Releases (v1.418).
-Next up, in list order: add leak-check to ci.yml (needs a token with workflow scope or a manual edit), device check of 1.409-1.418 on a real PC and phone (and a fresh sync on live Tally for 1.417), then credit limit sync (needs a live Tally), then the Last Selling Price PC toggle (decide where it lives), then phone Cash & Bank trend. From the Hark list: Exe to GitHub Releases, then Bank auto-match (BRS).
+After 1.418 + gofmt (Hark session, 25 Dec 2026, 22:30 IST). No app release (no screen change, version still 1.418). Done: gofmt of src/reply.go and src/main.go (47275c5). Tried again: leak-check step in ci.yml - push refused, the token has no Workflows permission. History rewrite (remove old exes, ~400 MB -> ~4.5 MB) prepared but NOT pushed: owner paused it.
+Exe ships on GitHub Releases (v1.418).
+Next up, in list order: add leak-check to ci.yml (token with Workflows write, or a manual edit), device check of 1.409-1.418 on a real PC and phone (and a fresh sync on live Tally for 1.417), then credit limit sync (needs a live Tally), then the Last Selling Price PC toggle (decide where it lives), then phone Cash & Bank trend. From the Hark list: in-app Cloud publish to a Release upload (fbcloud.go), then Bank auto-match (BRS).
 
 ## Next up (MunimJi AI feature blueprint)
 
@@ -49,7 +49,7 @@ Stage 3 - automation
 ## Hark suggestions, by priority (owner said add them, 25 Dec 2026)
 High - do first
 - [x] **Exe to GitHub Releases** - done f1abd87 (Hark, 25 Dec 2026): release v1.418 carries `Munshi-1.418.exe`; `update.json` `exe_url` points there; exe removed from git, `*.exe` ignored; AGENTS.md section 4 updated. Still pending: (a) the in-app Cloud publish (`fbcloud.go`, 1.170) still uploads the exe into the Pages repo with `ghPutFile` - switch it to a Release upload in a future app release; (b) old exes still sit in git history (~400 MB) - removing them needs a history rewrite + force push, only with the owner's yes.
-- [ ] **Data-leak check in CI** - script done after 1.418 (Hark, 25 Dec 2026, db799fe): `scripts/leak-check.sh` fails on a GSTIN, PAN, Indian mobile number, or a tracked `hisab-data*.json`, `*settings*.json`, `.env`, service-account json, key/DB/log file or `private/`; made-up values in `scripts/leak-allow.txt`. Run it by hand before each push for now. **Still pending: add it to `.github/workflows/ci.yml`** as the first step (`working-directory: .`, `run: sh scripts/leak-check.sh`) - the Hark token had no `workflow` scope, so GitHub refused the CI change. Not covered: bank A/c numbers.
+- [ ] **Data-leak check in CI** - script done after 1.418 (Hark, 25 Dec 2026, db799fe): `scripts/leak-check.sh` fails on a GSTIN, PAN, Indian mobile number, or a tracked `hisab-data*.json`, `*settings*.json`, `.env`, service-account json, key/DB/log file or `private/`; made-up values in `scripts/leak-allow.txt`. Run it by hand before each push for now. **Still pending: add it to `.github/workflows/ci.yml`** as the first step (`working-directory: .`, `run: sh scripts/leak-check.sh`) - refused again 25 Dec 2026 (second Hark token, fine-grained: no Workflows write permission). Fix: give the token Workflows: Read and write, or paste the 3 lines by hand on github.com. Not covered: bank A/c numbers.
 - [x] **Phone page in the JS check** - done after 1.418 (Hark, 25 Dec 2026, 40db67a): `checkjs_test.go` now runs `node --check` on every inline script of `src/ui.html` and `src/phone/index.html` (src= blocks skipped), plus a failure-path test.
 - [ ] **Bank auto-match (BRS)**: bank statement vs Tally receipts/payments; `bankscan.go` already reads statements. (Same as "Bank auto-match" in Older ideas.)
 
@@ -62,7 +62,7 @@ Medium
 Low - cleanup
 - [ ] **Daily 9 pm summary on the phone** (sales, receipts, cash, who to chase tomorrow).
 - [x] **Remove duplicates** - done 7c1f489 (Hark, 25 Dec 2026): deleted `src/pages/` (old 1.373 phone page copy, unreferenced) and `src/mock-tally.py` (identical to `src/dummybooks/mock-tally.py`).
-- [ ] **gofmt** `src/reply.go` and `src/main.go` (pre-existing), separate `chore:` commit.
+- [x] **gofmt** `src/reply.go` and `src/main.go` - done 47275c5 (Hark, 25 Dec 2026), formatting only. Other files still listed by `gofmt -l` (dash.go, i18n.go, ledgerrange.go, probe.go, scanbank.go and ~15 more) - same kind of `chore:` commit later if wanted.
 
 ## Needs a decision from the owner
 - [ ] **Party portal link** - one link per customer with ledger, open bills and a Pay button. Decide hosting (Firebase, already in `fbcloud.go`?) and privacy: this repo is public, so per-party data must stay in the owner's cloud, never on GitHub Pages.
