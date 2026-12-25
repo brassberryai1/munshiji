@@ -14,7 +14,8 @@
 - [ ] **Check 1.417 on a live Tally**: confirm TallyPrime sends TRANSFERMODE for e-Fund Transfer (tag name not seen on a live Tally yet; if absent the screen shows "e-Fund Transfer"), and that the phone shows bank + mode after a fresh sync.
 - [x] **Charts do not respond to touch** (25 Dec 2026) - done in 1.409. PC (`src/ui.html` `dtipInit`): on a touch screen the first tap on a bar / chart month shows the same tooltip as mouse hover (month, amount, change vs last month and vs same month last year, "Tap again to open"); a second tap on the same month opens it; a tap elsewhere or a scroll hides it. Phone (`src/phone/index.html` `h172lines`): Profit trend tap shows Sales, Purchases, change vs last month and vs same month last year; `.h172hit` now has `cursor:pointer` so iPhone Safari delivers the tap. Phone Monthly sales bars already opened the month on tap (rows with the amount printed).
 - [ ] **Check 1.409 on a real touch PC, an iPhone and an Android phone** (could not be run in a browser in the build session).
-- [ ] **Phone parity for the PC dashboard features** - partly done in 1.409: phone Profit trend now has the last-year line and a second tap opens that month's Sales (like PC 1.406). Still pending: the phone home has no Cash & Bank month chart at all, so the PC's Cash & Bank last-year tooltip has nothing to sit on there yet; decide whether to add a small Cash & Bank trend on the phone home.
+- [x] **Phone parity for the PC dashboard features** - done. 1.409: phone Profit trend got the last-year line and second-tap-opens-Sales. 1.421 (Hark, 25 Dec 2026): phone 1.172 home now has a **Cash & Bank trend** card (`h172CashTrendHTML`, from `atMonths(6)`: received and paid per month, same source as the Atelier home's "Money in and out"), first tap shows the month's figures and change vs last month, second tap opens that month's receipts and payments (`openMonth('money')`). Atelier themes already had the Money in and out card. PC already had the Cash & Bank line (`dtipInit`).
+- [ ] **Check 1.421 Cash & Bank trend on a real phone** (1.172 home, i.e. non-Atelier themes; tap twice on a month).
 
 **Every AI (Claude, Codex, Gemini, Copilot, Cursor, Hark) reads this first, at the start of every session.**
 Owner's rule: every screen feature or fix goes to **both PC and phone** in the same release (AGENTS.md section 0).
@@ -22,11 +23,11 @@ Show the owner the "Next up" items and ask which one to do before changing any c
 At the end of a session, update this file in the same push: tick what you finished (with commit + version),
 move new work in, and write "Where the last session stopped".
 
-Last updated: 25 Dec 2026, after 1.420. Older handoff issues: #2 to #9.
+Last updated: 25 Dec 2026, after 1.421. Older handoff issues: #2 to #9.
 
 ## Where the last session stopped
-After 1.420 (Hark session, 25 Dec 2026, ~23:15 IST). 1.420 released: Aaj ka haal and Agle 30 din cards removed from the phone home (owner's ask), dead PC copies deleted. Release v1.420 carries Munshi-1.420.exe. Then a `chore:` gofmt of the remaining 18 Go files (no app change). Earlier today 1.419: GST due + Cash & payments alerts. CI leak-check line still blocked (token has no Workflows permission). History rewrite paused by the owner.
-Next up, in list order: add leak-check to ci.yml (token with Workflows write, or a manual edit), device check of 1.409-1.419 on a real PC and phone (and a fresh sync on live Tally for 1.417), then credit limit sync (needs a live Tally), then the Last Selling Price PC toggle (decide where it lives), then phone Cash & Bank trend. From the Hark list: Bank auto-match (BRS).
+After 1.421 (Hark session, 25 Dec 2026, ~23:35 IST). 1.420: Aaj ka haal and Agle 30 din cards removed (owner's ask). gofmt chore e56ef2c. 1.421: Cash & Bank trend on the phone 1.172 home. Releases v1.420 and v1.421 carry their exes. Stopped at ~70% of the daily budget before starting credit limit sync (Go sync change across several ledger read paths in balances.go / tallyreq.go; tag CREDITLIMIT not yet seen on a live Tally). CI leak-check line still blocked (token has no Workflows permission).
+Next up, in list order: add leak-check to ci.yml (token with Workflows write, or a manual edit), device check of 1.409-1.421 on a real PC and phone (and a fresh sync on live Tally for 1.417), then credit limit sync (best with a live Tally to confirm the CREDITLIMIT tag), then decide the Last Selling Price item (PC has no Sales invoice screen, so a PC toggle would control nothing; maybe a phone Settings toggle instead), decide the PC evening-summary handlers left without buttons in 1.420. From the Hark list: Bank auto-match (BRS).
 
 ## Next up (MunimJi AI feature blueprint)
 

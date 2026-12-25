@@ -1,8 +1,8 @@
 {
- "version": "1.420",
+ "version": "1.421",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.420/Munshi-1.420.exe",
- "sha256": "0879ab51071855c52ec1e14eadbcad9281bc24fdc18c7da66c855c892aa55bb2",
- "size": 14661120,
- "notes": "1.420: phone home se Aaj ka haal aur Agle 30 din cards hataye (owner ka kehna). PC par ye cards pehle se nahi dikhte the; unka bekaar code bhi hataya."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.421/Munshi-1.421.exe",
+ "sha256": "6402c650b413929e983d4c29c46c330ee5c93ccf3901d2d32145839e29377b37",
+ "size": 14664704,
+ "notes": "1.421: phone home par Cash & Bank trend - har mahine aaya aur gaya paisa, pehla tap figure, doosra tap us mahine ki receipts aur payments. PC par ye pehle se tha."
 }

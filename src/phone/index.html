@@ -1054,7 +1054,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.420 -->
+<!-- BUILD:1.421 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1430,7 +1430,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.420";                       // is page ka apna build
+var BUILD = "1.421";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -4574,6 +4574,52 @@ document.addEventListener('click', function(ev){
   el.classList.add('on');
   if(cap) cap.textContent = el.getAttribute('data-tip') + ' \u00b7 Tap again to open';
 });
+/* 1.420: phone 1.172 home ka Cash & Bank trend. atMonths (receipt / payment
+   vouchers, mahine ke hisaab se) se, PC ke dashboard Cash & Bank card jaisa. */
+function h172CashTrendHTML(){
+  try{
+    var ms = atMonths(6);
+    var h = '<div class="h172card h172cbt"><div class="h172h">Cash &amp; Bank trend <span class="h172sel">Money in by month</span></div>';
+    if(ms.length < 2){
+      return h + '<div class="h172none">'+(ms.length ? 'One month in this sync, so there is no trend yet.' : 'Tally sent no receipt or payment vouchers in this sync.')+'</div></div>';
+    }
+    var mx = 1;
+    ms.forEach(function(r){ if(r.inAmt > mx) mx = r.inAmt; if(r.outAmt > mx) mx = r.outAmt; });
+    h += '<div style="display:flex;align-items:flex-end;gap:6px;height:92px;margin-top:10px">';
+    ms.forEach(function(r, ix){
+      var a = Math.max(3, Math.round(r.inAmt/mx*100)), b = Math.max(3, Math.round(r.outAmt/mx*100));
+      var tip = r.label + ': Received ' + inr(r.inAmt) + ' \u00b7 Paid ' + inr(r.outAmt);
+      if(ix > 0){
+        var dd = r.inAmt - ms[ix-1].inAmt;
+        tip += ' \u00b7 received ' + (dd === 0 ? ('same as ' + ms[ix-1].label) : ((dd > 0 ? '\u25b2 ' : '\u25bc ') + inr(Math.abs(dd)) + ' vs ' + ms[ix-1].label));
+      }
+      h += '<div class="h172cbm" data-m="'+esc(r.label)+'" data-tip="'+esc(tip)+'" style="flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;cursor:pointer">'
+        + '<div style="flex:1 1 auto;display:flex;align-items:flex-end;justify-content:center;gap:2px">'
+        + '<i style="display:block;width:40%;height:'+a+'%;background:#2E8B57;border-radius:3px 3px 0 0"></i>'
+        + '<i style="display:block;width:40%;height:'+b+'%;background:#C0533A;opacity:.75;border-radius:3px 3px 0 0"></i></div>'
+        + '<div style="font-size:10px;opacity:.7;text-align:center;margin-top:3px">'+esc(String(r.label).slice(0,3))+'</div></div>';
+    });
+    h += '</div><div class="sub" style="margin-top:6px"><span style="color:#2E8B57">&#9632;</span> received &nbsp; <span style="color:#C0533A">&#9632;</span> paid</div>'
+      + '<div class="h172tip sub h172cbtip" aria-live="polite">Tap a month to see its figures</div>'
+      + '<div class="sub" style="margin-top:4px">From Tally&#8217;s receipt and payment vouchers, added up by Munimji month by month.</div></div>';
+    return h;
+  }catch(e){ return ""; }
+}
+/* 1.420: Cash & Bank trend - pehla tap figure, usi mahine par doosra tap us mahine ki receipts aur payments. */
+document.addEventListener('click', function(ev){
+  var el = ev.target && ev.target.closest ? ev.target.closest('.h172cbm') : null;
+  if(!el) return;
+  var card = el.closest('.h172cbt'), cap = card && card.querySelector('.h172cbtip');
+  if(el.classList.contains('on') && el.getAttribute('data-m')){
+    openMonth('money', el.getAttribute('data-m'));
+    return;
+  }
+  if(card) card.querySelectorAll('.h172cbm.on').forEach(function(r){ r.classList.remove('on'); r.style.opacity = ''; });
+  el.classList.add('on');
+  if(card) card.querySelectorAll('.h172cbm:not(.on)').forEach(function(r){ r.style.opacity = '.55'; });
+  el.style.opacity = '';
+  if(cap) cap.textContent = el.getAttribute('data-tip') + ' \u00b7 Tap again to open';
+});
 function renderHome172(){
   var t = (D.dash && D.dash.books && D.dash.books.totals) || {};
   var cnt = (D.dash && D.dash.counts) || {};
@@ -4638,6 +4684,11 @@ function renderHome172(){
              : (debParties ? (debParties + (debParties===1?' party':' parties')) : 'not read'),
     'outstanding');
   h += '</div>';
+
+  /* 1.420: Cash & Bank trend - PC ke Cash & Bank card ki line (har mahine aaya
+     paisa) ab phone ke is home par bhi. Pehla tap figure, doosra tap us mahine
+     ki receipts aur payments (Atelier home ke "Money in and out" jaisa). */
+  h += h172CashTrendHTML();
 
   /* ageing ring */
   h += '<div class="h172card"><div class="h172h">Outstanding ageing</div><div class="h172age">'
@@ -14711,7 +14762,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.420</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.421</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
