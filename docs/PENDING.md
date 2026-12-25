@@ -67,6 +67,36 @@ Low - cleanup
 - [x] **Remove duplicates** - done 7c1f489 (Hark, 25 Dec 2026): deleted `src/pages/` (old 1.373 phone page copy, unreferenced) and `src/mock-tally.py` (identical to `src/dummybooks/mock-tally.py`).
 - [x] **gofmt** `src/reply.go` and `src/main.go` - done 47275c5 (Hark, 25 Dec 2026), formatting only. The other 18 files listed by `gofmt -l` (dash.go, i18n.go, ledgerrange.go, probe.go, scanbank.go and the rest) done after 1.420 (Hark, 25 Dec 2026), formatting only; `gofmt -l src` is now empty.
 
+## Hark app review, 25 Dec 2026 (owner said add to the list)
+Gaps found by reading the code after 1.421. "(same as ...)" means it is already listed above; do it from there.
+
+High - money and control
+- [ ] **GSTR-2B vs purchase book match** - no GSTR-2B code yet. Upload/read the 2B JSON, match supplier GSTIN + bill no + amount against Purchase vouchers; list missing-in-2B, missing-in-books, amount mismatch, so ITC is not lost.
+- [ ] **Credit limit from Tally + Block Entry** (same as Stage 1 "Credit limit & overdue warning").
+- [ ] **Bank auto-match (BRS)** (same as Hark High list).
+- [ ] **Staff roles + Admin PIN** (same as Stage 2).
+- [ ] **Scheduled payment reminders** (same as Stage 3 "Scheduled auto reminders").
+
+Medium
+- [ ] **MSME 45-day payment alert (Sec 43B(h))** - Alerts row for supplier (MSME) bills near or past 45 days; needs a way to mark a creditor as MSME (Tally's MSME details on the ledger, else a local flag).
+- [ ] **Interest on overdue bills** - rate per year (setting), interest per late bill from due date (or bill date + credit days); show on the party screen and in the statement PDF.
+- [ ] **Stock reorder level + stock-out alert** - no reorder code yet. Read Tally's ReorderLevel on stock items if sent, else a local level per item; Alerts row for items at/below it.
+- [ ] **Quotation > Challan > Invoice** (same as Stage 3 "Order > Challan > Invoice").
+- [ ] **Party statement PDF in one tap + WhatsApp** (same as Hark Medium list).
+- [ ] **9 pm daily summary on the phone, also when the PC app is closed** (same as Hark Low list / Older ideas).
+
+Later
+- [ ] Cost centre P&L, godown-wise stock, batch/expiry (same as Older ideas).
+- [ ] Budget vs actual for expenses and sales targets (same as Older ideas).
+- [ ] Edit log - which voucher changed, when, by whom (same as Older ideas).
+- [ ] Party portal link with UPI Pay button (same as "Needs a decision"; must be hosted privately, never GitHub Pages).
+- [ ] Cash Flow and Ratio Analysis reports on PC, matching the phone (same as Older ideas).
+
+Quick wins
+- [ ] **Last Selling Price on/off switch in phone Settings** (key `munimji_lastrate_hint`; PC has no Sales invoice screen, so this replaces the "PC toggle" idea - owner to confirm).
+- [ ] **Evening summary back as a button on the Alerts card**, PC and phone (PC handlers `eveWa` / `eveNotify` from 1.404 have had no buttons since 1.420).
+- [ ] **CI leak-check line** (same as Hark High list; needs token with Workflows write).
+
 ## Needs a decision from the owner
 - [ ] **Party portal link** - one link per customer with ledger, open bills and a Pay button. Decide hosting (Firebase, already in `fbcloud.go`?) and privacy: this repo is public, so per-party data must stay in the owner's cloud, never on GitHub Pages.
 - [ ] **Menu Studio redesign** (#4) - design file `munimji_menu_studio_architecture_preview.html` is not in the repo; ask for it first.
