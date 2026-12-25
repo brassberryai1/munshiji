@@ -1,6 +1,8 @@
 # PENDING.md - the one pending list for Munshiji
 
 ## Reported by the owner - do first
+- [x] **Charts animated + party ledger monthly graph** (owner, 25 Dec 2026) - done in 1.415, PC and phone. Animation: charts grow when they scroll into view (phone `mjChartsInView`: Cash by month bars, Monthly sales bars, home Money in and out bars, Receivables donut draws; PC inline script: dashboard `.dbar` bars and `.hbar` bars). Before 1.415 the phone donut/bars animated on screen open while still below the fold, so the owner never saw it. Party ledger: new monthly graph above the statement - debtor = Sales vs Received, creditor = Purchase vs Payment (phone `partyMonthChart` in `openLedgerDetail`, by ledger group; PC `pcPartyMonthChart` in `mdShowParty`, by which side has more money). Tap/hover a month for its figures.
+- [ ] **Check 1.415 animations and the party graph on a real PC and phone.**
 - [x] **TOP: phone home charts do not open on tap like PC** (owner, 25 Dec 2026) - done in 1.413. Every phone home chart now does first tap = figure, second tap on the same month = open it: Tally dashboard Sales Trend / Purchase Trend (`tdChartBind`, opens that month's Sales / Purchase; a weekly bucket opens its month), Atelier home "Money in and out" bars (`.at-bm.at-hit`, opens that month's receipts and payments via new `openMoneyMonth`), Profit trend (1.409). PC already had this (`dtipInit`), so phone only.
 - [ ] **Check 1.413 chart taps on a real iPhone and Android phone** (not run in a browser in the build session).
 - [x] **Ledger statement: two layouts + Vch No** (25 Dec 2026) - done in 1.411, PC (`src/ui.html` `mdShowParty`) and phone (`openLedgerDetail`). Switch "Debit | Credit" / "Running balance" above the table (key `munimji_ledger_view`). Running = Date, Particulars, Vch Type, Vch No, Debit, Credit, Balance. Both have a Vch No column. Particulars (`lmPart`): Sales/Purchase - item names (3 + "more"), Receipt/Payment - bank ledger, "Cash Receipt" for cash, mode NEFT/RTGS/IMPS/UPI/Cheque (no.) read from the narration only (Tally's bank-allocation transaction type is not synced yet). PDF header now carries GSTIN, address, contact, phone (`lmInfoLines`). Excel export takes whichever layout is shown. 1.412 (owner): Sales/Purchase particulars show only "Sales - item" / "Purchase - item" - packing, labour, freight, GST, round off lines are left out; with no item it is just "Sales" / "Purchase".
@@ -16,12 +18,12 @@ Show the owner the "Next up" items and ask which one to do before changing any c
 At the end of a session, update this file in the same push: tick what you finished (with commit + version),
 move new work in, and write "Where the last session stopped".
 
-Last updated: 25 Dec 2026, after 1.414. Older handoff issues: #2 to #9.
+Last updated: 25 Dec 2026, after 1.415. Older handoff issues: #2 to #9.
 
 ## Where the last session stopped
-After 1.414 (Hark session, 25 Dec 2026). 1.414: 1-click WhatsApp reminder on every Sundry Debtors row, PC and phone, released with a read-only exe.
+After 1.415 (Hark session, 25 Dec 2026). 1.414: WhatsApp reminder on every Sundry Debtors row. 1.415: charts animate on scroll-in and party ledger monthly graph (Sales vs Received / Purchase vs Payment), PC and phone, released with a read-only exe.
 Tests pass (go vet both tags, go test, go test -tags write; phone and PC scripts parse with node --check). Nothing half-written was committed.
-Next up, in list order: device check of 1.409-1.414 on a real PC and phone, then payment mode from Tally bank allocation, then credit limit sync (both need a live Tally to test), then the Last Selling Price PC toggle (PC has no Sales invoice screen yet - decide where the toggle lives).
+Next up, in list order: device check of 1.409-1.415 on a real PC and phone, then payment mode from Tally bank allocation, then credit limit sync (both need a live Tally to test), then the Last Selling Price PC toggle (PC has no Sales invoice screen yet - decide where the toggle lives).
 
 ## Next up (MunimJi AI feature blueprint)
 

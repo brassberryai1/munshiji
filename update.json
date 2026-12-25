@@ -1,8 +1,8 @@
 {
- "version": "1.414",
+ "version": "1.415",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.414.exe",
- "sha256": "524792da7af090e328da1d29d8738b12df927a36fd4b01026d08176e029b5e5a",
- "size": 14629376,
- "notes": "1.414: 1-click WhatsApp reminder har Sundry Debtors row par - PC Outstanding list me har 'owes you' party (pehle sirf overdue), phone Debtors table aur Chase list me har party ke aage green button."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.415.exe",
+ "sha256": "369096e3e160f923eb228ad7858d2025cc0eb4f815db5d6b2f6d604e3641cb96",
+ "size": 14640128,
+ "notes": "1.415: Charts animated (screen par aate hi bars badhte hain, donut banta hai) PC aur phone dono par. Party ledger me mahine-wise graph: debtor ke liye Sales vs Received, creditor ke liye Purchase vs Payment."
 }

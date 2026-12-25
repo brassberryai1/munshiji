@@ -1045,7 +1045,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.414 -->
+<!-- BUILD:1.415 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1421,7 +1421,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.414";                       // is page ka apna build
+var BUILD = "1.415";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -8319,6 +8319,51 @@ function isMoneyVoucherPhone(v){
   for(var i=0;i<NOT_MONEY_WORDS.length;i++){ if(t.indexOf(NOT_MONEY_WORDS[i]) >= 0) return false; }
   return true;
 }
+/* 1.415: party ledger ka monthly graph. Group me "creditor" ho to Purchase /
+   Payment, warna Sales / Received. Rakam party ki apni line se (na ho to
+   voucher ki). Koi mahina na bane to khaali - andaza nahi. */
+function partyMonthMap(group, rows){
+  var cred = /creditor/i.test(String(group||""));
+  var kA = cred ? "purchase" : "sales", kB = cred ? "payment" : "receipt";
+  var map = {}, order = [];
+  (rows||[]).forEach(function(r){
+    var k = vKind(r.v); if(k !== kA && k !== kB) return;
+    var ym = String(r.v.date_iso||"").slice(0,7); if(!/^\d{4}-\d{2}$/.test(ym)) return;
+    var amt = Math.abs(nOf(r.line ? r.line.amount : r.v.amount)); if(!amt) return;
+    if(!map[ym]){ map[ym] = {ym:ym, a:0, b:0}; order.push(ym); }
+    if(k === kA) map[ym].a += amt; else map[ym].b += amt;
+  });
+  order.sort();
+  var MN = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  return {cred:cred, la:cred?"Purchase":"Sales", lb:cred?"Payment":"Received",
+    rows:order.map(function(ym){ var m = map[ym]; m.label = MN[Number(ym.slice(5))-1] + " " + ym.slice(0,4); return m; })};
+}
+function partyMonthChart(name, group, rows){
+  var pm = partyMonthMap(group, rows);
+  if(!pm.rows.length) return "";
+  var max = 1; pm.rows.forEach(function(r){ max = Math.max(max, r.a, r.b); });
+  var h = '<div class="blk pmc"><h3>'+esc(pm.la)+' and '+esc(pm.lb)+' by month</h3>'
+    + '<div class="pmkey"><span><i class="a"></i>'+esc(pm.la)+'</span><span><i class="b"></i>'+esc(pm.lb)+'</span></div>'
+    + '<div class="pmbars">';
+  pm.rows.forEach(function(r){
+    var a = Math.round(r.a/max*100), b = Math.round(r.b/max*100);
+    h += '<div class="pmm" title="'+esc(r.label+": "+pm.la+" "+inr(r.a)+" \u00b7 "+pm.lb+" "+inr(r.b))+'">'
+      + '<div class="cols"><i class="a mjy" style="height:'+(r.a?Math.max(3,a):0)+'%"></i><i class="b mjy" style="height:'+(r.b?Math.max(3,b):0)+'%"></i></div>'
+      + '<div class="ml">'+esc(r.label.slice(0,3))+'</div></div>';
+  });
+  h += '</div><div class="pmtip">Tap a month to see its figures</div>'
+    + '<div class="sub">From this party&#8217;s '+esc(pm.la.toLowerCase())+' and '+esc(pm.lb.toLowerCase())+' vouchers in this sync, added up by Munimji month by month.</div></div>';
+  setTimeout(function(){
+    document.querySelectorAll(".pmc .pmm").forEach(function(el){
+      el.onclick = function(){
+        var tip = el.closest(".pmc").querySelector(".pmtip");
+        document.querySelectorAll(".pmc .pmm.on").forEach(function(x){ x.classList.remove("on"); });
+        el.classList.add("on"); if(tip) tip.textContent = el.getAttribute("title");
+      };
+    });
+  }, 0);
+  return h;
+}
 function vouchersForLedger(name){
   var nm = String(name||"").toLowerCase();
   var out = [];
@@ -8762,6 +8807,9 @@ function openLedgerDetail(name){
       : (opState === "norow") ? "This ledger has no opening row in this copy."
       : "No openings saved in this copy.";
     h += '<div class="note opensrc">'+opLine+'</div></div>';
+    /* 1.415: party ka mahine-wise graph - debtor: Sales vs Received,
+       creditor: Purchase vs Payment. Sirf is sync ke vouchers se. */
+    h += partyMonthChart(name, (led && led.group) || "", rows);
 
     /* 1.287: open-bill block yahan se hata - woh ab Outstanding ka report hai. */
     if(!rows.length){
@@ -9262,8 +9310,8 @@ function dualBars(arr){
     var wo = Math.max(2, Math.round(r.outAmt / max * 100));
     h += '<div class="bar-row"><div class="bm">'+esc(r.month)+'</div>'
       + '<div class="bb" style="display:flex;flex-direction:column;gap:3px">'
-      + '<div style="height:6px;border-radius:4px;background:#2fb267;width:'+wi+'%"></div>'
-      + '<div style="height:6px;border-radius:4px;background:#d9534f;width:'+wo+'%"></div>'
+      + '<div class="mjx" style="height:6px;border-radius:4px;background:#2fb267;width:'+wi+'%"></div>'
+      + '<div class="mjx" style="height:6px;border-radius:4px;background:#d9534f;width:'+wo+'%"></div>'
       + '</div><div class="bv" style="font-size:10.5px;line-height:1.3">+'+esc(inr(r.inAmt))+'<br>&minus;'+esc(inr(r.outAmt))+'</div></div>';
   });
   h += '<div class="sub" style="margin-top:8px">Green is money in, red is money out, from the bank and cash lines on the vouchers.</div></div>';
@@ -9730,7 +9778,7 @@ function barsHTML(arr, label, kind){
     var w = Math.max(3, Math.round(r.amount/max*100));
     var isCur = (r.month === curMonthLabel());
     h += '<div class="bar-row bar-tap'+(isCur? " barpace":"")+'" data-m="'+esc(r.month)+'" data-k="'+esc(kind||"sales")+'"><div class="bm">'+esc(r.month)+'</div>'
-      + '<div class="bb"><div class="bf" style="width:'+w+'%"></div></div>'
+      + '<div class="bb"><div class="bf mjx" style="width:'+w+'%"></div></div>'
       + '<div class="bv">'+esc(inr(r.amount))+'</div></div>';
     // 1.407: PC dashboard jaisa - pichhle saal ka wahi mahina, sirf jab sync me ho.
     if((kind||"sales") === "sales"){
@@ -14057,20 +14105,9 @@ function mjMotion(root){
     return (rest ? rest + ',' : '') + last3 + (s[1] ? '.' + s[1] : '');
   }
 
-  /* ---- donut: draw the conic gradient from nothing, then restore ---- */
-  var donuts = [].slice.call(root.querySelectorAll('.at-donut')).slice(0, 2).map(function(el){
-    var bg = el.style.background || '';
-    var stops = [];
-    var re = /(#[0-9a-fA-F]{3,8}|rgba?\([^)]*\)|var\([^)]*\))\s+([\d.]+)%\s+([\d.]+)%/g, m;
-    while((m = re.exec(bg))) stops.push({c: m[1], a: parseFloat(m[2]), b: parseFloat(m[3])});
-    return stops.length >= 2 ? {el: el, bg: bg, stops: stops} : null;
-  }).filter(Boolean);
-
-  /* ---- bars: grow each column from zero, then restore ---- */
-  var bars = [].slice.call(root.querySelectorAll('.at-bm .cols i')).slice(0, 16).map(function(el, i){
-    var hs = el.style.height || '';
-    return {el: el, hs: hs, start: 120 + Math.floor(i/2)*28};
-  });
+  /* 1.415: donut aur bars ab tab animate hote hain jab screen par aate hain
+     (mjChartsInView, CSS) - pehle ye screen khulte hi niche chhupe chalte the. */
+  var donuts = [], bars = [];
 
   var COUNT = 520, DRAW = 560, BAR = 460;
   /* clock: a fixed __mjT lets a capture harness sample one frame; otherwise real time */
@@ -14152,6 +14189,27 @@ phSheet = function(){
 push = function(){ MJ_NAV = true; return mj_push.apply(this, arguments); };
 pop  = function(){ MJ_NAV = true; return mj_pop.apply(this, arguments); };
 navGo = function(){ MJ_NAV = true; return mj_nav.apply(this, arguments); };
+/* 1.415: charts animate when they scroll into view - bars grow, donut draws.
+   Sirf CSS transform / mask, koi figure ya inline style nahi badalta. */
+var MJC_SEL = '.at-donut,.at-bm .cols i,.mjx,.mjy';
+function mjChartsInView(){
+  if(mjReduce() || !window.IntersectionObserver) return;
+  var io = new IntersectionObserver(function(es){
+    es.forEach(function(e){
+      if(!e.isIntersecting) return;
+      e.target.classList.add('mjc-go'); io.unobserve(e.target);
+    });
+  }, {threshold:0.25});
+  function scan(){
+    document.querySelectorAll(MJC_SEL).forEach(function(el){
+      if(el.getAttribute('data-mjc')) return;
+      el.setAttribute('data-mjc','1'); el.classList.add('mjc-wait'); io.observe(el);
+    });
+  }
+  scan();
+  try{ new MutationObserver(function(){ scan(); }).observe(document.body, {childList:true, subtree:true}); }catch(e){}
+}
+try{ mjChartsInView(); }catch(e){}
 /* ===================== 1.381 motion end ===================== */
 
 setInterval(phModePaint, 2000);
@@ -14615,7 +14673,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.414</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.415</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
@@ -16285,6 +16343,30 @@ body.th-emerald #quickPlus{background:linear-gradient(160deg,#C4F76B,#7BCB2F);co
 /* ===================== 1.381: motion + Folio 3D theme ===================== */
 @keyframes mjRise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
 .mj-rise{animation:mjRise 330ms cubic-bezier(.2,.7,.3,1) both;will-change:transform,opacity}
+/* 1.415: charts animate on scroll-in (mjChartsInView) */
+@property --mjp{syntax:'<percentage>';inherits:false;initial-value:100%}
+.mjx.mjc-wait{transform:scaleX(0);transform-origin:left center}
+.mjy.mjc-wait,.at-bm .cols i.mjc-wait{transform:scaleY(0);transform-origin:center bottom}
+.at-donut.mjc-wait{--mjp:0%;-webkit-mask:conic-gradient(#000 var(--mjp),transparent 0);mask:conic-gradient(#000 var(--mjp),transparent 0)}
+.mjx.mjc-go{animation:mjcX 650ms cubic-bezier(.2,.8,.2,1) both}
+.mjy.mjc-go,.at-bm .cols i.mjc-go{animation:mjcY 650ms cubic-bezier(.2,.8,.2,1) both}
+.at-donut.mjc-go{animation:mjcD 800ms cubic-bezier(.3,.7,.2,1) both}
+@keyframes mjcX{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes mjcY{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes mjcD{from{--mjp:0%}to{--mjp:100%}}
+@media (prefers-reduced-motion:reduce){.mjc-wait,.mjc-go{animation:none!important;transform:none!important;-webkit-mask:none!important;mask:none!important}}
+/* 1.415: party ledger monthly graph */
+.pmkey{display:flex;gap:14px;font-size:11.5px;color:var(--muted);margin:4px 0 8px}
+.pmkey i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.pmkey i.a,.pmm .cols i.a{background:#1f8a9a}
+.pmkey i.b,.pmm .cols i.b{background:#2fb267}
+.pmbars{display:flex;align-items:stretch;gap:4px;height:130px;overflow-x:auto;padding-bottom:2px}
+.pmm{flex:1 0 26px;display:flex;flex-direction:column;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pmm .cols{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:3px}
+.pmm .cols i{width:9px;border-radius:4px 4px 2px 2px;display:block}
+.pmm .ml{text-align:center;font-size:10px;color:var(--muted);margin-top:4px}
+.pmm.on .ml{color:inherit;font-weight:700}
+.pmtip{font-size:12px;margin:8px 0 4px;min-height:16px}
 @media (prefers-reduced-motion:reduce){.mj-rise{animation:none!important;opacity:1!important;transform:none!important}}
 
 /* ---------- Folio 3D: the reel look, a selectable theme ---------- */

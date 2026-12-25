@@ -1815,6 +1815,15 @@ table.mini td{padding:8px 8px;border-bottom:1px solid var(--line2)}
 .dcard .dsub{font-size:11px;color:var(--ink3);margin-top:7px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 /* 1.396: dashboard ke andar clickable bar, ageing hisse aur Cash/Bank chip */
 .dcard .dbar{cursor:pointer;transform-box:fill-box;transform-origin:50% 100%;transition:transform .16s ease,opacity .16s ease,filter .16s ease}
+/* 1.415: charts animate when they scroll into view (pcChartsInView); fill
+   "backwards" so the hover lift still works once the bar has grown. */
+.dbar.mjc-wait{transform:scaleY(0)}
+.hbar .ht i.mjc-wait{transform:scaleX(0);transform-origin:left center}
+.dbar.mjc-go{animation:pcGrowY 650ms cubic-bezier(.2,.8,.2,1) backwards}
+.hbar .ht i.mjc-go{transform-origin:left center;animation:pcGrowX 650ms cubic-bezier(.2,.8,.2,1) backwards}
+@keyframes pcGrowY{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes pcGrowX{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media (prefers-reduced-motion:reduce){.mjc-wait,.mjc-go{animation:none!important;transform:none!important}}
 .dcard .dchart svg:hover .dbar{opacity:.55}
 .dcard .dchart svg .dbar:hover{opacity:1;fill:url(#bgr2);transform:scale(1.06,1.08);filter:drop-shadow(0 2px 4px rgba(31,60,147,.35))}
 .dcard .dseg{cursor:pointer;transition:stroke-width .16s ease,opacity .16s ease}
@@ -9038,6 +9047,57 @@ function lmPartyInfoHTML(name, per){
     + '</div>';
 }
 
+/* 1.415: party statement ke upar mahine-wise graph. Debtor (zyada Sales /
+   Receipt) = Sales vs Received, creditor (zyada Purchase / Payment) =
+   Purchase vs Payment. Rakam party ki apni line (dr/cr) se. Bar .dchart
+   [data-tip] me hain, isliye hover aur touch tooltip dtipInit se. */
+function pcVKind(v){
+  const t = String((v && v.type) || "").toLowerCase();
+  if(t.indexOf("purchase") >= 0) return "purchase";
+  if(t.indexOf("sale") >= 0 || t.indexOf("invoice") >= 0) return "sales";
+  if(t.indexOf("receipt") >= 0) return "receipt";
+  if(t.indexOf("payment") >= 0) return "payment";
+  return "";
+}
+function pcPartyMonthChart(rows){
+  const MN = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const map = {}; let sr = 0, pp = 0;
+  (rows||[]).forEach(function(r){
+    const k = pcVKind(r.vch); if(!k) return;
+    const ym = String((r.vch && (r.vch.date_iso || r.vch.ymd)) || "").replace(/^(\d{4})(\d{2})\d{2}$/, "$1-$2").slice(0,7);
+    if(!/^\d{4}-\d{2}$/.test(ym)) return;
+    const amt = Math.abs((r.dr||0) - (r.cr||0)); if(!amt) return;
+    if(k === "sales" || k === "receipt") sr += amt; else pp += amt;
+    if(!map[ym]) map[ym] = {sales:0, receipt:0, purchase:0, payment:0};
+    map[ym][k] += amt;
+  });
+  const cred = pp > sr, kA = cred ? "purchase" : "sales", kB = cred ? "payment" : "receipt";
+  const la = cred ? "Purchase" : "Sales", lb = cred ? "Payment" : "Received";
+  const months = Object.keys(map).sort().filter(function(ym){ return map[ym][kA] || map[ym][kB]; });
+  if(!months.length) return "";
+  let max = 1; months.forEach(function(ym){ max = Math.max(max, map[ym][kA], map[ym][kB]); });
+  const W = Math.max(320, months.length * 46), H = 120, gw = W / months.length, bw = Math.min(14, gw/3);
+  let svg = '<svg viewBox="0 0 '+W+' '+(H+18)+'" width="100%" height="'+(H+18)+'" preserveAspectRatio="none" role="img" aria-label="'+esc(la+' and '+lb+' by month')+'">';
+  months.forEach(function(ym, i){
+    const m = map[ym], lbl = MN[Number(ym.slice(5))-1] + " " + ym.slice(0,4);
+    const tip = lbl + "\n" + la + ": " + inr(m[kA]) + "\n" + lb + ": " + inr(m[kB]);
+    const cx = gw*i + gw/2;
+    [[m[kA], "#1f8a9a", -bw-1], [m[kB], "#2fb267", 1]].forEach(function(b){
+      if(!b[0]) return;
+      const h = Math.max(3, b[0]/max*H);
+      svg += '<rect class="dbar pmbar" data-tip="'+esc(tip)+'" x="'+(cx+b[2]).toFixed(1)+'" y="'+(H-h).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="3" fill="'+b[1]+'"></rect>';
+    });
+    svg += '<text x="'+cx.toFixed(1)+'" y="'+(H+14)+'" text-anchor="middle" font-size="10" fill="currentColor" opacity=".6">'+esc(MN[Number(ym.slice(5))-1])+'</text>';
+  });
+  svg += '</svg>';
+  return '<div class="dcard pmcard" style="margin:12px 0 4px;padding:10px 12px;border:1px solid rgba(38,58,42,.12);border-radius:12px">'
+    + '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">'
+    + '<b style="font-size:13px">'+esc(la)+' and '+esc(lb)+' by month</b>'
+    + '<span class="muted" style="font-size:12px"><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#1f8a9a;margin-right:4px"></i>'+esc(la)
+    + ' &nbsp; <i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#2fb267;margin-right:4px"></i>'+esc(lb)+'</span></div>'
+    + '<div class="dchart" style="overflow-x:auto">'+svg+'</div>'
+    + '<div class="muted" style="font-size:12px">Hover or tap a bar for the month\u2019s figures. From this party\u2019s vouchers in this sync, added up by Munimji.</div></div>';
+}
 async function mdShowParty(name){
   const b = bookData();
   const ps = mdPartyRows();
@@ -9147,7 +9207,8 @@ async function mdShowParty(name){
       + (p.has_balance ? "Tally's own closing balance is " + esc(inr(Math.abs(closing))+" "+side) + ". The difference is what moved before the first synced date or outside the synced period." : "That is the whole of it in this sync.")
       + '</div>';
   }
-  box.innerHTML = head + info + table + note + foot;
+  // 1.415: party ka mahine-wise graph (phone jaisa) - Sales vs Received ya Purchase vs Payment.
+  box.innerHTML = head + info + pcPartyMonthChart(rows) + table + note + foot;
   if(rows.length){ const t = box.querySelector(".lmslip"); if(t){ t.lmModel = slip; t.lmModels = models; } }
   lmBar();
 }
@@ -17391,6 +17452,34 @@ setInterval(lmBar, 1000);
     set(on);
   }
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+<script>
+// 1.415: PC charts (dashboard bars, horizontal bars, party graph) grow when
+// they scroll into view - phone jaisa. Sirf CSS class, figure nahi badalta.
+(function(){
+  try{
+    if(!window.IntersectionObserver) return;
+    if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var io = new IntersectionObserver(function(es){
+      es.forEach(function(e){
+        if(!e.isIntersecting) return;
+        var el = e.target; io.unobserve(el);
+        el.classList.remove('mjc-wait'); el.classList.add('mjc-go');
+        setTimeout(function(){ el.classList.remove('mjc-go'); }, 900);
+      });
+    }, {threshold:0.2});
+    var scan = function(){
+      document.querySelectorAll('.dbar,.hbar .ht i').forEach(function(el){
+        if(el.getAttribute('data-mjc')) return;
+        el.setAttribute('data-mjc','1'); el.classList.add('mjc-wait'); io.observe(el);
+      });
+    };
+    var pend = false;
+    new MutationObserver(function(){ if(pend) return; pend = true; requestAnimationFrame(function(){ pend = false; scan(); }); })
+      .observe(document.body, {childList:true, subtree:true});
+    scan();
+  }catch(e){}
 })();
 </script>
 <script>
