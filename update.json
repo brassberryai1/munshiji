@@ -1,8 +1,8 @@
 {
- "version": "1.389",
+ "version": "1.390",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.389.exe",
- "sha256": "be1843ea8c9d1843bbd5e8f5894f1297ad0b74a68a32be6f9ab6dc06d69923d6",
- "size": 16541696,
- "notes": "1.389: back to the 1.383 screens exactly as you had them - the old Reports screen and the old bottom menu, and nothing from 1.384 to 1.388 (no new forms, no new dashboard, no new sales register, no new party detail, no reports grid). Your eight-section fix list, the two silent caps fix and the version alignment are all still in. Nothing is written to Tally."
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.390.exe",
+ "sha256": "58b276292e9104b9230bdeb28cf9cdc0dad50f95cc16fd451a860a9e37047c70",
+ "size": 16593408,
+ "notes": "1.390: click the company card at the top left to pick the company (the one open in Tally is chosen by default) and the financial year under it; Open syncs that company for that year. Party and ledger statements now show Dr and Cr in separate columns, and the party statement's balance column now starts from the opening, so its last row matches Tally's closing. Nothing is written to Tally."
 }

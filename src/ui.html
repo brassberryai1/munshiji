@@ -1579,6 +1579,25 @@ body > .bgtex{display:none!important}
 .rail .rcard .rcd b{color:#fff;font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rail .rcard .rcd i{font-style:normal;color:rgba(255,255,255,.72);font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 .rail .rcard .rchev2{margin-left:auto;color:rgba(255,255,255,.7);font-size:14px;line-height:1}
+/* 1.390: company card par click - company aur financial year chunne ka dabba.
+   Har theme par padhne layak rahe, isliye apna safed card, apne rang. */
+.rail #railCompany{cursor:pointer}
+.rail .rpick{margin:-8px 2px 16px;padding:10px 11px 11px;border-radius:10px;background:#fff!important;color:#2B2118!important;
+  box-shadow:0 6px 18px rgba(0,0,0,.18);display:flex;flex-direction:column;gap:5px;font-size:12px}
+.rail .rpick.hide{display:none!important}
+.rail .rpick .rpl{font-size:10px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:#6b5d4f!important;margin-top:3px}
+.rail .rpick select{width:100%;min-width:0!important;font-size:12.5px;padding:6px 8px;border-radius:8px;
+  background:#fff!important;color:#2B2118!important;border:1px solid #cdb99d!important}
+.rail .rpick select option{background:#fff;color:#2B2118}
+.rail .rpick .rpn{font-size:11px;line-height:1.35;color:#8a3b12!important}
+.rail .rpick .rpn:empty{display:none}
+.rail .rpick .rpb{display:flex;gap:8px;align-items:center;margin-top:4px}
+.rail .rpick .rpb button{width:auto!important;padding:6px 12px!important;border-radius:8px!important;font-size:12px!important;
+  justify-content:center;gap:0;min-height:0!important;height:auto!important}
+html .rail .rpick #rpOpen{background:#f1e4cf!important;color:#2B2118!important;-webkit-text-fill-color:#2B2118!important;border:1px solid #cdb99d!important;font-weight:600!important}
+html .rail .rpick #rpOpen:hover{background:#e8d6b8!important}
+html .rail .rpick #rpCancel{background:transparent!important;color:#2B2118!important;-webkit-text-fill-color:#2B2118!important;text-decoration:underline}
+.rail .rpick .rph{font-size:10.5px;color:#6b5d4f!important}
 .rail .rglabel{font-size:10px;letter-spacing:.1em;color:rgba(255,255,255,.55);font-weight:600;padding:0 12px 8px;text-transform:uppercase}
 .rail .rnav{display:flex;flex-direction:column;gap:0!important}
 .rail button{
@@ -1961,7 +1980,7 @@ html[data-mode="dark"] .mdsearch{background:rgba(255,255,255,.05)!important}
 @media(max-width:980px){
   .shell{padding-left:72px}
   .rail{width:72px!important;padding:16px 8px!important}
-  .rail .rname,.rail .rcard,.rail .rglabel,.rail .rnav button span,.rail .rchev,.rail .rout,.rail .rlogout span{display:none!important}
+  .rail .rname,.rail .rcard,.rail .rpick,.rail .rglabel,.rail .rnav button span,.rail .rchev,.rail .rout,.rail .rlogout span{display:none!important}
   .rail button{justify-content:center;padding:0!important}
   .rail .rkids{display:none!important}
   .dgrid .three{grid-template-columns:minmax(0,1fr)}
@@ -2608,6 +2627,15 @@ html[data-mode="light"][data-theme="K"],html[data-mode="light"][data-theme="K"] 
       <span class="rav" id="railInitials">SH</span>
       <span class="rcd"><b id="companyName">-</b><i id="companyAsOf"></i></span>
       <span class="rchev2">&#8250;</span>
+    </div>
+    <div class="rpick hide" id="railPick">
+      <span class="rpl">Company</span>
+      <select id="rpCompany"></select>
+      <span class="rph" id="rpHint"></span>
+      <span class="rpl">Financial year</span>
+      <select id="rpFy"></select>
+      <div class="rpn" id="rpNote"></div>
+      <div class="rpb"><button type="button" id="rpOpen">Open</button><button type="button" id="rpCancel">Cancel</button></div>
     </div>
     <div class="rglabel" id="railGroupLabel">Books</div>
     <nav class="rnav" id="railNav">
@@ -5704,12 +5732,13 @@ function mdShowLedgerView(name, back){
   if(!rows.length){
     h += '<div class="empty" style="margin-top:12px">No voucher in this period moves this ledger on its own lines, so there is nothing to list. That is what came from Tally, not a nil balance.</div>';
   } else {
-    h += '<table class="partytbl" style="margin-top:14px;width:100%"><thead><tr><th>Voucher</th><th class="num">Amount</th><th class="num">Balance</th></tr></thead><tbody>'
+    // 1.390: Dr aur Cr alag column me, party statement jaisa.
+    h += '<table class="partytbl" style="margin-top:14px;width:100%"><thead><tr><th>Voucher</th><th class="num">Dr</th><th class="num">Cr</th><th class="num">Balance</th></tr></thead><tbody>'
       + rows.map(function(x){
-          const amt = x.dr ? inr(x.dr) + " Dr" : (x.cr ? inr(x.cr) + " Cr" : "");
           const key = (x.v.ymd||"")+"|"+(x.v.no||"")+"|"+(x.v.amount||0);
           return '<tr class="vrow" data-vkey="'+esc(key)+'" style="cursor:pointer" onclick="mdLedgerVoucherClick(this)"><td>'+esc(x.v.no||"-")+'<div class="soft" style="font-size:10.5px">'+esc(x.v.date||"")+'</div></td>'
-            + '<td class="num">'+amt+'</td>'
+            + '<td class="num">'+(x.dr ? inr(x.dr) : "")+'</td>'
+            + '<td class="num">'+(x.cr ? inr(x.cr) : "")+'</td>'
             + '<td class="num">'+inr(Math.abs(x.run))+(x.run > 0 ? " Dr" : (x.run < 0 ? " Cr" : ""))+'</td></tr>';
         }).join("")
       + '</tbody></table>';
@@ -8941,6 +8970,10 @@ async function mdShowParty(name){
   /* 1.180: opening - Tally ke closing se peeche ka hisaab. Sirf tab jab Tally
      ne closing bheja ho aur voucher lines padhi gayi hon; warna khaali. */
   const openWb = (p.has_balance && linesRead && rows.length) ? (closing - lastRun) : null;
+  /* 1.390: Bal. column opening se chale, jaise Tally ke ledger me. Pehle har
+     row 0 se ginti karti thi, isliye Dr party bhi "Cr" dikhti thi aur aakhri
+     row Tally ke closing se nahi milti thi. */
+  if(openWb !== null) rows.forEach(function(r){ r.run += openWb; });
   const head = '<div class="row" style="justify-content:space-between;align-items:flex-start;gap:10px">'
     + '<div style="min-width:0"><h2 style="margin:0">'+esc(name)+'</h2>'
     + '<div class="sub2">'+esc(rows.length + (rows.length===1 ? " voucher" : " vouchers"))+' in this sync</div></div>'
@@ -8970,11 +9003,12 @@ async function mdShowParty(name){
     // 1.87: patle pane me paanch column fit nahi hote the aur Dr/Cr kinare
     // par aadha kat jaata tha. Ab: Date, Voucher, Amount (Dr/Cr ke saath),
     // Balance. Type voucher khol kar dikhta hai.
-    ? '<table id="partyTable" class="partytbl" style="margin-top:12px;width:100%"><thead><tr><th>Voucher</th><th class="num">Amount</th><th class="num">Bal.</th></tr></thead><tbody>'
+    // 1.390: Amount ki jagah do column - baayein Dr, daayein Cr, jaise Tally ka ledger.
+    ? '<table id="partyTable" class="partytbl" style="margin-top:12px;width:100%"><thead><tr><th>Voucher</th><th class="num">Dr</th><th class="num">Cr</th><th class="num">Bal.</th></tr></thead><tbody>'
       + rows.map(function(r){
-          const amt = r.dr ? inr(r.dr) + " Dr" : (r.cr ? inr(r.cr) + " Cr" : "");
           return '<tr><td>'+esc(r.no||"-")+'<div class="soft" style="font-size:10.5px">'+esc(r.date)+'</div></td>'
-            + '<td class="num">'+amt+'</td>'
+            + '<td class="num">'+(r.dr ? inr(r.dr) : "")+'</td>'
+            + '<td class="num">'+(r.cr ? inr(r.cr) : "")+'</td>'
             + '<td class="num">'+inr(Math.abs(r.run))+(r.run>0?" Dr":(r.run<0?" Cr":""))+'</td></tr>';
         }).join("")
       + '</tbody></table>'
@@ -8982,7 +9016,8 @@ async function mdShowParty(name){
   let foot = "";
   if(nonMoney) foot += '<div class="muted" style="margin-top:6px;font-size:12.5px">'+esc(nonMoney + (nonMoney===1 ? " voucher" : " vouchers"))+' here '+(nonMoney===1?"is":"are")+' not an accounting voucher (Delivery Note, order, challan). Tally does not put '+(nonMoney===1?"it":"them")+' in any ledger, so '+(nonMoney===1?"it is":"they are")+' left out of this balance.</div>';
   if(leftOut) foot += '<div class="muted" style="margin-top:6px;font-size:12.5px">'+esc(leftOut + (leftOut===1 ? " voucher" : " vouchers"))+' named this party but carried no money line for it, so they are left out of the running balance.</div>';
-  if(rows.length && closing && Math.abs(closing - lastRun) > 1){
+  // 1.390: opening jud gaya ho to rows khud closing par khatam hoti hain.
+  if(rows.length && closing && openWb === null && Math.abs(closing - lastRun) > 1){
     foot += '<div class="muted" style="margin-top:6px;font-size:12.5px">These rows run to '+esc(inr(Math.abs(lastRun))+(lastRun>0?" Dr":(lastRun<0?" Cr":"")))+' from the vouchers saved on this PC. '
       + (p.has_balance ? "Tally's own closing balance is " + esc(inr(Math.abs(closing))+" "+side) + ". The difference is what moved before the first synced date or outside the synced period." : "That is the whole of it in this sync.")
       + '</div>';
@@ -9503,7 +9538,9 @@ function fyRange(){
 }
 $("#useCompanyPeriod").onclick = ()=>{
   const c = lastChecks || {};
-  const ymd = v => (v && v.length === 8) ? v.slice(0,4)+"-"+v.slice(4,6)+"-"+v.slice(6,8) : "";
+  // 1.390: period_from ISO (2026-04-01) me aata hai, used_from 20260401 me -
+  // pehle sirf 8 akshar wala samajh aata tha, ISO par date khaali ho jaati thi.
+  const ymd = v => rpISO(v);
   // Jo period asli me istemaal hua wahi dikhao (company period clip hone ke baad).
   if(c.used_from || c.period_from){ $("#fromDate").value = ymd(c.used_from || c.period_from); }
   if(c.used_to || c.period_to){ $("#toDate").value = ymd(c.used_to || c.period_to); }
@@ -9561,6 +9598,120 @@ $("#syncCancel").onclick = async ()=>{
   setTimeout(function(){ b.disabled = false; }, 3000);
 };
 $("#syncBtn").onclick = ()=>startSync("incremental");
+
+// ---------- 1.390: company aur financial year - sidebar ke company card se ----------
+// Card dabao: Company (default wahi jo Tally me khuli hai) aur uske neeche
+// Financial year. "Open" dabane par us company ke us saal ka poora sync -
+// incremental sync sirf haal ke din padhta hai, doosra saal usse nahi aata.
+let RP_COMPANIES = [];
+function rpISO(v){
+  v = String(v || "").trim();
+  if(/^\d{8}$/.test(v)) return v.slice(0,4) + "-" + v.slice(4,6) + "-" + v.slice(6,8);
+  if(/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+  const m = v.match(/^(\d{1,2})[-\s\/.]([A-Za-z]{3})[A-Za-z]*[-\s\/.,]*(\d{2,4})$/);
+  if(m){
+    const mi = ["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"].indexOf(m[2].toLowerCase());
+    if(mi < 0) return "";
+    let y = Number(m[3]); if(y < 100) y += 2000;
+    return y + "-" + String(mi + 1).padStart(2, "0") + "-" + String(m[1]).padStart(2, "0");
+  }
+  return "";
+}
+// April se March: 2025-06-13 -> 2025 (FY 2025-26).
+function rpFyOf(iso){
+  if(!iso) return 0;
+  const y = Number(iso.slice(0,4)), mo = Number(iso.slice(5,7));
+  if(!y || !mo) return 0;
+  return mo >= 4 ? y : y - 1;
+}
+function rpSame(a, b){ return String(a||"").trim().toLowerCase() === String(b||"").trim().toLowerCase(); }
+function rpFillCompanies(){
+  const sel = $("#rpCompany");
+  const names = [];
+  const add = function(n){ n = String(n || "").trim(); if(n && !names.some(function(x){ return rpSame(x, n); })) names.push(n); };
+  add(TALLY_COMPANY);
+  RP_COMPANIES.forEach(function(c){ add(c && c.name); });
+  ((lastChecks && lastChecks.companies) || []).forEach(add);
+  add(state.company);
+  add(DASH && DASH.company);
+  const prev = sel.value;
+  sel.innerHTML = names.map(function(n){
+    return '<option value="' + esc(n) + '">' + (TALLY_COMPANY && rpSame(n, TALLY_COMPANY) ? "\u25cf " : "") + esc(n) + '</option>';
+  }).join("");
+  $("#rpHint").textContent = TALLY_COMPANY ? "\u25cf open in Tally now" : "";
+  // Pehli baar: Tally me jo khuli hai wahi. Baad me: jo user ne chuni thi.
+  const want = (prev && names.indexOf(prev) >= 0) ? prev : (TALLY_COMPANY || state.company || (DASH && DASH.company) || names[0] || "");
+  const hit = names.find(function(n){ return rpSame(n, want); });
+  if(hit) sel.value = hit;
+}
+function rpFillFy(){
+  const sel = $("#rpFy");
+  const comp = $("#rpCompany").value;
+  const c = lastChecks || {};
+  const cur = rpFyOf(fyRange()[0]);
+  let first = 0;
+  const row = RP_COMPANIES.find(function(x){ return x && rpSame(x.name, comp); });
+  const sf = row ? rpISO(row.starting_from) : "";
+  if(sf) first = rpFyOf(sf);
+  // Tally ka period sirf usi company ka hai jo Tally me khuli hai.
+  if(TALLY_COMPANY && rpSame(comp, TALLY_COMPANY)){
+    const pf = rpFyOf(rpISO(c.period_from));
+    if(pf && (!first || pf < first)) first = pf;
+  }
+  if(!first || first > cur || cur - first > 15) first = cur - 5;
+  let last = cur;
+  const pt = rpFyOf(rpISO(c.period_to));
+  if(pt === cur + 1) last = pt;
+  const now = rpFyOf($("#fromDate").value) || cur;
+  let h = "";
+  for(let y = last; y >= first; y--){
+    h += '<option value="' + y + '">FY ' + y + "-" + String((y + 1) % 100).padStart(2, "0") + "</option>";
+  }
+  sel.innerHTML = h;
+  sel.value = String((now >= first && now <= last) ? now : cur);
+}
+function rpNote(t){ $("#rpNote").textContent = t || ""; }
+async function rpToggle(){
+  const p = $("#railPick");
+  if(!p.classList.contains("hide")){ p.classList.add("hide"); return; }
+  rpNote("");
+  rpFillCompanies(); rpFillFy();
+  p.classList.remove("hide");
+  if((typeof DEMO_ON !== "undefined") && DEMO_ON){ rpNote("The demo company is loaded. Close the demo first (Sync Process page)."); return; }
+  if(!TALLY_COMPANY){ rpNote("Tally is not open. Open your company in Tally to switch company or year."); return; }
+  try{
+    const r = await api("/api/companies");
+    if(r && r.companies && r.companies.length){
+      RP_COMPANIES = r.companies;
+      rpFillCompanies(); rpFillFy();
+    }
+  }catch(e){}
+}
+$("#railCompany").onclick = rpToggle;
+$("#rpCompany").onchange = rpFillFy;
+$("#rpCancel").onclick = function(){ $("#railPick").classList.add("hide"); };
+$("#rpOpen").onclick = function(){
+  const comp = $("#rpCompany").value, y = Number($("#rpFy").value);
+  if(!comp || !y) return;
+  if((typeof DEMO_ON !== "undefined") && DEMO_ON){ rpNote("The demo company is loaded. Close the demo first (Sync Process page)."); return; }
+  if(!TALLY_COMPANY){ rpNote("Tally is not open. Open your company in Tally first, then press Open."); return; }
+  const from = y + "-04-01", to = (y + 1) + "-03-31";
+  const loaded = (DASH && DASH.company) || state.company || "";
+  const same = rpSame(comp, loaded) && !periodAuto && $("#fromDate").value === from && $("#toDate").value === to;
+  const cs = $("#companySel");
+  let opt = Array.prototype.find.call(cs.options, function(o){ return rpSame(o.value, comp); });
+  if(!opt){ opt = document.createElement("option"); opt.value = comp; opt.textContent = comp; cs.appendChild(opt); }
+  cs.value = opt.value;
+  if(cs.options.length > 1) cs.style.display = "";
+  $("#fromDate").value = from; $("#toDate").value = to;
+  periodAuto = false;
+  $("#periodNote").textContent = "FY " + y + "-" + String((y + 1) % 100).padStart(2, "0") + " chosen from the company card";
+  saveSettings();
+  $("#railPick").classList.add("hide");
+  if(same) return;
+  const sb = document.querySelector('.rail button[data-tab="sync"]'); if(sb) sb.click();
+  startSync("full");
+};
 $("#fullSyncBtn").onclick = ()=>startSync("full");
 $("#historyRefresh").onclick = ()=>loadHistory();
 
