@@ -16020,11 +16020,10 @@ body.th-folio .at-tile .lb,body.th-folio .at-ch span{letter-spacing:.06em}
 /* ===================== 1.381 end ===================== */
 </style>
 <script src="munimji-themes.js"></script>
-<!-- 1.404: phone ka CSS theme pack ke --mj-* rang padhta hi nahi tha, isliye
-     theme chunne par sirf body ka rang badalta tha aur page waisa hi dikhta tha.
-     Ab non-classic theme par phone ke apne rang (--ph-*, --bg*, --card) usi se aate hain. -->
+<!-- 1.404: the phone's own colour variables come from the theme pack. They are
+     set on body, because body.th-* defines them there and would win over html. -->
 <style>
-html[data-munim-theme]:not([data-munim-theme="classic"]){
+html[data-munim-theme]:not([data-munim-theme="classic"]) body{
   --ph-page:var(--mj-bg)!important; --ph-card:var(--mj-card)!important;
   --ph-ink:var(--mj-text)!important; --ph-ink2:var(--mj-text)!important; --ph-ink3:var(--mj-muted)!important;
   --ph-line:var(--mj-border)!important; --ph-line2:var(--mj-surface)!important; --ph-track:var(--mj-border)!important;
@@ -16032,7 +16031,20 @@ html[data-munim-theme]:not([data-munim-theme="classic"]){
   --ph-shadow:var(--mj-shadow)!important;
   --bg1:var(--mj-bg)!important; --bg2:var(--mj-bg)!important; --bg3:var(--mj-surface)!important;
   --card:var(--mj-card)!important; --card-brd:var(--mj-border)!important;
+  --txt:var(--mj-text)!important; --muted:var(--mj-muted)!important; --hair:var(--mj-border)!important;
+  --accent:var(--mj-accent)!important;
+  --at-card:var(--mj-card)!important; --at-ink:var(--mj-text)!important; --at-soft:var(--mj-surface)!important;
+  --at-line:var(--mj-border)!important; --at-chip:var(--mj-surface)!important;
+  --tile1:var(--mj-text)!important; --tile2:var(--mj-text)!important; --tile3:var(--mj-text)!important; --tile4:var(--mj-text)!important;
+  color:var(--mj-text)!important;
 }
+html[data-munim-theme]:not([data-munim-theme="classic"]) body #tabbar button, html[data-munim-theme]:not([data-munim-theme="classic"]) body .ph-brand, html[data-munim-theme]:not([data-munim-theme="classic"]) body header b{color:var(--mj-text)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) body #tabbar button.on{color:var(--mj-accent)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) body header #title, html[data-munim-theme]:not([data-munim-theme="classic"]) body header .ph-ib, html[data-munim-theme]:not([data-munim-theme="classic"]) body header .ph-ib svg{color:var(--mj-text)!important;-webkit-text-fill-color:var(--mj-text)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) body #tabbar#tabbar.dock{background:var(--mj-card)!important;border-color:var(--mj-border)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) body #tabbar#tabbar.dock button{color:var(--mj-muted)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) body #tabbar#tabbar.dock button.on{color:var(--mj-accent)!important;background:var(--mj-surface)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) body header button, html[data-munim-theme]:not([data-munim-theme="classic"]) body header button svg, html[data-munim-theme]:not([data-munim-theme="classic"]) body header button *{color:var(--mj-text)!important;-webkit-text-fill-color:var(--mj-text)!important}
 </style>
 </body>
 </html>
