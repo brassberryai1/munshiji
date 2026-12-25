@@ -23,7 +23,7 @@ move new work in, and write "Where the last session stopped".
 Last updated: 25 Dec 2026, after 1.418 (+ JS check, leak-check script). Older handoff issues: #2 to #9.
 
 ## Where the last session stopped
-After 1.418 + checks (Hark session, 25 Dec 2026). Done, no app release (no screen change, no exe, version still 1.418): phone page added to the JS parse check; duplicates removed (src/pages, src/mock-tally.py, trial repo copies); data-leak check script added (`scripts/leak-check.sh`); adding it to CI is pending (token had no workflow scope). go vet (both tags), go test and go test -tags write pass.
+After 1.418 + checks (Hark session, 25 Dec 2026). Done, no app release (no screen change, no exe, version still 1.418): phone page added to the JS parse check; duplicates removed (src/pages, src/mock-tally.py); trial repo cleanup refused (token has no access to that repo); data-leak check script added (`scripts/leak-check.sh`); adding it to CI is pending (token had no workflow scope). go vet (both tags), go test and go test -tags write pass.
 Next up, in list order: add leak-check to ci.yml (needs a token with workflow scope or a manual edit), device check of 1.409-1.418 on a real PC and phone (and a fresh sync on live Tally for 1.417), then credit limit sync (needs a live Tally), then the Last Selling Price PC toggle (decide where it lives), then phone Cash & Bank trend. From the Hark list: Exe to GitHub Releases, then Bank auto-match (BRS).
 
 ## Next up (MunimJi AI feature blueprint)
@@ -85,4 +85,4 @@ Low - cleanup
 - [ ] Cost centre P&L, godown-wise stock, batch/expiry, reorder level
 - [ ] Interest on overdue bills, budget vs actual
 - [ ] Edit log (which voucher changed when)
-- [x] Delete duplicate files in munshiji-1.264-trial - done 25 Dec 2026 (Hark): index (2), (3), (4).html, sw (2).js, version (2).json, unreferenced Munshi-1.266.exe and a stray 1-byte file named after the README text.
+- [ ] Delete duplicate files in munshiji-1.264-trial: index (2), (3), (4).html, sw (2).js, version (2).json, unreferenced Munshi-1.266.exe, and a stray 1-byte file named after the README text. Tried 25 Dec 2026 (Hark): the token only has access to munshiji, GitHub refused the push (403).
