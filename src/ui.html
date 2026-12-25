@@ -1662,6 +1662,14 @@ html[data-mode="dark"] .modesw button.on{background:#3D394F;color:#fff}
 .ibtn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .ibtn .bdot{position:absolute;top:4px;right:5px;width:6px;height:6px;border-radius:50%;background:#EFB2C7}
 html[data-mode="dark"] .ibtn{background:rgba(255,255,255,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+/* 1.404: Privacy blur - aankh dabate hi screen ki har rakam dhundhli. Staff
+   saamne ho to P&L ya bank balance na padh sake. Sirf dikhawa badalta hai,
+   data nahi; PDF/Excel/print par asar nahi. */
+#privBtn .pvslash{display:none}
+html.privblur #privBtn .pvslash{display:inline}
+html.privblur #privBtn{background:#cfe2fc;color:#0b2a55}
+html.privblur .pvamt,html.privblur td.num,html.privblur th.num,html.privblur .num,html.privblur .bigline,html.privblur canvas,html.privblur svg.chart{filter:blur(6px);user-select:none}
+@media print{html.privblur .pvamt,html.privblur td.num,html.privblur .num,html.privblur .bigline,html.privblur canvas{filter:none}}
 .pinkey{width:32px;height:32px;border-radius:50%;border:0;cursor:pointer;color:var(--pink-ink);font-size:17px;line-height:1;
   background:linear-gradient(180deg,#FDE6EE 0%,#F9CDDD 46%,#EFB2C7 100%);
   box-shadow:inset 0 1px 0 #FFFFFF,inset 0 -1px 0 rgba(150,70,100,.28),0 2px 0 #E2A5BB,0 8px 16px -6px rgba(226,120,158,.55)}
@@ -2715,6 +2723,7 @@ html[data-mode="light"][data-theme="K"],html[data-mode="light"][data-theme="K"] 
         <button data-mode="light" title="Light"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="3"></circle><path d="M8 1.6v1.4M8 13v1.4M1.6 8h1.4M13 8h1.4M3.4 3.4l1 1M11.6 11.6l1 1M12.6 3.4l-1 1M4.4 11.6l-1 1"></path></svg></button>
         <button data-mode="dark" title="Dark"><svg viewBox="0 0 16 16"><path d="M13 9.6A5.6 5.6 0 0 1 6.4 3a5.6 5.6 0 1 0 6.6 6.6z"></path></svg></button>
       </div>
+      <button class="ibtn" id="privBtn" title="Hide amounts (privacy blur)" aria-pressed="false"><svg viewBox="0 0 16 16"><path d="M1.4 8s2.4-4.4 6.6-4.4S14.6 8 14.6 8s-2.4 4.4-6.6 4.4S1.4 8 1.4 8z"></path><circle cx="8" cy="8" r="2"></circle><path class="pvslash" d="M2.6 2.6l10.8 10.8"></path></svg></button>
       <button class="ibtn" id="bellBtn" title="What changed"><span class="bdot"></span><svg viewBox="0 0 16 16"><path d="M8 2.2a3.6 3.6 0 0 1 3.6 3.6v3l1 1.6H3.4l1-1.6v-3A3.6 3.6 0 0 1 8 2.2z"></path><path d="M6.6 12.4a1.5 1.5 0 0 0 2.8 0"></path></svg></button>
       <button class="pinkey" id="newEntryBtn" title="New entry">+</button>
       <span class="verchip" id="verChip" title="Version">-</span>
@@ -17178,6 +17187,54 @@ setInterval(lmBar, 1000);
   function run(){ clearTimeout(t); t=setTimeout(function(){ size(); charts(); },120); }
   new MutationObserver(run).observe(document.body,{subtree:true,childList:true});
   window.addEventListener('resize',run); document.addEventListener('click',run); run();
+})();
+</script>
+<script>
+// 1.404: Privacy blur. Rakam ke text ko <span class="pvamt"> me lapet-te hain
+// (sirf jab blur chalu ho), baaki number cells CSS se dhundhle hote hain.
+// Pasand localStorage me - PC band karke kholne par bhi wahi rehti hai.
+(function(){
+  var KEY = 'munimji_privblur_v1', RX = /(-?(?:\u20b9|Rs\.?)\s?[0-9][0-9,]*(?:\.[0-9]+)?(?:\s?(?:Dr|Cr))?)/;
+  var obs = null, queued = false;
+  function wrap(root){
+    if(!root || !document.createTreeWalker) return;
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode:function(n){
+      var p = n.parentNode;
+      if(!p || !RX.test(n.nodeValue)) return NodeFilter.FILTER_REJECT;
+      if(p.closest && p.closest('script,style,textarea,input,select,option,.pvamt,#privBtn')) return NodeFilter.FILTER_REJECT;
+      return NodeFilter.FILTER_ACCEPT;
+    }});
+    var list = [], n;
+    while((n = w.nextNode())) list.push(n);
+    list.forEach(function(t){
+      var parts = t.nodeValue.split(RX), f = document.createDocumentFragment();
+      parts.forEach(function(x, i){
+        if(!x) return;
+        if(i % 2){ var sp = document.createElement('span'); sp.className = 'pvamt'; sp.textContent = x; f.appendChild(sp); }
+        else f.appendChild(document.createTextNode(x));
+      });
+      t.parentNode.replaceChild(f, t);
+    });
+  }
+  function soon(){
+    if(queued) return; queued = true;
+    requestAnimationFrame(function(){ queued = false; if(obs){ obs.disconnect(); wrap(document.body); obs.observe(document.body, {childList:true, subtree:true, characterData:true}); } });
+  }
+  function set(on){
+    document.documentElement.classList.toggle('privblur', on);
+    var b = document.getElementById('privBtn');
+    if(b){ b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.title = on ? 'Show amounts' : 'Hide amounts (privacy blur)'; }
+    try{ localStorage.setItem(KEY, on ? '1' : '0'); }catch(e){}
+    if(on && !obs && window.MutationObserver){ obs = new MutationObserver(soon); obs.observe(document.body, {childList:true, subtree:true, characterData:true}); soon(); }
+    if(!on && obs){ obs.disconnect(); obs = null; }
+  }
+  function start(){
+    var b = document.getElementById('privBtn');
+    if(b) b.addEventListener('click', function(){ set(!document.documentElement.classList.contains('privblur')); });
+    var on = false; try{ on = localStorage.getItem(KEY) === '1'; }catch(e){}
+    set(on);
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
 </script>
 <script>
