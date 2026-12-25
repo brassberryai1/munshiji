@@ -200,3 +200,23 @@ func bagUdf() string {
 	}
 	return b.String()
 }
+
+// 1.404: a purchase's goods sit on the debit side. The second voucher is short
+// by 100, so it must still be reported.
+func TestFullCheckPurchaseItemsOnDebitSide(t *testing.T) {
+	mk := func(no string, total float64) VoucherFull {
+		return VoucherFull{No: no, Type: "Purchase", Party: "P",
+			Ledgers: []VLine{{Name: "P", Amount: total, Dr: false}, {Name: "IGST", Amount: 8400, Dr: true}},
+			Items:   []VItem{{Item: "X", Amount: 168000, HSN: "0904", GST: "5"}}}
+	}
+	out := checkVouchers([]VoucherFull{mk("IP/1", 176400), mk("IP/2", 176500)}, 2)
+	for _, k := range out.Kinds {
+		if k.Key == "ledger_not_balanced" {
+			if k.Count != 1 || k.Rows[0].Voucher != "IP/2" {
+				t.Fatalf("want only IP/2 unbalanced, got %d: %+v", k.Count, k.Rows)
+			}
+			return
+		}
+	}
+	t.Fatal("IP/2 was not reported")
+}

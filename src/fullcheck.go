@@ -312,8 +312,14 @@ func checkVouchers(vs []VoucherFull, fileRows int) FullCheck {
 		for _, it := range v.Items {
 			itemsTotal += math.Abs(it.Amount)
 		}
-		if itemsTotal > 0 && !near(dr, cr, 0.005) && near(dr, cr+itemsTotal, 0.05) {
-			cr += itemsTotal
+		// 1.404: sale me maal credit side par hota hai, purchase me debit par -
+		// jis side par jodne se dono barabar hon, wahi.
+		if itemsTotal > 0 && !near(dr, cr, 0.005) {
+			if near(dr, cr+itemsTotal, 0.05) {
+				cr += itemsTotal
+			} else if near(dr+itemsTotal, cr, 0.05) {
+				dr += itemsTotal
+			}
 		}
 		if len(v.Ledgers) > 0 && !near(dr, cr, 0.005) {
 			push("ledger_not_balanced", "Ledger amounts that do not add up on the two sides", CheckRow{Voucher: no, A: fmtAmt(dr), B: fmtAmt(cr)})
