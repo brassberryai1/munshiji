@@ -16368,15 +16368,18 @@ html[data-warm][data-mode] .btn.primary{background:#B65C34!important;color:#FFF8
   var d=document.documentElement, on=true;
   try{ on=localStorage.getItem('warmPaper')!=='0'; }catch(e){}
   var b=document.createElement('button'); b.type='button'; b.className='btn small'; b.style.marginTop='12px';
+  // 1.397: Warm Paper sirf light mode ka rang hai. Pehle ye har baar mode ko
+  // zabardasti "light" kar deta tha, isliye PC par Dark kabhi lagta hi nahi
+  // tha. Ab Dark chuno to Dark lagta hai; Light par Warm Paper wapas aata hai.
   function paint(){
-    if(on){ d.setAttribute('data-warm',''); if(d.getAttribute('data-mode')!=='light') d.setAttribute('data-mode','light'); }
+    if(on && d.getAttribute('data-mode')!=='dark') d.setAttribute('data-warm','');
     else d.removeAttribute('data-warm');
     b.textContent=on?'Warm Paper: ON':'Warm Paper: OFF';
   }
   b.onclick=function(){ on=!on; try{ localStorage.setItem('warmPaper',on?'1':'0'); }catch(e){} paint(); };
   var first=document.querySelector('#tab-settings #acc .accbody'); if(first) first.appendChild(b);
   paint();
-  new MutationObserver(function(){ if(on&&d.getAttribute('data-mode')!=='light') paint(); }).observe(d,{attributes:true,attributeFilter:['data-mode']});
+  new MutationObserver(function(){ paint(); }).observe(d,{attributes:true,attributeFilter:['data-mode']});
 })();
 </script>
 <style id="fit-css">

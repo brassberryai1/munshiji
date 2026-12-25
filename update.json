@@ -1,8 +1,8 @@
 {
- "version": "1.396",
+ "version": "1.397",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.396.exe",
- "sha256": "145412160f036ff450d90e4e292c4487e1c41794806578a3085e47f386321607",
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.397.exe",
+ "sha256": "f7b60afee72afe33cba9b4adb7307d6fe90a02e57dcca8b65b5c0149021fd48a",
  "size": 14505472,
- "notes": "1.396: Dashboard par Cash & Bank card me har khata ek chip hai - Cash par click se Cash book, bank par click se wahi bank khata. Sales card ki har mahine ki bar par click se usi mahine ki Sales book khulti hai. Outstanding ageing pie ke har hisse (aur legend) par click se sirf usi umar (0-30, 31-60, 61-90, 90+ din) ke bills. Hover par bar/hissa gehra aur thoda bada hota hai. Tally me kuch nahi likha jaata."
+ "notes": "1.397: PC par Dark mode ab sach me lagta hai. Pehle Warm Paper setting har baar mode ko Light kar deti thi; ab Warm Paper sirf Light mode ka rang hai. 1.396 ke dashboard click (Cash/Bank chip, Sales ki mahine wali bar, ageing pie) wahi hain. Tally me kuch nahi likha jaata."
 }
