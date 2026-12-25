@@ -1,8 +1,8 @@
 {
- "version": "1.415",
+ "version": "1.416",
  "zip_url": "",
- "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.415.exe",
- "sha256": "369096e3e160f923eb228ad7858d2025cc0eb4f815db5d6b2f6d604e3641cb96",
+ "exe_url": "https://brassberryai1.github.io/munshiji/Munshi-1.416.exe",
+ "sha256": "aaee6cef0b1c218334e582ade7257f7c68b6857c0cac67fc8427753e5250c0d0",
  "size": 14640128,
- "notes": "1.415: Charts animated (screen par aate hi bars badhte hain, donut banta hai) PC aur phone dono par. Party ledger me mahine-wise graph: debtor ke liye Sales vs Received, creditor ke liye Purchase vs Payment."
+ "notes": "1.416: Ledger Particulars me 'GST INVOICE' wale bill ab sirf 'Sales - <item>' dikhate hain (jaise Sales - Black Pepper). Packing, labour, dalali nahi. PC aur phone dono."
 }

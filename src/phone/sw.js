@@ -1,4 +1,4 @@
-var CACHE = "munimji-1.415";
+var CACHE = "munimji-1.416";
 var FILES = ["./", "./index.html", "./data.js", "./drive.js", "./manifest.webmanifest",
              "./icon-192.png", "./icon-512.png", "./cover.jpg", "./intro.webp",
              "./splash-track.png", "./splash-fill.png"];

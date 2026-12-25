@@ -17158,14 +17158,16 @@ function lmMode(v){
 function lmPart(r){
   var v = r.vch || {}, t = String(r.type || v.type || ""), other = String(r.part || "");
   if(other === t || other === "-") other = "";
-  if(/sales|purchase|credit note|debit note/i.test(t)){
+  // 1.416: "GST INVOICE" jaise naam bhi sale hain - pehle ye niche gir kar
+  // packing / labour / dalali ledger dikhate the. Ab sirf "Sales - <item>".
+  if(/sales|purchase|credit note|debit note|invoice/i.test(t)){
     var seen = {}, names = [];
     (v.items || []).forEach(function(it){
       var n = String((it && it.item) || "").trim(), k = n.toLowerCase();
       // 1.412: packing, labour, tax jaisi lines item nahi - sirf maal ka naam.
       if(n && !seen[k] && !/packing|labour|labor|freight|cartage|hamali|dalali|brokerage|charges|cgst|sgst|igst|cess|round\s*off|discount|tcs|tds/i.test(n)){ seen[k] = 1; names.push(n); }
     });
-    var lb = /note/i.test(t) ? t : (/sales/i.test(t) ? "Sales" : (/purchase/i.test(t) ? "Purchase" : t));
+    var lb = /note/i.test(t) ? t : (/purchase/i.test(t) ? "Purchase" : "Sales");
     if(names.length) return lb + " - " + names.slice(0, 3).join(", ") + (names.length > 3 ? " +" + (names.length - 3) + " more" : "");
     return lb;
   }
