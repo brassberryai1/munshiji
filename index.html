@@ -16020,5 +16020,19 @@ body.th-folio .at-tile .lb,body.th-folio .at-ch span{letter-spacing:.06em}
 /* ===================== 1.381 end ===================== */
 </style>
 <script src="munimji-themes.js"></script>
+<!-- 1.404: phone ka CSS theme pack ke --mj-* rang padhta hi nahi tha, isliye
+     theme chunne par sirf body ka rang badalta tha aur page waisa hi dikhta tha.
+     Ab non-classic theme par phone ke apne rang (--ph-*, --bg*, --card) usi se aate hain. -->
+<style>
+html[data-munim-theme]:not([data-munim-theme="classic"]){
+  --ph-page:var(--mj-bg)!important; --ph-card:var(--mj-card)!important;
+  --ph-ink:var(--mj-text)!important; --ph-ink2:var(--mj-text)!important; --ph-ink3:var(--mj-muted)!important;
+  --ph-line:var(--mj-border)!important; --ph-line2:var(--mj-surface)!important; --ph-track:var(--mj-border)!important;
+  --ph-navy1:var(--mj-accent)!important; --ph-navy2:var(--mj-accent)!important; --ph-navyink:var(--mj-accent)!important;
+  --ph-shadow:var(--mj-shadow)!important;
+  --bg1:var(--mj-bg)!important; --bg2:var(--mj-bg)!important; --bg3:var(--mj-surface)!important;
+  --card:var(--mj-card)!important; --card-brd:var(--mj-border)!important;
+}
+</style>
 </body>
 </html>
