@@ -6006,8 +6006,10 @@ function openInvoiceEntry(kind){
         + '<span class="vunit">'+esc(r.unit||"")+'</span>'
         + '<input class="input" data-ir="'+i+'" type="number" inputmode="decimal" placeholder="Rate" value="'+esc(r.rate)+'">'
         + '<input class="input" data-ia="'+i+'" type="number" inputmode="decimal" placeholder="Amount" value="'+esc(r.amount)+'"></div>'
+        + '<div class="vlast" data-ih="'+i+'"></div>'
         + '</div>';
     }).join("");
+    paintLastRates();
     S.items.forEach(function(r, i){
       var inp = host.querySelector('[data-it="'+i+'"]');
       wirePicker(inp, host.querySelector('[data-itp="'+i+'"]'), items, function(p){
@@ -6029,6 +6031,30 @@ function openInvoiceEntry(kind){
       if(x) x.onclick = function(){ S.items.splice(i,1); paintItems(); paintTot(); };
     });
   }
+  /* 1.404: Last Selling Price hint - party + item chunte hi pichhla rate.
+     Tap karne par wahi rate bhar jaata hai. Sirf sales bill par. */
+  function paintLastRates(){
+    if(!isSale || !lastRateHintOn()) return;
+    var pty = (document.getElementById("ivParty")||{}).value || "";
+    S.items.forEach(function(r, i){
+      var el = document.querySelector('[data-ih="'+i+'"]'); if(!el) return;
+      var ls = (r.item && pty) ? rdLastSoldTo(r.item, pty) : null;
+      if(!ls){ el.innerHTML = ""; return; }
+      el.innerHTML = '<button type="button" class="vlastb" data-ihr="'+i+'">Last rate to this party: <b>'
+        + esc(inr(ls.rate)) + (r.unit ? "/" + esc(r.unit) : "") + '</b> (' + esc(ledDateShort(ls.v.date || ls.date)) + ')</button>';
+      el.querySelector("button").onclick = function(){
+        r.rate = String(n2(ls.rate)); recalcLine(i);
+        var rt = document.querySelector('[data-ir="'+i+'"]'), am = document.querySelector('[data-ia="'+i+'"]');
+        if(rt) rt.value = r.rate; if(am) am.value = r.amount; paintTot();
+      };
+    });
+  }
+  (function(){
+    var pe = document.getElementById("ivParty");
+    if(pe){ pe.addEventListener("input", paintLastRates); pe.addEventListener("change", paintLastRates); pe.addEventListener("blur", function(){ setTimeout(paintLastRates, 150); }); }
+    var pk = document.getElementById("ivPartyPick");
+    if(pk) pk.addEventListener("click", function(){ setTimeout(paintLastRates, 60); });
+  })();
   function recalcLine(i){
     var r = S.items[i];
     var q = parseFloat(r.qty), rt = parseFloat(r.rate);
@@ -10185,6 +10211,24 @@ function rdLastSold(item){
   });
   return best;
 }
+/* 1.404: Last Selling Price - isi party ko yahi item aakhri baar kis rate par
+   bika. Sales bill bharte waqt rate ke neeche dikhta hai. Sirf Tally ke sales
+   vouchers se; na mile to kuch nahi dikhta (0 nahi). */
+function rdLastSoldTo(item, party){
+  var nm = String(item||"").trim().toLowerCase(), pn = String(party||"").trim().toLowerCase(), best = null;
+  if(!nm || !pn) return null;
+  (salesV()||[]).forEach(function(v){
+    if(String(v.party||"").trim().toLowerCase() !== pn) return;
+    (v.items||[]).forEach(function(li){
+      if(String(li.item||"").trim().toLowerCase() !== nm) return;
+      var u = rdUnitRate(li); if(!u) return;
+      var d = String(v.date_iso||"");
+      if(!best || d > best.date) best = {date:d, rate:u.rate, qty:u.qty, v:v};
+    });
+  });
+  return best;
+}
+function lastRateHintOn(){ try{ return localStorage.getItem("munimji_lastrate_hint") !== "0"; }catch(e){ return true; } }
 function rdLanded(item){
   var nm = String(item||"").trim().toLowerCase(), best = null;
   (purchV()||[]).forEach(function(v){
@@ -13915,6 +13959,10 @@ body.th-dark .vline{background:rgba(255,255,255,.06)}
 .vline-h .input{flex:1;margin:0}
 .vline-n{display:flex;gap:6px;align-items:center;margin-top:6px}
 .vline-n .input{flex:1;min-width:0;margin:0}
+/* 1.404: Last Selling Price hint */
+.vlast:empty{display:none}
+.vlast{margin-top:4px}
+.vlastb{border:1px solid #c5d8f2;background:#eaf3ff;color:#0b2a55;border-radius:8px;padding:3px 8px;font-size:12px;cursor:pointer;text-align:left}
 .vunit{font-size:11px;color:var(--muted);min-width:18px}
 .vx{border:0;background:rgba(192,57,43,.12);color:#a5342a;border-radius:10px;width:34px;height:34px;font-size:18px;cursor:pointer}
 .vside{border:0;border-radius:10px;width:44px;height:38px;font-weight:800;background:#1D4ED8;color:#fff;cursor:pointer}
