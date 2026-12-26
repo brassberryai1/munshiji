@@ -167,6 +167,29 @@ func updateManifestURL() string {
 	return UPDATE_MANIFEST_URL
 }
 
+// updateManifestURLs: 1.456 - har jagah jahan update.json ho sakti hai.
+// Pehle wo jagah jahan ye copy apni page publish karti hai (Settings ke apne
+// GitHub naam), phir app ki apni feed. 26 Dec 16:16 par yahi atak tha: us PC
+// par apna GitHub naam/repo bhara hua tha, isliye update ki file uske apne
+// repo ki Pages par dhoondhi ja rahi thi - wahan update.json hai hi nahi, to
+// jawab 404 aata tha aur "Update" button kabhi kuch nahi dikhata tha, jabki
+// app ki apni feed par 1.455 maujood thi.
+func updateManifestURLs() []string {
+	out := []string{}
+	seen := map[string]bool{}
+	add := func(u string) {
+		u = strings.TrimSpace(u)
+		if u == "" || seen[u] {
+			return
+		}
+		seen[u] = true
+		out = append(out, u)
+	}
+	add(updateManifestURL())
+	add(UPDATE_MANIFEST_URL)
+	return out
+}
+
 func updCheck() {
 	updMu.Lock()
 	if updChecking {
@@ -198,37 +221,58 @@ func updCheck() {
 	// Google Drive ka download address apna jawab cache karta hai, isliye har
 	// check par ek badalta hua jod lagaate hain. Warna naya manifest likhne ke
 	// baad bhi purana jawab milta rehta hai.
-	manURL := updateManifestURL()
-	if strings.Contains(manURL, "?") {
-		manURL += "&_=" + strconv.FormatInt(time.Now().UnixNano(), 10)
-	} else {
-		manURL += "?_=" + strconv.FormatInt(time.Now().UnixNano(), 10)
+	// 1.456: dono jagah dekhi jaati hain (apni page ki jagah aur app ki apni
+	// feed) aur jo sabse naya version deti hai wahi liya jaata hai.
+	var best updManifest
+	var bestErr error
+	found := false
+	for _, base := range updateManifestURLs() {
+		manURL := base
+		if strings.Contains(manURL, "?") {
+			manURL += "&_=" + strconv.FormatInt(time.Now().UnixNano(), 10)
+		} else {
+			manURL += "?_=" + strconv.FormatInt(time.Now().UnixNano(), 10)
+		}
+		body, err := updGet(manURL, 20*time.Second)
+		if err != nil {
+			if bestErr == nil {
+				bestErr = err
+			}
+			continue
+		}
+		var m updManifest
+		if err := json.Unmarshal(body, &m); err != nil {
+			if bestErr == nil {
+				bestErr = fmt.Errorf("the update file could not be read")
+			}
+			continue
+		}
+		if !found || verNum(m.Version) > verNum(best.Version) {
+			best = m
+			found = true
+		}
 	}
-	body, err := updGet(manURL, 20*time.Second)
 	updMu.Lock()
 	defer updMu.Unlock()
 	updNow.Checked = time.Now().Format("2006-01-02 15:04")
 	updNow.HasOld = updOldExists()
 	updNow.Current = AppVersion
-	if err != nil {
-		updNow.Error = err.Error()
-		updNow.Available = false
-		return
-	}
-	var m updManifest
-	if err := json.Unmarshal(body, &m); err != nil {
-		updNow.Error = "the update file could not be read"
+	if !found {
+		if bestErr == nil {
+			bestErr = fmt.Errorf("no update file answered")
+		}
+		updNow.Error = bestErr.Error()
 		updNow.Available = false
 		return
 	}
 	updNow.Error = ""
-	updMan = m
-	updNow.Version = m.Version
-	updNow.Notes = m.Notes
-	updNow.Size = m.Size
+	updMan = best
+	updNow.Version = best.Version
+	updNow.Notes = best.Notes
+	updNow.Size = best.Size
 	updNow.Current = AppVersion
-	updNow.Available = verNum(m.Version) > verNum(AppVersion)
-	updNow.Relation = verRelation(m.Version, AppVersion)
+	updNow.Available = verNum(best.Version) > verNum(AppVersion)
+	updNow.Relation = verRelation(best.Version, AppVersion)
 }
 
 // verRelation: update file ka version is copy ke muqable kaisa hai. "newer",
