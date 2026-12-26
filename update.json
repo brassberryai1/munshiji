@@ -1,8 +1,8 @@
 {
- "version": "1.454",
+ "version": "1.455",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.454/Munshi-1.454.exe",
- "sha256": "1db7c97d80f21086e1eb327eec5860e9b1093f58165ddeba1fc3af6f8a82b720",
- "size": 15089152,
- "notes": "1.454: the city-wise transport PDF now shows the transporters under each city. Each city is a heading line with its count, and under it one line per transporter with three columns - Transport name, GST and Contact - so a city block reads Ahmedabad (11) and then its eleven rows. Where a transporter has two numbers both are shown; where it has none the cell says \"no number\" rather than a made-up one; a missing GST is left blank. The main-destinations rule stays: big cities get their full block, a long tail of small cities closes in one line, and \"No city\" gets its own block at the end. The Excel carries the same rows plus a City column, every city and every name. The total line and both notes stay."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.455/Munshi-1.455.exe",
+ "sha256": "25f5f400566fc96209777b007c1b2e075ecbf167e9b0885fc7c75de3eb142df1",
+ "size": 15120896,
+ "notes": "1.455: clicking a bill on the PC now opens it once and it stays open. Until now the first click on a bill in Sales/Purchases bill-wise could open the voucher and then close it by itself, and only the second click kept it; the pane now settles as soon as the voucher arrives. Second, the phone to PC entry key is stronger: each entry is locked with its own salt through PBKDF2 (1,20,000 rounds, SHA-256) before it leaves the phone, so a copy of the cloud cannot be opened by trying codes one by one. Older entries still open on the PC, and a phone that has not yet seen a 1.455 PC keeps making the old envelope so nothing breaks in between. Nothing in the books changes: no figure, total or voucher is touched by this build."
 }

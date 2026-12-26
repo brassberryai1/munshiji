@@ -1531,7 +1531,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.454 -->
+<!-- BUILD:1.455 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1937,7 +1937,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.454";                       // is page ka apna build
+var BUILD = "1.455";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -2625,6 +2625,7 @@ function refreshPairCodeFromPC(){
   var u = pcCodeURL();
   if(!u) return Promise.resolve(false);
   return fetch(u, {cache:"no-store"}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
+    if(j && j.build) pcBuildSet(j.build);
     var c = String((j && j.code) || "").trim().toUpperCase();
     if(!c) return false;
     if(c === pairCodeGet()) return false;
@@ -2738,12 +2739,42 @@ function keepLocalDelete(prev, next){
   var k = String((next && next.status) || "");
   return !(k === "removed_pc" || k === "written" || k === "typed" || k === "in_pc" || k === "corrected" || k === "rejected");
 }
-function lockEntry(obj){
-  /* 1.356: entry PC ki apni sync key se band hoti hai - wahi key jo phone ne
-     ek baar pairing par li thi. Isliye code badalne par purani padi entries
-     dobara band karke bhejni nahi padti, aur cloud me aisa kuch nahi jaata
-     jisse koi entry khul sake. Purani entries (code se band) ab bhi khulti
-     hain - PC dono tareeqe aazmata hai. */
+/* 1.455 (owner's list, item 7): lifafe ab PBKDF2 se banata hai.
+   Pehle jo chaabi thi (sync key ya code) wahi band lifafe ki chaabi ban jaati
+   thi. Ab us chaabi ko 1,20,000 baar ghuma kar, har entry ke apne naye namak
+   (salt) ke saath, asli chaabi nikalti hai. Fayda: cloud me padi entry par
+   koi ek hi baar me sab code aazma kar nahi khol sakta - har koshish me
+   uthna padta hai. PC ki taraf bhi wahi recipe hai (src/paircode.go).
+   Purane lifafe (bina "v2:") waise hi khulte hain - PC dono padhta hai. */
+var ENTRY_PBKDF2_ITER = 120000;
+var ENTRY_V2_SINCE = 1455; /* build 1.455 se PC naya lifafa padhta hai */
+function buildNum(v){
+  var m = String(v||"").match(/(\d+)\.(\d+)/);
+  return m ? (parseInt(m[1],10) * 1000 + parseInt(m[2],10)) : 0;
+}
+function pcBuildGet(){ try{ return localStorage.getItem("hisab_pc_build") || ""; }catch(e){ return ""; } }
+function pcBuildSet(v){ try{ if(v) localStorage.setItem("hisab_pc_build", String(v)); }catch(e){} }
+/* Naya lifafa sirf tab jab PC use khol sakta ho. Page PC hi se aayi ho to
+   wahi build hai; warna jo build phone ne aakhri baar PC se suna tha. Kuch
+   pata na ho to purana lifafa - wo har PC kholta hai. */
+function pcSupportsEntryV2(){
+  if(SERVED) return true;
+  return buildNum(pcBuildGet()) >= ENTRY_V2_SINCE;
+}
+function b64urlBytes(u8){
+  var s = b64bytes(u8);
+  return s.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function entryKeyV2(secretBytes, salt){
+  return crypto.subtle.importKey("raw", secretBytes, "PBKDF2", false, ["deriveKey"]).then(function(pw){
+    return crypto.subtle.deriveKey({name:"PBKDF2", salt:salt, iterations:ENTRY_PBKDF2_ITER, hash:"SHA-256"},
+                                   pw, {name:"AES-GCM", length:256}, false, ["encrypt"]);
+  });
+}
+/* Purana lifafa: chaabi seedhi hi AES-GCM ki chaabi thi. Jab PC 1.455 se
+   purana ho tabhi yahan aate hain, kyunki purana PC naya lifafa padh nahi
+   sakta - aur purana lifafa har PC khol leta hai. */
+function lockEntryLegacy(obj){
   var sk = syncKey();
   var kbP = sk ? Promise.resolve(syncUnb64(sk)) : pairKeyBytes(pairCodeGet());
   if(!sk && !pairCodeGet()) return Promise.resolve("");
@@ -2758,6 +2789,31 @@ function lockEntry(obj){
         all.set(nonce, 0); all.set(new Uint8Array(ct), nonce.length);
         return b64bytes(all);
       });
+  }).catch(function(){ return ""; });
+}
+function lockEntry(obj){
+  /* 1.356: entry PC ki apni sync key se band hoti hai - wahi key jo phone ne
+     ek baar pairing par li thi. Isliye code badalne par purani padi entries
+     dobara band karke bhejni nahi padti, aur cloud me aisa kuch nahi jaata
+     jisse koi entry khul sake. Purani entries (code se band) ab bhi khulti
+     hain - PC dono tareeqe aazmata hai. */
+  if(!pcSupportsEntryV2()) return lockEntryLegacy(obj);
+  var sk = syncKey();
+  var secretP = sk ? Promise.resolve(syncUnb64(sk))
+                   : (pairCodeGet() ? Promise.resolve(new TextEncoder().encode(pairCodeGet())) : null);
+  if(!secretP) return Promise.resolve("");
+  if(!(window.crypto && crypto.subtle)) return Promise.resolve("");
+  return secretP.then(function(secret){
+    var salt = crypto.getRandomValues(new Uint8Array(16));
+    return entryKeyV2(secret, salt).then(function(key){
+      var nonce = crypto.getRandomValues(new Uint8Array(12));
+      return crypto.subtle.encrypt({name:"AES-GCM", iv:nonce}, key,
+        new TextEncoder().encode(JSON.stringify(obj))).then(function(ct){
+          var all = new Uint8Array(nonce.length + ct.byteLength);
+          all.set(nonce, 0); all.set(new Uint8Array(ct), nonce.length);
+          return "v2:" + b64urlBytes(salt) + ":" + b64bytes(all);
+        });
+    });
   }).catch(function(){ return ""; });
 }
 /* 1.242: jab bhejna fail ho to screen par ek line - kaunsa kaam, kaunse keys,
@@ -4032,6 +4088,8 @@ var ENTRIES_TITLE = "Phone entries";
 try{ if(/[?&]debug=1\b/.test(location.search)) window.__munshiSync = {pushQueue: pushQueue, syncRoute: syncRoute, syncSeal: syncSeal, syncKey: syncKey, fbAddEntry: fbAddEntry, pairCodeGet: pairCodeGet, phoneWipeAll: phoneWipeAll, phonePendingCount: phonePendingCount, fetchSyncKey: fetchSyncKey, openEntries: openEntries,
   /* 1.356: drive ke liye - pairing ka nishaan wahi banta hai jo PC banata hai? */
   pairCheck: pairCheckLocal, pairCode: pairCodeGet,
+  /* 1.455: live check ke liye - phone ka lifafa aur "kya PC naya padh sakta hai". */
+  lockEntry: lockEntry, lockEntryLegacy: lockEntryLegacy, pcSupportsEntryV2: pcSupportsEntryV2, pcBuildGet: pcBuildGet, pcBuildSet: pcBuildSet,
   // render checks ke liye: data aur haal haath se lagana (sirf debug=1 par)
   rigData: function(d, asof, st){ REAL=d; D=d; if(d) d._cloud=true; FBC.asof=asof||""; FBC.state=st||"ok"; stack.length=0; draw(); },
   rigQueue: function(q, status){ QUEUE.length=0; (q||[]).forEach(function(e){ QUEUE.push(e); }); ENTRY_STATUS=status||{}; saveQueue(); saveEntryStatus(); openEntries(); },
@@ -17144,7 +17202,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.454</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.455</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.

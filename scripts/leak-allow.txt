@@ -19,3 +19,8 @@
 # 1.423: made-up supplier GSTINs in the GSTR-2B test (src/g2b_drift_test.go)
 24BBBBB1111B1Z1
 27CCCCC2222C1Z2
+# 1.455: made-up values in the demo books (dummybooks/mock-tally.py) and the
+# GSTR-2B sample; they were already in the repo, the checker had not been told.
+07AAACB1234C1Z5
+07BBBBB1111B1Z1
+07AAAAA0000A1Z5

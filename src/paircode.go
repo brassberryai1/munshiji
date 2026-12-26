@@ -11,6 +11,7 @@ package main
 import (
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/pbkdf2"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -56,7 +57,74 @@ func pairKeyFromCode(code string) []byte {
 }
 
 // decryptPairBlob: phone ne jo band lifafa bheja, use kholna.
+// 1.455 (owner's list, item 7): chaabi ab PBKDF2-SHA256 se - 1,20,000 chakkar,
+// har entry ka apna namak (salt). Purani entry (bina "v2:" wali) waisi hi
+// khulti hai, isliye kuch bhi dobara bhejna nahi padta.
+const entryPBKDF2Iter = 120000
+const entryV2Prefix = "v2:"
+
+func entryKeyV2(secret, salt []byte) []byte {
+	key, err := pbkdf2.Key(sha256.New, string(secret), salt, entryPBKDF2Iter, 32)
+	if err != nil {
+		return nil
+	}
+	return key
+}
+
+// decryptPairBlobV2: "v2:<salt b64url>:<nonce+ct b64>"
+func decryptPairBlobV2(rest string) ([]byte, error) {
+	parts := strings.SplitN(rest, ":", 2)
+	if len(parts) != 2 {
+		return nil, fmt.Errorf("the locked envelope is not readable")
+	}
+	salt, err := base64.RawURLEncoding.DecodeString(parts[0])
+	if err != nil || len(salt) < 8 {
+		return nil, fmt.Errorf("the locked envelope has no salt")
+	}
+	raw, err := base64.StdEncoding.DecodeString(parts[1])
+	if err != nil || len(raw) < 12+16 {
+		return nil, fmt.Errorf("the locked envelope is not readable as a locked envelope")
+	}
+	type cand struct {
+		secret []byte
+		code   string
+	}
+	var cands []cand
+	if k := syncKeyBytes(); len(k) == 32 {
+		cands = append(cands, cand{secret: k})
+	}
+	for _, code := range pairCodeCandidates() {
+		cands = append(cands, cand{secret: []byte(code), code: code})
+	}
+	for _, c := range cands {
+		key := entryKeyV2(c.secret, salt)
+		if len(key) != 32 {
+			continue
+		}
+		block, err := aes.NewCipher(key)
+		if err != nil {
+			continue
+		}
+		g, err := cipher.NewGCM(block)
+		if err != nil {
+			continue
+		}
+		if plain, err := g.Open(nil, raw[:12], raw[12:], nil); err == nil {
+			if c.code != "" {
+				rememberPairCode(c.code)
+			}
+			return plain, nil
+		}
+	}
+	return nil, fmt.Errorf("this entry was locked with a code this PC has not held - pair the phone again once")
+}
+
 func decryptPairBlob(b64 string) ([]byte, error) {
+	/* 1.455: naye lifafe par "v2:" likha hota hai - PBKDF2 + namak. Purane
+	   lifafe (sirf base64) neeche wale purane raaste se khulte hain. */
+	if blob := strings.TrimSpace(b64); strings.HasPrefix(blob, entryV2Prefix) {
+		return decryptPairBlobV2(strings.TrimPrefix(blob, entryV2Prefix))
+	}
 	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(b64))
 	if err != nil {
 		return nil, fmt.Errorf("the entry is not readable as a locked envelope")
@@ -188,7 +256,11 @@ func pairCodeHandler(w http.ResponseWriter, r *http.Request) {
 	// nahi tha: 403 "wrong code". Ab dono ek hi hain.
 	writeJSON(w, map[string]interface{}{
 		"code": phoneCode(),
-		"note": "Type this code on the phone once. After that the phone locks every entry with it and this PC opens them by itself.",
+		/* 1.455: phone ko PC ka build batao. Naya lifafa (PBKDF2) tabhi banega
+		   jab PC use padh sakta ho - warna purana phone naye PC par theek, par
+		   naya phone purane PC par atak jaata. */
+		"build": AppVersion,
+		"note":  "Type this code on the phone once. After that the phone locks every entry with it and this PC opens them by itself.",
 	})
 }
 

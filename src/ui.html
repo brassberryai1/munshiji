@@ -6879,7 +6879,14 @@ function mdSyncSplit(){
     const det = document.querySelector("#mdDetail");
     // display se nahi poochhna: "single" khud hi detail ko display:none karta
     // hai, to jawab hamesha "band hai" aata tha. Sirf content dekho.
-    const detOn = !!(det && det.innerHTML.trim().length > 40 && !det.classList.contains("hide"));
+    /* 1.455: bill kholte hi pane par "on" lag jaata hai aur uske andar pehle
+       "Opening the voucher..." (22 akshar) likha hota hai. Sirf lambai dekhne
+       se wo pal "kuch khula hi nahi" padha jaata tha, wrapper ko "single"
+       mil jaata tha, aur CSS pane ko chhupa deti thi - pehla click khulta aur
+       turant band ho jaata tha, doosre click par content pehle se bhara hone
+       ki wajah se khula rehta tha. Ab "on" ka matlab hi khula hai. */
+    const detOn = !!(det && !det.classList.contains("hide") &&
+                     (det.classList.contains("on") || det.innerHTML.trim().length > 40));
     w.classList.toggle("single", !anyOn && !detOn);
     w.classList.toggle("billopen", detOn);
   }catch(e){}
@@ -15289,6 +15296,10 @@ async function openVoucherInner(key, rowEl, sel){
     h += '<div class="muted" style="margin-top:12px">'+esc(why)+'</div>';
   }
   box.innerHTML = h;
+  /* 1.455: bill ka content aa gaya. Ab hisse theek se baithne chahiye -
+     warna jo "single" pehle lag chuka tha wahi reh jaata aur pane chhupa
+     rehta tha (pehla click khulta aur band ho jaata tha). */
+  try{ mdSyncSplit(); }catch(e){}
   // 1.83: naya voucher apne shuru se dikhe. Pehle purana scroll bacha rehta
   // tha, isliye doosra bill kholne par paper beech se ya neeche se dikhta tha.
   try{ box.scrollTop = 0; }catch(e){}
