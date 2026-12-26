@@ -27,7 +27,7 @@ move new work in, and write "Where the last session stopped".
 Last updated: 26 Dec 2026, after 1.425. Older handoff issues: #2 to #9.
 
 ## Where the last session stopped
-After 1.427 (card I session, 26 Dec 2026, ~09:40 IST). 1.427: three Alerts rows - MSME 45-day (Sec 43B(h)), overdue-bill interest, stock reorder level - as shared pure functions with a drift test, both surfaces, plus the demo fixture and its answers in ANSWERS.md. Code, tests and docs are pushed; the demo-company browser check passed against ANSWERS.md on both surfaces. 1.426 (earlier the same day) shipped the party statement PDF; its release v1.426 is published.
+After 1.427 (card I session, 26 Dec 2026, ~09:40 IST). 1.427: three Alerts rows - MSME 45-day (Sec 43B(h)), overdue-bill interest, stock reorder level - as shared pure functions with a drift test, both surfaces, plus the demo fixture and its answers in ANSWERS.md. Code, tests and docs are pushed (2d678b9, 6b419e3, c1a6dcc); the demo-company browser check passed against ANSWERS.md on both surfaces; release v1.427 is published and `update.json` points at it. 1.426 (earlier the same day) shipped the party statement PDF; its release v1.426 is published.
 Next up, in list order: the 1.427 browser check against ANSWERS.md, the 1.427 exe release + update.json, add leak-check to ci.yml (owner is doing that file), device check of 1.409-1.427 on a real PC and phone, credit limit sync, GSTR-2B CDNRA.
 
 ## Next up (MunimJi AI feature blueprint)
@@ -77,7 +77,7 @@ Low - cleanup
 - [x] Demo fixtures: `mock-tally.py` now sends Creditor One's 2,21,000.00 as two bills (PUR-70 01-Oct-26 = 86 days, PUR-77 15-Nov-26 = 41 days) so the MSME row has a real 45+ day bill; the expected answers for all three rows are in `src/dummybooks/ANSWERS.md` before the run.
 - [x] **Demo company check in the browser (headless Chrome, 26 Dec 2026)** - with Creditor One marked MSME, 18% + 30 credit days and levels 150/50 the three rows read exactly what ANSWERS.md says: MSME "1 bill at 45+ days, 1,00,000.00: Creditor One PUR-70 (86d); 1 reaching 45 days in 15 days"; interest "2 bills late, interest 3,418.03 at 18% a year: PUR-70 (56d late, 2,761.64), PUR-77 (11d late, 656.38)"; reorder "2 items at or below the level (37,000.00 on the shelf)". Same on the PC dashboard and the phone home; no console errors; the dashboard's own totals (receivables 1,00,000.00, payables 2,41,000.00) are unchanged.
 - [ ] **Check 1.427 on a real PC and phone** (the browser check above was headless Chrome at 360px and 1366px, not his devices).
-- [ ] **1.427 exe on GitHub Releases** + `update.json`.
+- [x] **1.427 exe on GitHub Releases** - done 26 Dec 2026: release v1.427 carries `Munshi-1.427.exe` (sha256 9fd4651e2606b5599a69fdc230ec9109bf2ab362045d72a9437dc56f2056a8ed, 14,766,080 bytes); `update.json` points at it and the exe was downloaded again from its URL with a matching size and sha256.
 
 ## Hark app review, 25 Dec 2026 (owner said add to the list)
 Gaps found by reading the code after 1.421. "(same as ...)" means it is already listed above; do it from there.
