@@ -1029,8 +1029,249 @@ html body #mdDetail#mdDetail:has(.lmslip) button#mdDetail_x,html body #mdDetail#
 .lmbtns{display:flex;gap:8px;margin:10px 0}.lmbtns .btn{flex:1}
 </style>
 <link rel="stylesheet" href="munimji-themes.css">
+<style id="lock-css">
+/* 1.432: app lock - PC aur phone dono par wahi dikhta hai */
+#lockScr{position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;
+  background:radial-gradient(120% 100% at 50% 0%,#1d2430 0%,#11161d 60%,#0b0f14 100%);padding:20px}
+.lockcard{width:100%;max-width:340px;text-align:center;color:#eef2f7}
+.lockbrand{font:700 15px/1.2 system-ui,Segoe UI,Roboto,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:#8fa3bb}
+.locktitle{font:700 24px/1.25 system-ui,Segoe UI,Roboto,sans-serif;margin:10px 0 4px}
+.locksub{font:400 13.5px/1.45 system-ui,Segoe UI,Roboto,sans-serif;color:#9fb0c4;margin-bottom:16px}
+.lockdots{display:flex;gap:9px;justify-content:center;margin:6px 0 16px;min-height:12px}
+.lockdot{width:11px;height:11px;border-radius:50%;border:1.5px solid #57677c}
+.lockdot.on{background:#e8eef6;border-color:#e8eef6}
+.lockpad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.lockkey{appearance:none;border:1px solid #2f3a49;background:#1a212b;color:#eef2f7;border-radius:14px;
+  font:600 20px/1 system-ui,Segoe UI,Roboto,sans-serif;padding:15px 0;cursor:pointer}
+.lockkey:active{background:#243040}
+.lockgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;max-width:210px;margin:6px auto 14px}
+.locknode{appearance:none;width:58px;height:58px;border-radius:50%;border:1.5px solid #43526a;background:#151b24;
+  color:#9fb0c4;font:600 15px/1 system-ui,sans-serif;cursor:pointer}
+.locknode.on{background:#e8eef6;color:#11161d;border-color:#e8eef6}
+.lockrow{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+.lockgo{appearance:none;border:0;border-radius:12px;background:#e8eef6;color:#11161d;font:700 14px/1 system-ui,sans-serif;
+  padding:13px 26px;cursor:pointer}
+.lockgo[disabled]{opacity:.5;cursor:default}
+.lockalt{appearance:none;border:1px solid #3b4757;background:transparent;color:#c9d5e3;border-radius:12px;
+  font:600 13px/1 system-ui,sans-serif;padding:12px 16px;cursor:pointer}
+.lockmsg{color:#ffb4a8;font:500 13px/1.4 system-ui,sans-serif;margin-top:12px;min-height:18px}
+.lockforgot{appearance:none;border:0;background:transparent;color:#8fa3bb;font:500 12.5px/1.4 system-ui,sans-serif;
+  margin-top:16px;text-decoration:underline;cursor:pointer}
+</style>
+<script id="lock-js">
+/* ---- 1.432: app lock (card F, piece 1). PIN, pattern, 5 galat par 5 minute.
+   Ye hissa PC aur phone par hubehu ek jaisa hai. Asli rok server par hai: lock
+   on hai to /api/* bina unlock 423 deta hai. Ye sirf woh darwaza hai jahan se
+   sahi PIN/pattern daal kar andar jaate hain. ---- */
+var LOCK = {on:false, hasPin:false, hasPattern:false, onPc:false, tok:"", kind:"pin", buf:"", msg:"", tries:5, wait:0, busy:false};
+function lockEsc(v){ return String(v==null?"":v).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];}); }
+function lockStateOf(j){
+  LOCK.on = !!(j && j.enabled);
+  LOCK.hasPin = !!(j && j.has_pin);
+  LOCK.hasPattern = !!(j && j.has_pattern);
+  LOCK.onPc = !!(j && j.on_pc);
+  LOCK.tries = (j && j.tries) || 5;
+  LOCK.wait = (j && j.retry_after) || 0;
+  return j;
+}
+function lockFetchState(){
+  return fetch(LOCK_URL("/api/lock/state"), {cache:"no-store"}).then(function(r){ return r.json(); })
+    .then(function(j){ return lockStateOf(j); }).catch(function(){ return null; });
+}
+function lockSend(path, obj){
+  return fetch(LOCK_URL(path), {method:"POST", cache:"no-store", headers:LOCK_HEAD(),
+    body:JSON.stringify(obj || {})}).then(function(r){
+    return r.json().catch(function(){ return {}; }).then(function(j){ j = j || {}; j._status = r.status; return j; });
+  }).catch(function(){ return {ok:false, error:"The PC did not answer.", _status:0}; });
+}
+function lockKey(c){
+  if(LOCK.busy || LOCK.wait > 0) return;
+  if(c === "back"){ LOCK.buf = LOCK.buf.slice(0, -1); }
+  else if(c === "clear"){ LOCK.buf = ""; }
+  else if(/^[0-9]$/.test(c)){
+    if(LOCK.buf.length < 6) LOCK.buf += c;
+    LOCK.msg = "";
+  }
+  lockRedraw();
+}
+function lockDoUnlock(){
+  if(LOCK.busy || LOCK.wait > 0) return;
+  var secret = LOCK.buf;
+  if(!secret){ LOCK.msg = LOCK.kind === "pin" ? "Type your PIN first." : "Join at least 4 dots."; lockRedraw(); return; }
+  LOCK.busy = true; LOCK.msg = "";
+  lockRedraw();
+  lockSend("/api/lock/unlock", {kind:LOCK.kind, secret:secret}).then(function(j){
+    LOCK.busy = false;
+    if(j.ok){
+      LOCK.tok = j.token || "";
+      LOCK.buf = ""; LOCK.wait = 0;
+      lockUnlocked(j);
+      return;
+    }
+    LOCK.buf = "";
+    LOCK.wait = j.retry_after || 0;
+    LOCK.msg = j.error || "That did not work.";
+    lockRedraw();
+    if(LOCK.wait > 0) lockTick();
+  });
+}
+function lockTick(){
+  if(LOCK.wait <= 0) return;
+  setTimeout(function(){
+    LOCK.wait = Math.max(0, LOCK.wait - 1);
+    if(LOCK.wait === 0){ LOCK.msg = ""; lockRedraw(); }
+    if(LOCK.wait > 0) lockTick();
+  }, 1000);
+}
+function lockWaitText(){
+  if(LOCK.wait <= 0) return "";
+  var m = Math.floor(LOCK.wait / 60), s = LOCK.wait % 60;
+  return "Try again in " + (m > 0 ? m + " min " : "") + s + "s.";
+}
+function lockPadHTML(){
+  var h = '<div class="lockdots">';
+  var n = LOCK.buf.length;
+  for(var i = 0; i < Math.max(n, 4); i++) h += '<span class="lockdot' + (i < n ? " on" : "") + '"></span>';
+  h += '</div><div class="lockpad">';
+  ["1","2","3","4","5","6","7","8","9","clear","0","back"].forEach(function(k){
+    var label = k === "back" ? "&#9003;" : (k === "clear" ? "C" : k);
+    h += '<button type="button" class="lockkey" data-lk="' + k + '">' + label + '</button>';
+  });
+  return h + '</div>';
+}
+function lockGridHTML(){
+  var h = '<div class="lockgrid">';
+  for(var i = 1; i <= 9; i++){
+    h += '<button type="button" class="locknode' + (LOCK.buf.indexOf(String(i)) >= 0 ? " on" : "") + '" data-ln="' + i + '">' + i + '</button>';
+  }
+  return h + '</div>';
+}
+function lockShow(){
+  var el = document.getElementById("lockScr");
+  if(!el){
+    el = document.createElement("div"); el.id = "lockScr";
+    (document.body || document.documentElement).appendChild(el);
+  }
+  el.style.display = "flex";
+  lockRedraw();
+  if(LOCK.wait > 0) lockTick();
+}
+function lockHide(){
+  var el = document.getElementById("lockScr");
+  if(el) el.style.display = "none";
+}
+function lockRedraw(){
+  var el = document.getElementById("lockScr");
+  if(!el || el.style.display === "none") return;
+  var h = '<div class="lockcard">';
+  h += '<div class="lockbrand">Munimji</div>';
+  h += '<div class="locktitle">' + (LOCK.wait > 0 ? "Locked for now" : "Munimji is locked") + '</div>';
+  h += '<div class="locksub">' + (LOCK.kind === "pin" ? "Enter your PIN to open the books." : "Draw your pattern to open the books.") + '</div>';
+  h += LOCK.kind === "pin" ? lockPadHTML() : lockGridHTML();
+  if(LOCK.msg) h += '<div class="lockmsg">' + lockEsc(LOCK.msg) + '</div>';
+  if(LOCK.wait > 0) h += '<div class="lockmsg">' + lockEsc(lockWaitText()) + '</div>';
+  h += '<div class="lockrow"><button type="button" class="lockgo" id="lockGo"' + ((LOCK.wait > 0 || LOCK.busy) ? " disabled" : "") + '>'
+    + (LOCK.busy ? "Checking..." : "Unlock") + '</button>';
+  if(LOCK.hasPattern && LOCK.kind === "pin") h += '<button type="button" class="lockalt" id="lockAlt">Use the pattern</button>';
+  if(LOCK.hasPin && LOCK.kind === "pattern") h += '<button type="button" class="lockalt" id="lockAlt">Use the PIN</button>';
+  h += '</div>';
+  if(LOCK.onPc) h += '<button type="button" class="lockforgot" id="lockForgot">Forgot the PIN? Reset the lock on this PC</button>';
+  h += '</div>';
+  el.innerHTML = h;
+  el.querySelectorAll("[data-lk]").forEach(function(b){ b.onclick = function(){ lockKey(b.getAttribute("data-lk")); }; });
+  el.querySelectorAll("[data-ln]").forEach(function(b){ b.onclick = function(){
+    var d = b.getAttribute("data-ln");
+    if(LOCK.buf.indexOf(d) >= 0){ LOCK.msg = "That dot is already joined."; lockRedraw(); return; }
+    LOCK.buf += d; LOCK.msg = ""; lockRedraw();
+  }; });
+  var go = document.getElementById("lockGo"); if(go) go.onclick = lockDoUnlock;
+  var alt = document.getElementById("lockAlt");
+  if(alt) alt.onclick = function(){ LOCK.kind = LOCK.kind === "pin" ? "pattern" : "pin"; LOCK.buf = ""; LOCK.msg = ""; lockRedraw(); };
+  var fg = document.getElementById("lockForgot");
+  if(fg) fg.onclick = function(){
+    if(!confirm("Reset the app lock on this PC? The PIN and the pattern will be removed and Munimji will open without them. You can set a new one in Settings.")) return;
+    lockSend("/api/lock/reset", {}).then(function(j){
+      if(j.ok){ LOCK.on = false; lockHide(); location.reload(); return; }
+      LOCK.msg = j.error || "The lock could not be reset."; lockRedraw();
+    });
+  };
+}
+/* lockCheck: lock on hai aur khula nahi to lock screen dikhao. true = andar
+   jaane do. */
+function lockCheck(){
+  return lockFetchState().then(function(j){
+    if(!j || !j.enabled) return true;
+    if(j.unlocked) return true;
+    LOCK.kind = j.hasPin ? "pin" : (j.hasPattern ? "pattern" : "pin");
+    lockShow();
+    return false;
+  });
+}
+
+/* ---- 1.432: app lock - phone side. Phone ka page github.io se chalta hai,
+   isliye cookie nahi jaati: GET par token query me, POST par header me. ---- */
+function LOCK_URL(p){
+  /* Phone ka page PC se khulta hai (wahi origin) ya GitHub Pages se. pcBaseURL()
+     page ka apna jawab hai: PC se khula ho to "", PC ka pata ho to us PC ka
+     http:// address. Pages par PC seedha nahi milta (mixed content), isliye
+     wahan ye "" rehta hai - us copy ka apna cloud password hai. */
+  try{
+    if(typeof pcBaseURL === "function"){ var b = pcBaseURL(); if(b) return b + p; }
+  }catch(e){}
+  return p;
+}
+function LOCK_HEAD(){
+  var h = {"Content-Type":"application/json"};
+  if(LOCK.tok) h["X-Munji-Lock"] = LOCK.tok;
+  return h;
+}
+function lockUnlocked(){ location.reload(); }
+try{ LOCK.tok = localStorage.getItem("hisab_lock_tok") || ""; }catch(e){}
+(function(){
+  var inner = lockUnlocked;
+  lockUnlocked = function(j){
+    try{ if(j && j.token) localStorage.setItem("hisab_lock_tok", j.token); }catch(e){}
+    inner(j);
+  };
+})();
+(function(){
+  var orig = window.fetch;
+  window.fetch = function(u, o){
+    try{
+      if(LOCK.tok && typeof u === "string" && u.indexOf("/api/") >= 0 && u.indexOf("/api/lock/") < 0){
+        var base = (SERVED || !PC || !PC.host) ? "" : ("http://" + PC.host + ":" + (PC.port || 8090));
+        var abs = u.indexOf("http") === 0 ? u : (base + u);
+        if(abs.indexOf(base + "/api/") === 0){
+          o = o || {};
+          var h = {};
+          for(var k in (o.headers || {})) h[k] = o.headers[k];
+          if(o.method && o.method !== "GET" && o.method !== "HEAD"){
+            h["X-Munji-Lock"] = LOCK.tok; u = abs;
+          } else {
+            u = abs + (abs.indexOf("?") >= 0 ? "&" : "?") + "k=" + encodeURIComponent(LOCK.tok);
+          }
+          o.headers = h;
+        }
+      }
+    }catch(e){}
+    return orig.call(window, u, o).then(function(r){
+      try{ if(r && r.status === 423) lockCheck(); }catch(e){}
+      return r;
+    });
+  };
+})();
+/* page ke apne script se pehle bhi ek baar, phir do-teen baar aur - jab tak
+   PC ka pata na mil jaaye. */
+(function(){
+  var n = 0;
+  function go(){ n++; try{ lockCheck(); }catch(e){} if(n < 6) setTimeout(go, 400 + n * 600); }
+  setTimeout(go, 300);
+})();
+
+</script>
 </head>
 <body>
+<div id="lockScr"></div>
 <script>
 /* 7:16pm: page kabhi khaali na dikhe. 1.208 me ek syntax galti se poora page
    khaali khada tha - sirf header aur footer. Ab 4 second me app boot na ho to
@@ -1058,7 +1299,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.431 -->
+<!-- BUILD:1.432 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1439,7 +1680,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.431";                       // is page ka apna build
+var BUILD = "1.432";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -15915,7 +16156,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.431</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.432</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.

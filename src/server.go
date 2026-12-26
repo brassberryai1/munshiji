@@ -1993,6 +1993,14 @@ func startServer() (string, error) {
 	mux.HandleFunc("/api/phone/info", phoneInfoHandler)
 	mux.HandleFunc("/api/phone/ping", phonePingHandler)
 	mux.HandleFunc("/api/phone/data", phoneDataHandler)
+	// 1.432: app lock - PIN / pattern / (1.433) Face ID-fingerprint. Server par
+	// lagta hai, isliye URL badal kar data nikalna kaam nahi karta.
+	mux.HandleFunc("/api/lock/state", lockStateHandler)
+	mux.HandleFunc("/api/lock/unlock", lockUnlockHandler)
+	mux.HandleFunc("/api/lock/setup", lockSetupHandler)
+	mux.HandleFunc("/api/lock/remove", lockRemoveHandler)
+	mux.HandleFunc("/api/lock/lock", lockNowHandler)
+	mux.HandleFunc("/api/lock/reset", lockResetHandler)
 	mux.HandleFunc("/api/phone/brs", phoneBrsHandler)
 	// Phone -> PC entries (wahi WiFi). Inbox sirf is PC se padhi jaati hai.
 	mux.HandleFunc("/api/phone/key", phoneKeyHandler)
@@ -2042,7 +2050,7 @@ func startServer() (string, error) {
 	if ln == nil {
 		return "", fmt.Errorf("no free port between %d and %d: %v", appPortBase, appPortBase+9, err)
 	}
-	go http.Serve(ln, lanGuard(mux))
+	go http.Serve(ln, lanGuard(lockGate(mux)))
 	go cloudRetryLoop()
 	// 1.204: phone ki band entries PC par apne aap aati rahein - koi file
 	// uthane ki zaroorat nahi, koi button nahi. Sirf jab cloud chal raha ho.
@@ -2081,7 +2089,10 @@ func lanGuard(next http.Handler) http.Handler {
 			// 1.351: phone ke apne signed routes - har ek phoneAuthOK/phoneSigned
 			// se guzarta hai, isliye WiFi par khulne se darwaza khula nahi hota.
 			"/api/phone/edit", "/api/phone/remove", "/api/phone/mine",
-			"/api/phone/format", "/api/phone/paircode":
+			"/api/phone/format", "/api/phone/paircode",
+			// 1.432: phone lock screen se unlock karta hai; setup / remove / reset
+			// sirf PC se (handler bhi wahi kehta hai).
+			"/api/lock/state", "/api/lock/unlock", "/api/lock/lock":
 			next.ServeHTTP(w, r)
 		default:
 			http.Error(w, "This address only answers the Munimji phone page.", http.StatusForbidden)

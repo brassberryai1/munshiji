@@ -1,8 +1,8 @@
 {
- "version": "1.431",
+ "version": "1.432",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.431/Munshi-1.431.exe",
- "sha256": "904769ac8d2fe256c5ff6a6f6da4c370311ce57916fd1e66448f16cb11bd60a6",
- "size": 14807552,
- "notes": "1.431: GSTR-2B amended credit/debit notes (CDNRA) - the last piece of card E. The 2B reader now takes the cdnra block and matches each amended note to its original note number, then to its own number, against the same vouchers the credit/debit note match already uses. The row says it amends an earlier note and names it; where the original is not in the file, or the portal gives no original number, the row says so. An unmatched amended credit note adds to ITC to reverse, an amended debit note to ITC in 2B not booked. A note that appears in both cdnr and cdnra is counted once, and the row says so. New summary line 'Amended credit/debit notes in 2B' and the CSV names the document. B2B, CDNR and B2BA results are unchanged. Nothing is written to Tally and no total changes."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.432/Munshi-1.432.exe",
+ "sha256": "ce81c930ba2f8faf7de71152f99b8a36204273f99b206fd94ba38848c072a2be",
+ "size": 14892032,
+ "notes": "1.432: app lock (card F, piece 1a) - a phone-style lock on the PC app and on the phone page. A 4-6 digit PIN and/or a 3x3 pattern, stored salted and hashed (PBKDF2-SHA256) in the app's private folder, never in plain. The lock is enforced by the app itself, not only by the screen: while locked, every data route answers 'locked', so typing a screen address or calling the app by hand gets nothing. Five wrong tries lock it for five minutes, and that survives a restart. Forgot the PIN: reset the lock on the PC (it is written in the lock file's log); the phone cannot reset or change it, only unlock. Unlock lasts 12 hours or until 'Lock now'. Set it in Settings > App lock. Face ID / fingerprint comes next (1.433)."
 }

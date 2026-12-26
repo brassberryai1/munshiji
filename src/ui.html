@@ -2669,8 +2669,264 @@ html[data-mode="light"][data-theme="K"],html[data-mode="light"][data-theme="K"] 
 <link rel="stylesheet" href="munimji-themes.css">
 <!-- theme button pencil button ke niche, uske upar nahi -->
 <style>#mj-theme-switcher-fab{right:18px;bottom:18px}#syncPill{right:130px}</style>
+<style id="lock-css">
+/* 1.432: app lock - PC aur phone dono par wahi dikhta hai */
+#lockScr{position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;
+  background:radial-gradient(120% 100% at 50% 0%,#1d2430 0%,#11161d 60%,#0b0f14 100%);padding:20px}
+.lockcard{width:100%;max-width:340px;text-align:center;color:#eef2f7}
+.lockbrand{font:700 15px/1.2 system-ui,Segoe UI,Roboto,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:#8fa3bb}
+.locktitle{font:700 24px/1.25 system-ui,Segoe UI,Roboto,sans-serif;margin:10px 0 4px}
+.locksub{font:400 13.5px/1.45 system-ui,Segoe UI,Roboto,sans-serif;color:#9fb0c4;margin-bottom:16px}
+.lockdots{display:flex;gap:9px;justify-content:center;margin:6px 0 16px;min-height:12px}
+.lockdot{width:11px;height:11px;border-radius:50%;border:1.5px solid #57677c}
+.lockdot.on{background:#e8eef6;border-color:#e8eef6}
+.lockpad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.lockkey{appearance:none;border:1px solid #2f3a49;background:#1a212b;color:#eef2f7;border-radius:14px;
+  font:600 20px/1 system-ui,Segoe UI,Roboto,sans-serif;padding:15px 0;cursor:pointer}
+.lockkey:active{background:#243040}
+.lockgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;max-width:210px;margin:6px auto 14px}
+.locknode{appearance:none;width:58px;height:58px;border-radius:50%;border:1.5px solid #43526a;background:#151b24;
+  color:#9fb0c4;font:600 15px/1 system-ui,sans-serif;cursor:pointer}
+.locknode.on{background:#e8eef6;color:#11161d;border-color:#e8eef6}
+.lockrow{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+.lockgo{appearance:none;border:0;border-radius:12px;background:#e8eef6;color:#11161d;font:700 14px/1 system-ui,sans-serif;
+  padding:13px 26px;cursor:pointer}
+.lockgo[disabled]{opacity:.5;cursor:default}
+.lockalt{appearance:none;border:1px solid #3b4757;background:transparent;color:#c9d5e3;border-radius:12px;
+  font:600 13px/1 system-ui,sans-serif;padding:12px 16px;cursor:pointer}
+.lockmsg{color:#ffb4a8;font:500 13px/1.4 system-ui,sans-serif;margin-top:12px;min-height:18px}
+.lockforgot{appearance:none;border:0;background:transparent;color:#8fa3bb;font:500 12.5px/1.4 system-ui,sans-serif;
+  margin-top:16px;text-decoration:underline;cursor:pointer}
+</style>
+<script id="lock-js">
+/* ---- 1.432: app lock (card F, piece 1). PIN, pattern, 5 galat par 5 minute.
+   Ye hissa PC aur phone par hubehu ek jaisa hai. Asli rok server par hai: lock
+   on hai to /api/* bina unlock 423 deta hai. Ye sirf woh darwaza hai jahan se
+   sahi PIN/pattern daal kar andar jaate hain. ---- */
+var LOCK = {on:false, hasPin:false, hasPattern:false, onPc:false, tok:"", kind:"pin", buf:"", msg:"", tries:5, wait:0, busy:false};
+function lockEsc(v){ return String(v==null?"":v).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];}); }
+function lockStateOf(j){
+  LOCK.on = !!(j && j.enabled);
+  LOCK.hasPin = !!(j && j.has_pin);
+  LOCK.hasPattern = !!(j && j.has_pattern);
+  LOCK.onPc = !!(j && j.on_pc);
+  LOCK.tries = (j && j.tries) || 5;
+  LOCK.wait = (j && j.retry_after) || 0;
+  return j;
+}
+function lockFetchState(){
+  return fetch(LOCK_URL("/api/lock/state"), {cache:"no-store"}).then(function(r){ return r.json(); })
+    .then(function(j){ return lockStateOf(j); }).catch(function(){ return null; });
+}
+function lockSend(path, obj){
+  return fetch(LOCK_URL(path), {method:"POST", cache:"no-store", headers:LOCK_HEAD(),
+    body:JSON.stringify(obj || {})}).then(function(r){
+    return r.json().catch(function(){ return {}; }).then(function(j){ j = j || {}; j._status = r.status; return j; });
+  }).catch(function(){ return {ok:false, error:"The PC did not answer.", _status:0}; });
+}
+function lockKey(c){
+  if(LOCK.busy || LOCK.wait > 0) return;
+  if(c === "back"){ LOCK.buf = LOCK.buf.slice(0, -1); }
+  else if(c === "clear"){ LOCK.buf = ""; }
+  else if(/^[0-9]$/.test(c)){
+    if(LOCK.buf.length < 6) LOCK.buf += c;
+    LOCK.msg = "";
+  }
+  lockRedraw();
+}
+function lockDoUnlock(){
+  if(LOCK.busy || LOCK.wait > 0) return;
+  var secret = LOCK.buf;
+  if(!secret){ LOCK.msg = LOCK.kind === "pin" ? "Type your PIN first." : "Join at least 4 dots."; lockRedraw(); return; }
+  LOCK.busy = true; LOCK.msg = "";
+  lockRedraw();
+  lockSend("/api/lock/unlock", {kind:LOCK.kind, secret:secret}).then(function(j){
+    LOCK.busy = false;
+    if(j.ok){
+      LOCK.tok = j.token || "";
+      LOCK.buf = ""; LOCK.wait = 0;
+      lockUnlocked(j);
+      return;
+    }
+    LOCK.buf = "";
+    LOCK.wait = j.retry_after || 0;
+    LOCK.msg = j.error || "That did not work.";
+    lockRedraw();
+    if(LOCK.wait > 0) lockTick();
+  });
+}
+function lockTick(){
+  if(LOCK.wait <= 0) return;
+  setTimeout(function(){
+    LOCK.wait = Math.max(0, LOCK.wait - 1);
+    if(LOCK.wait === 0){ LOCK.msg = ""; lockRedraw(); }
+    if(LOCK.wait > 0) lockTick();
+  }, 1000);
+}
+function lockWaitText(){
+  if(LOCK.wait <= 0) return "";
+  var m = Math.floor(LOCK.wait / 60), s = LOCK.wait % 60;
+  return "Try again in " + (m > 0 ? m + " min " : "") + s + "s.";
+}
+function lockPadHTML(){
+  var h = '<div class="lockdots">';
+  var n = LOCK.buf.length;
+  for(var i = 0; i < Math.max(n, 4); i++) h += '<span class="lockdot' + (i < n ? " on" : "") + '"></span>';
+  h += '</div><div class="lockpad">';
+  ["1","2","3","4","5","6","7","8","9","clear","0","back"].forEach(function(k){
+    var label = k === "back" ? "&#9003;" : (k === "clear" ? "C" : k);
+    h += '<button type="button" class="lockkey" data-lk="' + k + '">' + label + '</button>';
+  });
+  return h + '</div>';
+}
+function lockGridHTML(){
+  var h = '<div class="lockgrid">';
+  for(var i = 1; i <= 9; i++){
+    h += '<button type="button" class="locknode' + (LOCK.buf.indexOf(String(i)) >= 0 ? " on" : "") + '" data-ln="' + i + '">' + i + '</button>';
+  }
+  return h + '</div>';
+}
+function lockShow(){
+  var el = document.getElementById("lockScr");
+  if(!el){
+    el = document.createElement("div"); el.id = "lockScr";
+    (document.body || document.documentElement).appendChild(el);
+  }
+  el.style.display = "flex";
+  lockRedraw();
+  if(LOCK.wait > 0) lockTick();
+}
+function lockHide(){
+  var el = document.getElementById("lockScr");
+  if(el) el.style.display = "none";
+}
+function lockRedraw(){
+  var el = document.getElementById("lockScr");
+  if(!el || el.style.display === "none") return;
+  var h = '<div class="lockcard">';
+  h += '<div class="lockbrand">Munimji</div>';
+  h += '<div class="locktitle">' + (LOCK.wait > 0 ? "Locked for now" : "Munimji is locked") + '</div>';
+  h += '<div class="locksub">' + (LOCK.kind === "pin" ? "Enter your PIN to open the books." : "Draw your pattern to open the books.") + '</div>';
+  h += LOCK.kind === "pin" ? lockPadHTML() : lockGridHTML();
+  if(LOCK.msg) h += '<div class="lockmsg">' + lockEsc(LOCK.msg) + '</div>';
+  if(LOCK.wait > 0) h += '<div class="lockmsg">' + lockEsc(lockWaitText()) + '</div>';
+  h += '<div class="lockrow"><button type="button" class="lockgo" id="lockGo"' + ((LOCK.wait > 0 || LOCK.busy) ? " disabled" : "") + '>'
+    + (LOCK.busy ? "Checking..." : "Unlock") + '</button>';
+  if(LOCK.hasPattern && LOCK.kind === "pin") h += '<button type="button" class="lockalt" id="lockAlt">Use the pattern</button>';
+  if(LOCK.hasPin && LOCK.kind === "pattern") h += '<button type="button" class="lockalt" id="lockAlt">Use the PIN</button>';
+  h += '</div>';
+  if(LOCK.onPc) h += '<button type="button" class="lockforgot" id="lockForgot">Forgot the PIN? Reset the lock on this PC</button>';
+  h += '</div>';
+  el.innerHTML = h;
+  el.querySelectorAll("[data-lk]").forEach(function(b){ b.onclick = function(){ lockKey(b.getAttribute("data-lk")); }; });
+  el.querySelectorAll("[data-ln]").forEach(function(b){ b.onclick = function(){
+    var d = b.getAttribute("data-ln");
+    if(LOCK.buf.indexOf(d) >= 0){ LOCK.msg = "That dot is already joined."; lockRedraw(); return; }
+    LOCK.buf += d; LOCK.msg = ""; lockRedraw();
+  }; });
+  var go = document.getElementById("lockGo"); if(go) go.onclick = lockDoUnlock;
+  var alt = document.getElementById("lockAlt");
+  if(alt) alt.onclick = function(){ LOCK.kind = LOCK.kind === "pin" ? "pattern" : "pin"; LOCK.buf = ""; LOCK.msg = ""; lockRedraw(); };
+  var fg = document.getElementById("lockForgot");
+  if(fg) fg.onclick = function(){
+    if(!confirm("Reset the app lock on this PC? The PIN and the pattern will be removed and Munimji will open without them. You can set a new one in Settings.")) return;
+    lockSend("/api/lock/reset", {}).then(function(j){
+      if(j.ok){ LOCK.on = false; lockHide(); location.reload(); return; }
+      LOCK.msg = j.error || "The lock could not be reset."; lockRedraw();
+    });
+  };
+}
+/* lockCheck: lock on hai aur khula nahi to lock screen dikhao. true = andar
+   jaane do. */
+function lockCheck(){
+  return lockFetchState().then(function(j){
+    if(!j || !j.enabled) return true;
+    if(j.unlocked) return true;
+    LOCK.kind = j.hasPin ? "pin" : (j.hasPattern ? "pattern" : "pin");
+    lockShow();
+    return false;
+  });
+}
+
+/* ---- 1.432: app lock - PC side. Server /api/* rok deta hai; yahan sirf woh
+   darwaza hai jahan se PIN/pattern daal kar andar jaate hain. ---- */
+function LOCK_URL(p){ return p; }
+function LOCK_HEAD(){ return {"Content-Type":"application/json"}; }
+function lockUnlocked(){ location.reload(); }
+/* Settings ka "App lock" card. */
+function lockPaintSettings(msg){
+  var el = document.getElementById("lockCardBody");
+  if(!el) return;
+  var h = "";
+  var st = LOCK.on
+    ? ("On - " + [LOCK.hasPin ? "PIN" : "", LOCK.hasPattern ? "pattern" : ""].filter(Boolean).join(" and "))
+    : "Off";
+  h += '<div class="muted" style="font-size:12.5px;margin-bottom:8px">Right now: <b>' + st + '</b>. '
+    + 'The lock covers the PC and the phone page: without the PIN nothing in the app answers, not even if a screen address is typed by hand.</div>';
+  h += '<div class="row" style="gap:10px;flex-wrap:wrap;align-items:center">';
+  h += '<input class="input" id="lockPinIn" type="password" inputmode="numeric" maxlength="6" placeholder="4 to 6 digits" style="max-width:170px;padding:8px 10px">';
+  h += '<button class="btn" id="lockPinSet">' + (LOCK.hasPin ? "Change the PIN" : "Set the PIN") + '</button>';
+  h += '<button class="btn ghost" id="lockPatSet">' + (LOCK.hasPattern ? "Change the pattern" : "Set a pattern") + '</button>';
+  if(LOCK.on) h += '<button class="btn ghost" id="lockNowBtn">Lock now</button>';
+  if(LOCK.on) h += '<button class="btn ghost" id="lockOffBtn">Turn the lock off</button>';
+  h += '</div>';
+  h += '<div id="lockPatBox" style="display:none;margin-top:10px">' + lockGridHTML()
+    + '<div class="row" style="gap:10px;margin-top:8px"><button class="btn" id="lockPatSave">Save this pattern</button>'
+    + '<button class="btn ghost" id="lockPatClear">Clear</button></div></div>';
+  h += '<div class="muted" id="lockMsg" style="font-size:12.5px;margin-top:8px"></div>';
+  el.innerHTML = h;
+  function note(s){ var m = document.getElementById("lockMsg"); if(m) m.textContent = s || ""; }
+  if(msg) note(msg);
+  var ps = document.getElementById("lockPinSet");
+  if(ps) ps.onclick = function(){
+    var v = (document.getElementById("lockPinIn") || {}).value || "";
+    lockSend("/api/lock/setup", {kind:"pin", secret:v}).then(function(j){
+      if(!j.ok){ note(j.error || "The PIN could not be set."); return; }
+      LOCK.on = true; LOCK.hasPin = true;
+      lockPaintSettings("The PIN is set. The app will ask for it the next time it opens.");
+    });
+  };
+  var pg = document.getElementById("lockPatSet");
+  if(pg) pg.onclick = function(){ var b = document.getElementById("lockPatBox"); if(b) b.style.display = "block"; };
+  var box = document.getElementById("lockPatBox");
+  if(box){
+    box.querySelectorAll("[data-ln]").forEach(function(b){
+      b.onclick = function(){
+        var d = b.getAttribute("data-ln");
+        if(LOCK.buf.indexOf(d) >= 0){ note("That dot is already joined."); return; }
+        LOCK.buf += d; b.classList.add("on"); note("Dots joined: " + LOCK.buf);
+      };
+    });
+  }
+  var cl = document.getElementById("lockPatClear");
+  if(cl) cl.onclick = function(){ LOCK.buf = ""; lockPaintSettings(); };
+  var sv = document.getElementById("lockPatSave");
+  if(sv) sv.onclick = function(){
+    lockSend("/api/lock/setup", {kind:"pattern", secret:LOCK.buf}).then(function(j){
+      if(!j.ok){ note(j.error || "The pattern could not be set."); return; }
+      LOCK.on = true; LOCK.hasPattern = true; LOCK.buf = "";
+      lockPaintSettings("The pattern is set. The app will ask for it the next time it opens.");
+    });
+  };
+  var ln = document.getElementById("lockNowBtn");
+  if(ln) ln.onclick = function(){
+    lockSend("/api/lock/lock", {}).then(function(){ location.reload(); });
+  };
+  var off = document.getElementById("lockOffBtn");
+  if(off) off.onclick = function(){
+    if(!confirm("Turn the app lock off? Munimji will open without a PIN on this PC and on the phone page.")) return;
+    lockSend("/api/lock/remove", {kind:"all"}).then(function(j){
+      if(!j.ok){ note(j.error || "The lock could not be turned off."); return; }
+      LOCK.on = false; LOCK.hasPin = false; LOCK.hasPattern = false;
+      lockPaintSettings("The lock is off.");
+    });
+  };
+}
+
+</script>
 </head>
 <body>
+<div id="lockScr"></div>
 <div id="coverSplash"><div class="ldstage"><img class="ldart" src="/splash-cover.jpg" alt="">
   <div class="ldwrap"><img class="ldtrack" src="/splash-track.png" alt=""><img class="ldfill" id="ldFill" src="/splash-fill.png" alt=""></div>
 </div></div>
@@ -3355,6 +3611,12 @@ html[data-mode="light"][data-theme="K"],html[data-mode="light"][data-theme="K"] 
         <span class="muted" id="pairStripNote" style="font-size:12px"></span>
       </div>
     </div>
+    <!-- 1.432: app lock - PIN / pattern, PC aur phone dono par -->
+    <div class="card" id="lockCard" style="margin-bottom:14px">
+      <div style="font-weight:600">App lock</div>
+      <div class="muted" style="font-size:12.5px;margin-top:2px">A PIN or a pattern that Munimji asks for before it shows the books, on this PC and on the phone page.</div>
+      <div id="lockCardBody" style="margin-top:12px"></div>
+    </div>
   <div class="acc" id="acc">
     <div class="accrow">
       <button class="acchead" type="button"><span class="acct">Colour</span><span class="acci">+</span></button>
@@ -3932,6 +4194,8 @@ async function api(path, body){
   }
   let j = null;
   try{ j = await r.json(); }catch(e){ j = null; }
+  /* 1.432: server ne kaha "locked" - lock screen dikhao, error na phenko. */
+  if(r.status === 423){ try{ lockCheck(); }catch(e){} }
   if(!r.ok || (j && j.error && !j.ok)){
     const msg = (j && (j.error || j.message)) ? (j.error || j.message) : ("The app refused that request (" + r.status + ").");
     throw new Error(msg);
@@ -15695,6 +15959,9 @@ if($("#scanRead")) $("#scanRead").onclick = function(){
 // ---------- boot ----------
 (async function boot(){
   applyLang();
+  /* 1.432: lock on hai aur khula nahi, to pehle lock screen - app ka koi
+     hisaab load hi nahi hota. */
+  if(!(await lockCheck())) return;
   const h = (location.hash||"").replace("#","");
   if(h && document.querySelector('.rail button[data-tab="'+h+'"]')) document.querySelector('.rail button[data-tab="'+h+'"]').click();
   loadCloud();
@@ -15738,6 +16005,7 @@ if($("#scanRead")) $("#scanRead").onclick = function(){
     if(notes.length){ $("#renameCard").style.display=""; $("#renameMsg").textContent = notes.join(" "); }
   })();
   paintVoucherFields(st.voucher_fields);
+  lockPaintSettings();
   applyTheme(urlTheme() || st.theme || "K");
   applyMode(urlMode() || st.mode || "light");
   document.querySelectorAll("#themePick button").forEach(b=>{

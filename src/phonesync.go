@@ -586,7 +586,7 @@ func corsPost(w http.ResponseWriter, r *http.Request) {
 	setCORS(w, r)
 	// 1.351: khula CORS hata diya - sirf apna page (guard.go).
 	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Munshi-Auth")
+	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Munshi-Auth, X-Munji-Lock")
 	w.Header().Set("Access-Control-Max-Age", "600")
 }
 
