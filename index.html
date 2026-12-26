@@ -1531,7 +1531,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.446 -->
+<!-- BUILD:1.447 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1937,7 +1937,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.446";                       // is page ka apna build
+var BUILD = "1.447";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -3014,9 +3014,9 @@ function openCloudInfo(){
     h += '</div>';
     h += '<div class="mod-list" style="margin-top:10px">';
     h += mod("&#128274;", "Sign out of Google on this phone", "The page then shows nothing until you sign in again", "", function(){
+      if(!phoneWipeAll(true)) return;
       try{ if(window.firebase && FBC.user){ window.firebase.auth().signOut(); } }catch(e){}
       FBC.user = null; FBC.state = "signin"; REAL = null; D = null;
-      try{ localStorage.removeItem("hisab_real_data"); }catch(e){}
       stack.length = 0; draw();
     });
     h += mod("&#128465;", "Forget the copy on this phone", "Remove the saved data from this phone; the PC keeps its own", "", forgetData);
@@ -3150,9 +3150,9 @@ function openSrcInfo(){
     if(relayOk){
       h += '<div class="mod-list" style="margin-top:10px">';
       h += mod("&#128274;", "Sign out of Google on this phone", "The page then shows nothing until you sign in again", "", function(){
+        if(!phoneWipeAll(true)) return;
         try{ if(window.firebase && FBC.user){ window.firebase.auth().signOut(); } }catch(e){}
         FBC.user = null; FBC.state = "signin"; REAL = null; D = null;
-        try{ localStorage.removeItem("hisab_real_data"); }catch(e){}
         stack.length = 0; draw();
       });
       h += mod("&#128465;", "Forget the copy on this phone", "Remove the saved data from this phone; the PC keeps its own", "", forgetData);
@@ -3420,10 +3420,11 @@ function setChrome(){
     if(!_fyk && D && D.vouchers){ D.vouchers.forEach(function(v){ var f = fyOf(v.date_iso); if(f > _fyk) _fyk = f; }); }
     var _fy = (_fyk && _fyk !== "all") ? ("FY " + _fyk) : (_fyk === "all" ? "All years" : "");
     if(!_fy) _fy = "";
-    /* owner: the company's own logo before the name, else the MunimJi mark */
-    var _lg = "";
-    try{ _lg = (typeof SH_IMG !== "undefined" && SH_IMG && SH_IMG.logo) || ((document.querySelector("header .mark img") || {}).src || ""); }catch(e){}
-    badgeWrap.innerHTML = D ? '<div class="ph-coyr">' + (_lg ? '<img src="' + esc(_lg) + '" alt="">' : '') + '<b>' + esc(D.company || "") + '</b>' + (_fy ? '<span>&middot;</span>' + esc(_fy) : '') + '</div>' : "";
+    /* 1.447 (owner, 26 Dec 2026: "Icon chaye only"): is line par chhota logo
+       hata diya - header me logo pehle se hai, isliye ek screen par do icon
+       dikhte the. Company ka naam aur FY waise hi rehte hain: wahi batate
+       hain kiski kitaab khuli hai. */
+    badgeWrap.innerHTML = D ? '<div class="ph-coyr"><b>' + esc(D.company || "") + '</b>' + (_fy ? '<span>&middot;</span>' + esc(_fy) : '') + '</div>' : "";
   } else {
     badgeWrap.innerHTML = srcLineHTML();
     bindSrcLine();
@@ -4006,7 +4007,7 @@ function syncAfterPull(){
 var ENTRIES_TITLE = "Phone entries";
 /* Diagnostics, only when the page is opened with ?debug=1. Nothing here
    changes what the app does, and a normal phone never gets these handles. */
-try{ if(/[?&]debug=1\b/.test(location.search)) window.__munshiSync = {pushQueue: pushQueue, syncRoute: syncRoute, syncSeal: syncSeal, syncKey: syncKey, fbAddEntry: fbAddEntry, pairCodeGet: pairCodeGet,
+try{ if(/[?&]debug=1\b/.test(location.search)) window.__munshiSync = {pushQueue: pushQueue, syncRoute: syncRoute, syncSeal: syncSeal, syncKey: syncKey, fbAddEntry: fbAddEntry, pairCodeGet: pairCodeGet, phoneWipeAll: phoneWipeAll, phonePendingCount: phonePendingCount,
   /* 1.356: drive ke liye - pairing ka nishaan wahi banta hai jo PC banata hai? */
   pairCheck: pairCheckLocal, pairCode: pairCodeGet,
   // render checks ke liye: data aur haal haath se lagana (sirf debug=1 par)
@@ -4166,13 +4167,42 @@ async function doBackupShare(btn){
   btn.disabled = false;
 }
 
+/* 1.447 (owner's list, item 3: "Logout matlab sab saaf"): sign-out aur
+   "Forget the copy" par sirf data nahi - password, pair code, sync key, PC
+   code, Drive ka token/folder, entry status aur queue bhi jaate hain. Agar
+   bhejni bachi entry hai to pehle ginti ke saath chetaavni. */
+var PHONE_WIPE_KEYS = ["hisab_real_data", "hisab_real_data_prev", "hisab_cloud_pw", "hisab_pair_code",
+  "munshi_sync_key", "hisab_pc", "hisab_pc_last", "hisab_cloud_last", "hisab_cloud_entries",
+  "hisab_queue", "hisab_entry_status", "hisab_pending_changes", "hisab_role_tok", "hisab_lock_tok"];
+function phonePendingCount(){
+  try{
+    if(typeof syncPendingCount === "function") return syncPendingCount();
+    var q = JSON.parse(localStorage.getItem("hisab_queue") || "[]");
+    return Array.isArray(q) ? q.filter(function(e){ return !e.sent; }).length : 0;
+  }catch(e){ return 0; }
+}
+function phoneWipeAll(ask){
+  var left = phonePendingCount();
+  if(left && ask){
+    var l = (typeof langNow === "function") ? langNow() : "en";
+    var t = l === "hi" ? left + " एंट्री अभी भेजनी बाकी हैं। साइन आउट करने पर वे इस फ़ोन से मिट जाएंगी। आगे बढ़ें?"
+          : l === "gu" ? left + " એન્ટ્રી હજી મોકલવાની બાકી છે. સાઇન આઉટ કરશો તો એ આ ફોન પરથી જતી રહેશે. આગળ વધવું?"
+          : left + (left === 1 ? " entry is" : " entries are") + " still waiting to be sent. Signing out will lose " + (left === 1 ? "it" : "them") + " from this phone. Go ahead?";
+    if(!window.confirm(t)) return false;
+  }
+  PHONE_WIPE_KEYS.forEach(function(k){ try{ localStorage.removeItem(k); }catch(e){} });
+  try{ if(window.MunshiDrive && MunshiDrive.forget) MunshiDrive.forget(); }catch(e){}
+  try{ QUEUE.length = 0; }catch(e){}
+  try{ ENTRY_STATUS = {}; }catch(e){}
+  return true;
+}
 function forgetData(){
   /* 1.300: signing out used to clear the copy and say nothing. It now says
      what happened on the screen itself, in the chosen language, whether or
      not there was anything to remove. */
   var had = false;
   try{ had = !!localStorage.getItem("hisab_real_data"); }catch(e){}
-  try{ localStorage.removeItem("hisab_real_data"); }catch(e){}
+  if(!phoneWipeAll(true)) return;
   REAL = null; D = SAMPLE; stack.length = 0; draw();
   var l = (typeof langNow === "function") ? langNow() : "en";
   var msg = l === "hi" ? "साइन आउट हो गया। इस फ़ोन से आंकड़ों की कॉपी हटा दी गई। जो फ़ाइल PC पर है वह सुरक्षित है।"
@@ -16941,7 +16971,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.446</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.447</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
