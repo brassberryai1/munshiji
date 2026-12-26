@@ -1,8 +1,8 @@
 {
- "version": "1.443",
+ "version": "1.444",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.443/Munshi-1.443.exe",
- "sha256": "e18cf81a8055e5511a3c9d68ac7c74acc39aaae24525ba8dacff6574c749ef40",
- "size": 15069184,
- "notes": "1.443: the printed bill's transport block, cleaned up. Vehicle No and Freight are now printed in the invoice box (they were added in 1.442 and the vehicle number was running into the Freight label), and Transporter ID is not printed on the bill - there is no room in that box without squeezing the item table; it stays on the screen and in the Excel and PDF exports. Everything else in 1.442 is unchanged: card D credit limit per party, and the phone Transporters screen's Share button with PDF and Excel exports. Nothing is written to Tally."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.444/Munshi-1.444.exe",
+ "sha256": "81b496f0742b400bc76563f79115d4a438a37025536a19130d3789991ef33bd0",
+ "size": 15070208,
+ "notes": "1.444: the search field on the phone Transporters screen now sits at the very top, above the Transporters heading, and it stays pinned at the top while you scroll a long list, so you can type without scrolling back up. Nothing else on that screen moved. Phone only - the PC has no Transporters screen."
 }

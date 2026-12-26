@@ -1531,7 +1531,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.443 -->
+<!-- BUILD:1.444 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1878,6 +1878,11 @@ header .ph-strip .ph-ib::after,header .ph-strip .ph-plus::after,header .back::af
   background:var(--ph-card,#fff);color:var(--ph-ink,#1B1730);box-shadow:0 6px 18px -10px rgba(10,16,36,.5)}
 body.th-navy .tdper,body.th-dark .tdper{background:#1B2748;color:#fff}
 body.th-warm .tdper{background:#FFF8EF;color:#3A2618}
+/* 1.444: Transporters ka search box - screen par sabse upar, aur scroll par
+   header ke theek neeche chipka. Header ki oonchai --trqtop me naapi jaati hai. */
+.tr-qbar{position:sticky;top:var(--trqtop,0px);z-index:14;padding:2px 0 10px;
+  background:var(--ph-page,var(--bg,#F6F7FB))}
+.tr-qbar .input{margin:0}
 .tdseg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
 .tdseg button{min-height:40px;border:0;border-radius:10px;background:rgba(127,127,160,.14);color:inherit;
   font:700 13px -apple-system,Segoe UI,Roboto,sans-serif;cursor:pointer}
@@ -1932,7 +1937,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.443";                       // is page ka apna build
+var BUILD = "1.444";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -15241,9 +15246,13 @@ function openTransports(){
     var sugs = list.length ? trSuggest(list, TR_Q) : [];
     /* 1.436: Import / Export / Share sit in one menu button (the list is already
        imported, so they no longer take the top row). */
-    var h = '<div class="glass cf-card" id="trTop">'
+    /* 1.444 (owner, 26 Dec 2026: "Search bar top per chaye"): search field
+       sabse upar, heading se pehle, aur list scroll hone par header ke neeche
+       chipka rehta hai. Baaki layout waisa hi. */
+    var h = '<div class="tr-qbar" id="trQBar">'
+      + '<input class="input" id="trQ" type="search" style="width:100%" placeholder="Type a city or name - b, ah, bhav..." autocomplete="off" value="' + esc(TR_Q) + '"></div>'
+      + '<div class="glass cf-card" id="trTop">'
       + '<div class="cf-h">Transporters<span class="tr-count">' + (TR_Q ? rows.length + " / " : "") + list.length + '</span></div>'
-      + '<input class="input" id="trQ" type="search" style="width:100%;margin-top:10px" placeholder="Type a city or name - b, ah, bhav..." autocomplete="off" value="' + esc(TR_Q) + '">'
       + (sugs.length ? '<div class="tr-sugs">' + sugs.map(function(g){
           return '<button type="button" class="tr-sug" data-v="' + esc(g.v) + '">' + (TR_Q ? trHl(g.v, TR_Q) : esc(g.v))
             + '<span class="k">' + (g.k === "city" ? g.n : "transport") + '</span></button>';
@@ -15345,9 +15354,19 @@ function trCsv(){
   vm.parts[0].rows.forEach(function(r){ out.push(r.map(q).join(",")); });
   lmSave(new Blob(["\ufeff" + out.join("\r\n")], {type:"text/csv"}), "Transporters.csv");
 }
+function trQPaint(){
+  try{
+    var hd = document.querySelector("header"), st = hd ? getComputedStyle(hd).position : "";
+    var h = (st === "sticky" || st === "fixed") ? Math.ceil(hd.getBoundingClientRect().height) : 0;
+    document.documentElement.style.setProperty("--trqtop", h + "px");
+  }catch(e){}
+}
+var TRQ_WATCHED = false;
 function trBind(){
   /* 1.440 (owner, 26 Dec 2026): the search card scrolls up with the list again;
      the 1.435 sticky card stayed fixed and covered the cards under it. */
+  trQPaint();
+  if(!TRQ_WATCHED){ TRQ_WATCHED = true; window.addEventListener("resize", trQPaint); }
   var q = document.getElementById("trQ");
   if(q){
     q.oninput = function(){
@@ -16925,7 +16944,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.443</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.444</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
