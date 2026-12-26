@@ -4308,6 +4308,7 @@ var BOOKS = [
   {id:"purch", name:"Purchase Book", buckets:["purchase"]},
   {id:"bank",  name:"Bank Book",     buckets:["bank_receipt","payment"]},
   {id:"party", name:"Parties",       special:"parties"},
+  {id:"ledger", name:"Ledger",       special:"ledger"},
   {id:"types", name:"Voucher Types", special:"types"}
 ];
 var MON3 = {jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
@@ -4351,6 +4352,7 @@ function bookAmount(def){
   var b = booksData(); if(!b) return "";
   var t = b.totals || {};
   if(def.special === "parties") return (b.party_balances||[]).length + " parties";
+  if(def.special === "ledger") return ((D && D.trial_balance) || []).length + " ledgers";
   if(def.special === "types") return (b.type_counts||[]).length + " types";
   if(def.id === "day") return (t.count||0) + " vouchers";
   if(def.id === "sales"){ var sg = b.sales_incl_gst; return sg ? (inr(sg.amount) + " " + sg.label) : inr(t.sales); }
@@ -4364,14 +4366,15 @@ function bookHint(def){
   if(def.id === "purch") return "Purchase vouchers only";
   if(def.id === "bank") return "Bank receipts and payments";
   if(def.id === "party") return "Party wise, to collect and to pay";
+  if(def.id === "ledger") return "By group: Debtors, Creditors, Assets, Expenses...";
   return "Every voucher type, your own ones too";
 }
 function booksListHTML(){
   var h = '<div class="mod-list">';
   BOOKS.forEach(function(def){
     var ic = def.id==="day" ? "&#128214;" : def.id==="sales" ? "&#128200;" : def.id==="purch" ? "&#9636;"
-           : def.id==="bank" ? "&#8377;" : def.id==="party" ? "&#128101;" : "&#127991;";
-    h += mod(ic, def.name, bookHint(def), bookAmount(def), function(){ openBook(def.id); });
+           : def.id==="bank" ? "&#8377;" : def.id==="party" ? "&#128101;" : def.id==="ledger" ? "&#128210;" : "&#127991;";
+    h += mod(ic, def.name, bookHint(def), bookAmount(def), function(){ if(def.id==="ledger") openLedgerGroups(); else openBook(def.id); });
   });
   return h + '</div>';
 }
@@ -8412,6 +8415,130 @@ function openReports(){
     h += mod("&#9636;","Vouchers","Every voucher Tally sent", "", openVouchers);
     h += mod("&#128269;","Search","Any party, voucher type, number or amount", "", openSearch);
     h += '</div>';
+    return h;
+  });
+}
+var LEDGER_GRP_ORDER = [
+  "Sundry Debtors", "Sundry Creditors", "Bank Accounts", "Cash-in-Hand",
+  "Stock-in-Hand", "Current Assets", "Fixed Assets", "Investments",
+  "Current Liabilities", "Loans (Liability)", "Secured Loans", "Unsecured Loans",
+  "Duties & Taxes", "Provisions", "Capital Account", "Reserves & Surplus",
+  "Direct Expenses", "Indirect Expenses", "Direct Incomes", "Indirect Incomes",
+  "Sales Accounts", "Purchase Accounts"
+];
+function ledgerGroupsData(){
+  var rows = (D && D.trial_balance) || [];
+  var map = {};
+  rows.forEach(function(l){
+    var g = String(l.group || "").trim() || "Other";
+    if(!map[g]) map[g] = { name: g, items: [], dr: 0, cr: 0 };
+    map[g].items.push(l);
+    map[g].dr += nOf(l.dr);
+    map[g].cr += nOf(l.cr);
+  });
+  return Object.keys(map).map(function(k){ return map[k]; }).sort(function(a,b){
+    var ia = LEDGER_GRP_ORDER.indexOf(a.name), ib = LEDGER_GRP_ORDER.indexOf(b.name);
+    if(ia >= 0 && ib >= 0) return ia - ib;
+    if(ia >= 0) return -1;
+    if(ib >= 0) return 1;
+    return (b.dr + b.cr) - (a.dr + a.cr);
+  });
+}
+function openLedgerGroups(){
+  NAV_ACTIVE = "ledger";
+  push("Ledger", function(){
+    var grps = ledgerGroupsData();
+    if(!grps.length) return '<div class="note">Tally sent no ledger balances in this sync, so there is no ledger list. This is not zero.</div>';
+    var tdr = 0, tcr = 0;
+    var h = '<div class="lgbar" style="display:flex;gap:8px;align-items:center">'
+          + '<input id="lgGrpSearch" class="lgsearch" style="flex:1" type="text" autocomplete="off" placeholder="Search group or ledger" aria-label="Search group or ledger">'
+          + '<button type="button" id="lgAllBtn" class="pill-btn" style="flex:none;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:.82rem;font-weight:600;cursor:pointer">All ledgers</button></div>';
+    h += '<div class="glass tbl-card"><table><tr><th>Group</th><th class="num">Debit</th><th class="num">Credit</th></tr>';
+    grps.forEach(function(g){
+      tdr += g.dr; tcr += g.cr;
+      var qNames = g.items.map(function(x){ return String(x.name||""); }).join(" ").toLowerCase();
+      var qq = (g.name.toLowerCase() + " " + qNames);
+      h += '<tr class="tap lggrprow" data-g="'+esc(g.name)+'" data-q="'+esc(qq)+'">'
+        + '<td><b>'+esc(g.name)+'</b><div style="font-size:.72rem;color:var(--muted)">'+g.items.length+(g.items.length===1?" ledger":" ledgers")+'</div></td>'
+        + '<td class="num">'+(g.dr? esc(inr(g.dr)) : "&mdash;")+'</td>'
+        + '<td class="num">'+(g.cr? esc(inr(g.cr)) : "&mdash;")+'</td></tr>';
+    });
+    h += '<tr class="tot-row"><td>Total</td><td class="num">'+esc(inr(tdr))+'</td><td class="num">'+esc(inr(tcr))+'</td></tr></table></div>';
+    h += '<div class="note" id="lgGrpNone" style="display:none">No group or ledger matches that.</div>';
+    h += '<div class="note">Tap any group (like Sundry Debtors) to see all ledgers inside it.</div>';
+    setTimeout(function(){
+      document.querySelectorAll('tr.lggrprow[data-g]').forEach(function(el){
+        el.onclick = function(){ openLedgerGroup(el.dataset.g); };
+      });
+      var allBtn = document.getElementById("lgAllBtn");
+      if(allBtn) allBtn.onclick = function(){ openLedger(); };
+      var box = document.getElementById("lgGrpSearch");
+      if(box){
+        var raf = 0;
+        box.oninput = function(){
+          if(raf) return;
+          raf = requestAnimationFrame(function(){
+            raf = 0;
+            var q = String(box.value||"").toLowerCase().trim();
+            var shown = 0;
+            document.querySelectorAll('tr.lggrprow[data-g]').forEach(function(tr){
+              var hit = !q || String(tr.getAttribute("data-q")||"").indexOf(q) >= 0;
+              tr.style.display = hit ? "" : "none";
+              if(hit) shown++;
+            });
+            var none = document.getElementById("lgGrpNone");
+            if(none) none.style.display = shown ? "none" : "";
+          });
+        };
+      }
+    }, 0);
+    return h;
+  });
+}
+function openLedgerGroup(grpName){
+  NAV_ACTIVE = "ledger";
+  push(grpName, function(){
+    var rows = ((D && D.trial_balance) || []).filter(function(l){
+      var g = String(l.group || "").trim() || "Other";
+      return g === grpName;
+    }).slice().sort(function(a,b){ return (nOf(b.dr)+nOf(b.cr)) - (nOf(a.dr)+nOf(a.cr)); });
+    if(!rows.length) return '<div class="note">No ledgers in ' + esc(grpName) + '.</div>';
+    var tdr = 0, tcr = 0;
+    var h = '<div class="lgbar"><input id="lgSearch" class="lgsearch" type="text" autocomplete="off" placeholder="Search in ' + esc(grpName) + '" aria-label="Search ledger"></div>';
+    h += '<div class="glass tbl-card"><table><tr><th>Ledger ('+rows.length+')</th><th class="num">Debit</th><th class="num">Credit</th></tr>';
+    rows.forEach(function(l){
+      tdr += nOf(l.dr); tcr += nOf(l.cr);
+      var qq = String(l.name||"").toLowerCase();
+      h += '<tr class="tap lgrow" data-l="'+esc(l.name)+'" data-q="'+esc(qq)+'"><td>'+esc(l.name)+'</td>'
+        + '<td class="num">'+(nOf(l.dr)? esc(inr(nOf(l.dr))) : "&mdash;")+'</td>'
+        + '<td class="num">'+(nOf(l.cr)? esc(inr(nOf(l.cr))) : "&mdash;")+'</td></tr>';
+    });
+    h += '<tr class="tot-row"><td>Total</td><td class="num">'+esc(inr(tdr))+'</td><td class="num">'+esc(inr(tcr))+'</td></tr></table></div>';
+    h += '<div class="note" id="lgNone" style="display:none">No ledger matches that.</div>';
+    setTimeout(function(){
+      document.querySelectorAll('tr.lgrow[data-l]').forEach(function(el){
+        el.onclick = function(){ openLedgerDetail(el.dataset.l); };
+      });
+      var box = document.getElementById("lgSearch");
+      if(box){
+        var raf = 0;
+        box.oninput = function(){
+          if(raf) return;
+          raf = requestAnimationFrame(function(){
+            raf = 0;
+            var q = String(box.value||"").toLowerCase().trim();
+            var shown = 0;
+            document.querySelectorAll('tr.lgrow[data-l]').forEach(function(tr){
+              var hit = !q || String(tr.getAttribute("data-q")||"").indexOf(q) >= 0;
+              tr.style.display = hit ? "" : "none";
+              if(hit) shown++;
+            });
+            var none = document.getElementById("lgNone");
+            if(none) none.style.display = shown ? "none" : "";
+          });
+        };
+      }
+    }, 0);
     return h;
   });
 }

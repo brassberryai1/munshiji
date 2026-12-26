@@ -3384,6 +3384,7 @@ function cfRatioText(r){
         <button data-book="jnl" class="rkid"><i class="ric"><svg viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="1.5"></rect><path d="M5.5 6h5M5.5 9h3"></path></svg></i><span>Journal</span></button>
         <button data-book="stock" class="rkid"><i class="ric"><svg viewBox="0 0 16 16"><path d="M8 2.5l5.5 3-5.5 3-5.5-3z"></path><path d="M2.5 8.5L8 11.5l5.5-3"></path></svg></i><span>Stock Items</span></button>
         <button data-book="party" class="rkid"><i class="ric"><svg viewBox="0 0 16 16"><circle cx="6" cy="6" r="2.4"></circle><path d="M2 13.5c0-2.2 1.8-3.5 4-3.5s4 1.3 4 3.5"></path><path d="M11 5.2a2.2 2.2 0 0 1 0 4.2"></path></svg></i><span>Parties</span></button>
+        <button data-book="ledger" class="rkid"><i class="ric"><svg viewBox="0 0 16 16"><rect x="3" y="2.5" width="10" height="11" rx="1.5"></rect><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3.5"></path></svg></i><span>Ledger</span></button>
         <button data-book="dn" class="rkid"><i class="ric"><svg viewBox="0 0 16 16"><path d="M2.5 4.5h8l3 3v4.5h-11z"></path><circle cx="5.5" cy="12" r="1.2"></circle><circle cx="11" cy="12" r="1.2"></circle></svg></i><span>Delivery Notes</span><b class="rnb" id="dnBadge" hidden></b></button>
         <button data-book="brk" class="rkid"><i class="ric"><svg viewBox="0 0 16 16"><path d="M2.5 12.5l4-6 3 3 4-6"></path><path d="M11 3.5h2.5V6"></path></svg></i><span>Brokerage</span></button>
       </div>
@@ -8059,6 +8060,15 @@ async function openBookScreen(bk){
     $("#mdDetail").innerHTML = '<div class="muted">Reading the item lines from this sync...</div>';
     await mdLoadItems();
   }
+  if(bk === "ledger"){
+    MD.ledgerGrp = "";
+    if(!window.MD_TB){
+      $("#mdTitle").textContent = "Ledger"; $("#mdCount").textContent = "";
+      $("#mdRows").innerHTML = '<div class="mdfoot">Reading ledger groups from this sync...</div>';
+      $("#mdDetail").innerHTML = '<div class="muted">Select a group (like Sundry Debtors) to see its ledgers.</div>';
+      try{ const t = await api("/api/tb"); window.MD_TB = (t && Array.isArray(t.rows)) ? t.rows : (Array.isArray(t) ? t : []); }catch(err){ window.MD_TB = []; }
+    }
+  }
   if(bk === "openings"){ paintOpenings(); return; }
   mdPaint();
 }
@@ -9920,6 +9930,68 @@ function mdPaint(){
     $("#mdFoot").textContent = list.length ? (list.length + " parties" + (ncmp ? ", " + ncmp + " added up from vouchers" : "")) : "";
     if(list.length){ $("#mdDetail").innerHTML = ""; }
     else { $("#mdDetail").innerHTML = '<div class="empty">No parties in this sync. Parties appear here once vouchers carry a party name.</div>'; }
+    return;
+  }
+  if(bk === "ledger"){
+    const rows = Array.isArray(window.MD_TB) ? window.MD_TB : [];
+    const grpOrder = ["Sundry Debtors","Sundry Creditors","Bank Accounts","Cash-in-Hand","Stock-in-Hand","Current Assets","Fixed Assets","Investments","Current Liabilities","Loans (Liability)","Secured Loans","Unsecured Loans","Duties & Taxes","Provisions","Capital Account","Reserves & Surplus","Direct Expenses","Indirect Expenses","Direct Incomes","Indirect Incomes","Sales Accounts","Purchase Accounts"];
+    if(!MD.ledgerGrp){
+      const map = {};
+      rows.forEach(function(l){
+        const g = String(l.group || "").trim() || "Other";
+        if(!map[g]) map[g] = { name: g, items: [], dr: 0, cr: 0 };
+        map[g].items.push(l);
+        map[g].dr += Number(l.dr) || 0;
+        map[g].cr += Number(l.cr) || 0;
+      });
+      let grps = Object.keys(map).map(function(k){ return map[k]; }).sort(function(a,b){
+        const ia = grpOrder.indexOf(a.name), ib = grpOrder.indexOf(b.name);
+        if(ia >= 0 && ib >= 0) return ia - ib;
+        if(ia >= 0) return -1;
+        if(ib >= 0) return 1;
+        return (b.dr + b.cr) - (a.dr + a.cr);
+      });
+      if(q){
+        grps = grps.filter(function(g){
+          if(g.name.toLowerCase().indexOf(q) >= 0) return true;
+          return g.items.some(function(x){ return String(x.name||"").toLowerCase().indexOf(q) >= 0; });
+        });
+      }
+      $("#mdTitle").textContent = "Ledger Groups";
+      $("#mdCount").textContent = "· " + grps.length;
+      $("#mdRows").innerHTML = grps.map(function(g){
+        const v = g.dr > 0 ? g.dr : g.cr;
+        const side = g.dr > 0 ? " Dr" : (g.cr > 0 ? " Cr" : "");
+        return '<div class="mdrow" data-lgrp="'+esc(g.name)+'">'
+          + '<div class="no">'+esc(g.name)+'</div>'
+          + '<div class="amt">'+(v ? inr(v)+side : "—")+'</div>'
+          + '<div class="pt">'+g.items.length+(g.items.length===1?" ledger":" ledgers")+'</div>'
+          + '</div>';
+      }).join("") || '<div class="empty">No ledger groups in this sync.</div>';
+      $("#mdFoot").textContent = grps.length ? (grps.length + " groups · " + rows.length + " ledgers") : "";
+      $("#mdDetail").innerHTML = '<div class="muted">Click any group (such as Sundry Debtors, Sundry Creditors, Fixed Assets, Direct Expenses) to see the ledgers inside it.</div>';
+      return;
+    }
+    const list = rows.filter(function(l){
+      const g = String(l.group || "").trim() || "Other";
+      if(g !== MD.ledgerGrp) return false;
+      return !q || String(l.name||"").toLowerCase().indexOf(q) >= 0;
+    }).sort(function(a,b){ return ((Number(b.dr)||0)+(Number(b.cr)||0)) - ((Number(a.dr)||0)+(Number(a.cr)||0)); });
+    $("#mdTitle").textContent = MD.ledgerGrp;
+    $("#mdCount").textContent = "· " + list.length;
+    const backRow = '<div class="mdrow" data-lgrp-back="1"><div class="no">\u2190 All ledger groups</div><div class="amt"></div><div class="pt">Back to Sundry Debtors, Creditors, Assets, Expenses...</div></div>';
+    $("#mdRows").innerHTML = backRow + (list.map(function(l){
+      const dr = Number(l.dr)||0, cr = Number(l.cr)||0;
+      const v = dr > 0 ? dr : cr;
+      const side = dr > 0 ? " Dr" : (cr > 0 ? " Cr" : "");
+      return '<div class="mdrow" data-party="'+esc(l.name)+'">'
+        + '<div class="no">'+esc(l.name)+'</div>'
+        + '<div class="amt">'+(v ? inr(v)+side : "—")+'</div>'
+        + '<div class="pt">'+esc(MD.ledgerGrp)+'</div>'
+        + '</div>';
+    }).join("") || '<div class="empty">No ledgers match in '+esc(MD.ledgerGrp)+'.</div>');
+    $("#mdFoot").textContent = list.length + (list.length === 1 ? " ledger in " : " ledgers in ") + MD.ledgerGrp;
+    if(list.length){ $("#mdDetail").innerHTML = '<div class="muted">Click any ledger to view its vouchers and statement.</div>'; }
     return;
   }
   if(bk === "bs3"){ return mdPaintBs3(q); }
