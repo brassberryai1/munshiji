@@ -1,8 +1,8 @@
 {
- "version": "1.423",
+ "version": "1.425",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.423/Munshi-1.423.exe",
- "sha256": "d2b7262efbb05a7dbf0c03792384190af57df2c6520a4decc104d2c383a4cf2c",
- "size": 14698496,
- "notes": "1.423: GSTR-2B vs purchase book match - PC card (GSTR-1 ke neeche) aur phone Tax & GST Reports; ITC at risk aur 2B me hai par book nahi hua, dono dikhte hain."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.425/Munshi-1.425.exe",
+ "sha256": "ef2df3bc8d9fe8886c483dd8ac0a47164a92e6af075241f21449a0b27f2907bf",
+ "size": 14717952,
+ "notes": "1.425: Evening summary row back on the Alerts card (Send on WhatsApp, Remind me at 9 pm), PC and phone. 1.424: GSTR-2B credit/debit notes (CDNR) and amended bills (B2BA) in the GSTR-2B vs purchase book match, PC and phone."
 }
