@@ -1686,7 +1686,8 @@ body.ph-inner header .ph-mode,body.ph-inner header #phPriv,body.ph-inner header 
 .tr-dest{display:inline-block;background:var(--accent-soft,#E8EEFF);color:var(--accent,#1D4ED8);font-weight:800;border-radius:999px;padding:2px 10px;font-size:.8rem}
 .tr-count{display:inline-block;background:var(--accent,#1D4ED8);color:#fff;border-radius:999px;padding:1px 9px;font-size:.75rem;font-weight:800;margin-left:6px;vertical-align:middle}
 mark.tr-hl{background:var(--accent-soft,#E8EEFF);color:var(--accent,#1D4ED8);font-weight:800;border-radius:4px;padding:0 1px}
-.tr-sugs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;max-height:7.6em;overflow:hidden}
+/* 1.440 (owner, 26 Dec 2026): suggestion chips at most 2 lines (34px chip + 6px gap). */
+.tr-sugs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;max-height:74px;overflow:hidden}
 .tr-sug{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:34px;border-radius:999px;border:1.5px solid var(--accent,#1D4ED8);background:transparent;color:inherit;font:600 13px -apple-system,Segoe UI,Roboto,sans-serif;padding:4px 12px;cursor:pointer}
 .tr-sug .k{opacity:.6;font-weight:500;margin-left:4px;font-size:11px}
 .tr-sug:active,.tr-sug:hover{background:var(--accent-soft,#E8EEFF)}
@@ -3402,6 +3403,8 @@ if(_pc) _pc.onclick = function(){ navGo("profile"); };
 document.getElementById("tabbar").addEventListener("click", function(e){
   var b = e.target && e.target.closest ? e.target.closest("button[data-t]") : null;
   if(!b) return;
+  /* 1.440: the middle + opens the same new-entry sheet the old floating + did. */
+  if(b.dataset.t === "plus"){ openNewSheet(); return; }
   navGo(b.dataset.t);
 });
 
@@ -10445,8 +10448,15 @@ function paintNav(){
   if(!bar) return;
   var onDash = (NAV_ACTIVE === "dash" || !stack.length);
   var h = "";
-  [["dash","Dashboard"],["books","Books"],["reports","Reports"],["more","More"]].forEach(function(it){
+  /* 1.440 (owner, 26 Dec 2026, reference pictures): the + sits in the middle of
+     the bar (the floating + outside the bar is gone), the bar takes the theme
+     colour and the open screen's icon rises in a ring. */
+  [["dash","Dashboard"],["books","Books"],["plus","New"],["reports","Reports"],["more","More"]].forEach(function(it){
     var k = it[0];
+    if(k === "plus"){
+      h += '<button data-t="plus" class="navplus" aria-label="New entry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg></button>';
+      return;
+    }
     var on = (k === "dash") ? onDash : (NAV_ACTIVE === k);
     h += '<button data-t="'+k+'" class="'+(on ? "on" : "")+'">' + (NAV_ICONS[k]||"") + '<span>'+esc(it[1])+'</span></button>';
   });
@@ -14977,7 +14987,7 @@ function openTransports(){
     var sugs = list.length ? trSuggest(list, TR_Q) : [];
     /* 1.436: Import / Export / Share sit in one menu button (the list is already
        imported, so they no longer take the top row). */
-    var h = '<div class="glass cf-card" id="trTop" style="position:sticky;z-index:6">'
+    var h = '<div class="glass cf-card" id="trTop">'
       + '<div class="cf-h">Transporters<span class="tr-count">' + (TR_Q ? rows.length + " / " : "") + list.length + '</span></div>'
       + '<input class="input" id="trQ" type="search" style="width:100%;margin-top:10px" placeholder="Type a city or name - b, ah, bhav..." autocomplete="off" value="' + esc(TR_Q) + '">'
       + (sugs.length ? '<div class="tr-sugs">' + sugs.map(function(g){
@@ -15016,9 +15026,8 @@ function openTransports(){
   }, null, trBind);
 }
 function trBind(){
-  /* 1.435 (owner: "add search"): the search box stays on screen while the list scrolls. */
-  var tp = document.getElementById("trTop"), hd = document.querySelector("header");
-  if(tp) tp.style.top = ((hd && hd.offsetHeight) || 0) + "px";
+  /* 1.440 (owner, 26 Dec 2026): the search card scrolls up with the list again;
+     the 1.435 sticky card stayed fixed and covered the cards under it. */
   var q = document.getElementById("trQ");
   if(q){
     q.oninput = function(){
@@ -18485,5 +18494,29 @@ html[data-munim-theme]:not([data-munim-theme="classic"]) .vlastb{background:colo
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
 </script>
+<style>
+/* ===================== 1.440: bottom bar in the theme colour, + in the middle ===================== */
+/* Owner, 26 Dec 2026 (two reference pictures): + inside the bar, the floating + outside
+   removed, the bar in the theme colour, the open screen highlighted (icon rises in a ring). */
+html body #quickPlus{display:none!important}
+html:root body #tabbar#tabbar#tabbar.dock{--navc:var(--accent,#1D4ED8);background:var(--navc)!important;border:0!important;
+  border-radius:22px!important;box-shadow:0 12px 26px -10px rgba(0,0,0,.45)!important;
+  grid-template-columns:1fr 1fr 74px 1fr 1fr!important;height:58px!important;grid-template-rows:58px!important;overflow:visible!important}
+html:root body #tabbar#tabbar#tabbar.dock .ind{display:none!important}
+html:root body #tabbar#tabbar#tabbar.dock button{height:58px!important;color:rgba(255,255,255,.78)!important;background:transparent!important;border-radius:0!important;position:relative}
+html:root body #tabbar#tabbar#tabbar.dock button span{font-size:.6rem!important;color:inherit!important}
+html:root body #tabbar#tabbar#tabbar.dock button svg{transition:transform .32s cubic-bezier(.2,.8,.2,1),background .2s ease!important}
+html:root body #tabbar#tabbar#tabbar.dock button.on{color:#fff!important;background:transparent!important;box-shadow:none!important;font-weight:800}
+html:root body #tabbar#tabbar#tabbar.dock button.on svg{width:42px!important;height:42px!important;padding:10px;border-radius:50%;
+  background:#fff;color:var(--navc);opacity:1!important;transform:translateY(-15px)!important;
+  box-shadow:0 0 0 5px var(--navc),0 8px 16px rgba(0,0,0,.28)}
+html:root body #tabbar#tabbar#tabbar.dock button.on span{transform:translateY(-12px)}
+html:root body #tabbar#tabbar#tabbar.dock button.navplus{align-self:start}
+html:root body #tabbar#tabbar#tabbar.dock button.navplus svg{width:56px!important;height:56px!important;padding:15px;border-radius:50%;
+  background:#fff;color:var(--navc);opacity:1!important;transform:translateY(-20px);
+  box-shadow:0 0 0 5px var(--navc),0 10px 20px rgba(0,0,0,.3)}
+html:root body #tabbar#tabbar#tabbar.dock button.navplus:active svg{transform:translateY(-17px) scale(.94)}
+html:root body.th-paper #tabbar#tabbar#tabbar.dock{border-radius:0!important}
+</style>
 </body>
 </html>
