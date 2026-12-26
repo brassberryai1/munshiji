@@ -1,8 +1,8 @@
 {
- "version": "1.438",
+ "version": "1.439",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.438/Munshi-1.438.exe",
- "sha256": "0551b3517024b91a103a549034cfff66d7075b5b5e99fc6bf3f97592c2977077",
- "size": 15010304,
- "notes": "1.438: staff roles (card F, piece 2) - Owner / Accountant / Salesman / CA. Settings > Staff adds a person with their own 4-6 digit PIN, what they may see (P&L, bank, approve the queue) and which parties. They sign in on the lock screen ('or sign in as'), and the app itself refuses the screens they are not allowed - a Salesman typing a screen address gets nothing, not just a hidden button. A role session lasts 4 hours; a wrong PIN counts towards the same five-try lockout. The whole-book answers (phone data, snapshot, Excel export) are refused to role sessions until the payload can be filtered per role - that is the next piece."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.439/Munshi-1.439.exe",
+ "sha256": "77692a35b031db115ff2325e380a110612bb2c985b4ad9e1d866a6923ae158c6",
+ "size": 15026176,
+ "notes": "1.439: phone - bottom bar with the + in the middle in the theme colour (open screen's icon rises in a ring, floating + removed); Transporters search card scrolls up with the list and suggestion chips stay at 2 lines; sync line only on the Dashboard (other screens show logo, company and year); previous year read from Tally itself, cached for a day."
 }
