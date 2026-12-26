@@ -19849,25 +19849,40 @@ html[data-munim-theme]:not([data-munim-theme="classic"]) #railNav#railNav button
       estYear: (saved && saved.estYear) || "2018",
       maintains: (saved && saved.maintains) || def.maintains,
       showAll: !!(saved && saved.showAll),
-      features: features
+      features: features,
+      customBooks: (saved && saved.customBooks) ? saved.customBooks : null
     };
   }
   function saveNow(patch){
     var all = readAll(), k = coKey();
     var cur = all[k] || {};
-    Object.keys(patch).forEach(function(pk){ cur[pk] = patch[pk]; });
+    Object.keys(patch).forEach(function(pk){
+      if(patch[pk] === null && pk === "customBooks") delete cur[pk];
+      else cur[pk] = patch[pk];
+    });
     all[k] = cur;
     try{ localStorage.setItem("munimji_co_profiles", JSON.stringify(all)); }catch(e){}
   }
-  function allowBook(id){
-    var cp = getNow();
-    if(cp.showAll) return true;
+  function allowBookDefault(cp, id){
     var f = cp.features || {};
     if(id === "sales" || id === "purch") return cp.typeId !== "rental" && cp.typeId !== "investment" && f.sales !== false;
     if(id === "stock" || id === "dn") return cp.typeId !== "rental" && cp.typeId !== "investment" && cp.typeId !== "service" && f.stock !== false;
     if(id === "brk") return cp.typeId === "wholesale" ? f.brokerage !== false : (cp.typeId === "investment");
     return true;
   }
+  function allowBook(id){
+    var cp = getNow();
+    if(cp.showAll) return true;
+    if(cp.customBooks && Object.prototype.hasOwnProperty.call(cp.customBooks, id)) return !!cp.customBooks[id];
+    return allowBookDefault(cp, id);
+  }
+  var CO_PC_MENUS = [
+    { id: "day", lbl: "Day Book" }, { id: "sales", lbl: "Sales" }, { id: "purch", lbl: "Purchases" },
+    { id: "rcpt", lbl: "Receipts" }, { id: "pay", lbl: "Payments" }, { id: "cash", lbl: "Cash" },
+    { id: "bank", lbl: "Bank" }, { id: "jnl", lbl: "Journal" }, { id: "stock", lbl: "Stock Items" },
+    { id: "party", lbl: "Parties" }, { id: "ledger", lbl: "Ledger" }, { id: "dn", lbl: "Delivery Notes" },
+    { id: "brk", lbl: "Brokerage" }
+  ];
   function applyPC(){
     var kids = document.getElementById("kidsBooks");
     if(kids){
@@ -19884,6 +19899,7 @@ html[data-munim-theme]:not([data-munim-theme="classic"]) #railNav#railNav button
     if(!body) return;
     var cp = getNow();
     var badge = cp.isAuto ? "Auto-detected" : "Saved";
+    var onCnt = CO_PC_MENUS.filter(function(m){ return allowBook(m.id); }).length;
     body.innerHTML =
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;padding:10px;border-radius:10px;background:var(--surface-2,rgba(0,0,0,.03));border:1px solid var(--border,#e5dfd3)">' +
         '<div><div class="muted" style="font-size:11px">Company</div><div style="font-weight:600;margin-top:2px">' + esc(coName()) + '</div></div>' +
@@ -19893,9 +19909,9 @@ html[data-munim-theme]:not([data-munim-theme="classic"]) #railNav#railNav button
       '<div class="row" style="margin-top:10px;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
         '<label style="display:inline-flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer">' +
           '<input type="checkbox" id="coShowAllChk" ' + (cp.showAll ? 'checked' : '') + '> ' +
-          '<span>Show all menus (override adaptive filter)</span>' +
+          '<span>Show all menus (override)</span>' +
         '</label>' +
-        '<span class="muted" style="font-size:11.5px">Hidden in Books: ' + esc(bizDef(cp.typeId).hidden) + '</span>' +
+        '<button class="btn ghost small" type="button" id="coSelectMenusBtn">Select visible menus (' + onCnt + '/' + CO_PC_MENUS.length + ') &rsaquo;</button>' +
       '</div>';
     var chk = document.getElementById("coShowAllChk");
     if(chk){
@@ -19904,6 +19920,53 @@ html[data-munim-theme]:not([data-munim-theme="classic"]) #railNav#railNav button
         applyPC();
       };
     }
+    var smb = document.getElementById("coSelectMenusBtn");
+    if(smb){ smb.onclick = openMenusStep; }
+  }
+  function openMenusStep(){
+    var m = document.getElementById("coProfileModal");
+    var b = document.getElementById("coProfileModalBody");
+    if(!m || !b) return;
+    m.classList.remove("hide");
+    var cp = getNow();
+    var html =
+      '<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px">' +
+        '<div style="font-weight:700;font-size:16px">Select Visible Menus</div>' +
+        '<button class="btn ghost small" type="button" id="coCloseM3">Close</button>' +
+      '</div>' +
+      '<div class="muted" style="font-size:12px;margin-bottom:10px">Choose which Books appear in the sidebar for <b>' + esc(coName()) + '</b>.</div>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px">';
+    CO_PC_MENUS.forEach(function(it){
+      var checked = (cp.customBooks && Object.prototype.hasOwnProperty.call(cp.customBooks, it.id))
+        ? !!cp.customBooks[it.id]
+        : allowBookDefault(cp, it.id);
+      html +=
+        '<label style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border:1px solid var(--border,#e5dfd3);border-radius:9px;cursor:pointer;font-size:12.5px">' +
+          '<span>' + esc(it.lbl) + '</span>' +
+          '<input type="checkbox" class="coMenuChk" data-mk="' + esc(it.id) + '" ' + (checked ? 'checked' : '') + '>' +
+        '</label>';
+    });
+    html +=
+      '</div>' +
+      '<div class="row" style="gap:8px">' +
+        '<button class="btn ghost" type="button" id="coMenuResetBtn" style="flex:1">Reset Defaults</button>' +
+        '<button class="btn primary" type="button" id="coMenuSaveBtn" style="flex:1">Save &amp; Apply</button>' +
+      '</div>';
+    b.innerHTML = html;
+    document.getElementById("coCloseM3").onclick = closeModal;
+    document.getElementById("coMenuResetBtn").onclick = function(){
+      saveNow({ customBooks: null, showAll: false });
+      closeModal();
+      applyPC();
+    };
+    document.getElementById("coMenuSaveBtn").onclick = function(){
+      var map = {};
+      var chks = b.querySelectorAll(".coMenuChk");
+      for(var i=0;i<chks.length;i++){ map[chks[i].getAttribute("data-mk")] = chks[i].checked; }
+      saveNow({ customBooks: map, showAll: false });
+      closeModal();
+      applyPC();
+    };
   }
   function closeModal(){
     var m = document.getElementById("coProfileModal");
