@@ -1305,9 +1305,28 @@ func exportData(encrypted bool, password string) error {
 		}
 	}
 	vchRows = kept
+	// 1.439: pichhla saal Tally se hi maanga jaata hai (ek extra request, poora
+	// period, din me ek baar) - pehle sirf un rows se andaza lagta tha jo is
+	// sync me aa gayi hon. Fail ho to sync nahi rukta, screen wajah likhti hai.
+	if FROM_DATE != "" && IMPORT_FILE == "" && !BUSY {
+		PREV_YEAR = prevYearFromTally(FROM_DATE)
+		if len(PREV_YEAR.Months) > 0 {
+			logSync(fmt.Sprintf("Previous year: %d months read from Tally for %s to %s", len(PREV_YEAR.Months), PREV_YEAR.From, PREV_YEAR.To))
+		} else if PREV_YEAR.Note != "" {
+			logSync("Previous year: " + PREV_YEAR.Note)
+		}
+	}
 	// 1.407: range se bahar ki rows hatne se pehle, pichhle 12 mahino ki sales
 	// ka mahine-war jod - dashboard ka "last year" tooltip isi se milata hai.
 	SALES_MONTHLY_PREV = prevYearSalesMonthly(vchRows, FROM_DATE)
+	if PREV_YEAR.Source == "tally" && len(PREV_YEAR.Months) > 0 {
+		// Tally ne khud jo bheja wahi sach hai; andaza peeche.
+		prev := []MonthAmt{}
+		for _, m := range PREV_YEAR.Months {
+			prev = append(prev, MonthAmt{Month: m.Month, Amount: int(math.Round(m.Sales))})
+		}
+		SALES_MONTHLY_PREV = prev
+	}
 	if len(SALES_MONTHLY_PREV) > 0 {
 		logSync(fmt.Sprintf("Sales last year: %d months found in this sync for %s (used only for the dashboard's last-year comparison)", len(SALES_MONTHLY_PREV), prevYearWindow(FROM_DATE)))
 	}
@@ -2126,10 +2145,14 @@ func exportData(encrypted bool, password string) error {
 		"sales_monthly":   salesMonthly,
 		// 1.407: sync period se pehle ke 12 mahine, sirf tooltip ki tulna ke liye.
 		"sales_monthly_prev": SALES_MONTHLY_PREV,
-		"sales_by_ledger":    salesLed,
-		"purchases_monthly":  purchMonthly,
-		"debtors":            debtors,
-		"creditors":          creditors,
+		// 1.439: pichhla saal Tally se - sales, purchase, cash+bank aur (groups
+		// mile to) profit, mahine-war. Jo mahina Tally ne nahi bheja wo list me
+		// hi nahi, aur Note wajah batata hai.
+		"prev_year":         PREV_YEAR,
+		"sales_by_ledger":   salesLed,
+		"purchases_monthly": purchMonthly,
+		"debtors":           debtors,
+		"creditors":         creditors,
 		// 10:45pm: har ledger ka opening, jaisa Tally ne bheja. Yahi saved copy
 		// me jaata hai aur phone ko bhi milta hai - doosri jagah se nahi.
 		"ledger_openings":      openRowsOut,

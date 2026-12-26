@@ -1,8 +1,11 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -190,3 +193,80 @@ func prevYearRange(from string) (string, string, bool) {
 
 // r2: do dasamlav tak, jaisa baaki screens dikhati hain.
 func r2(v float64) float64 { return math.Round(v*100) / 100 }
+
+// ---------- pichhla saal: Tally se ek extra request, din me ek baar ----------
+
+func prevYearCachePath() string {
+	d := privateDir()
+	if d == "" {
+		return ""
+	}
+	return filepath.Join(d, "prev-year.json")
+}
+
+type prevYearCache struct {
+	SavedAt string   `json:"saved_at"`
+	Prev    PrevYear `json:"prev"`
+}
+
+// prevYearCached: aaj (24 ghante me) Tally se jo mila wahi laut do, warna
+// khaali - taaki har sync par Tally se dobara na maanga jaaye.
+func prevYearCached(to string) (PrevYear, bool) {
+	p := prevYearCachePath()
+	if p == "" {
+		return PrevYear{}, false
+	}
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return PrevYear{}, false
+	}
+	var c prevYearCache
+	if json.Unmarshal(b, &c) != nil || c.SavedAt == "" || c.Prev.To != to {
+		return PrevYear{}, false
+	}
+	t, err := time.Parse(time.RFC3339, c.SavedAt)
+	if err != nil || time.Since(t) > 24*time.Hour {
+		return PrevYear{}, false
+	}
+	return c.Prev, true
+}
+
+func prevYearSaveCache(pv PrevYear) {
+	p := prevYearCachePath()
+	if p == "" {
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+		return
+	}
+	b, err := json.MarshalIndent(prevYearCache{SavedAt: time.Now().Format(time.RFC3339), Prev: pv}, "", " ")
+	if err != nil {
+		return
+	}
+	_ = os.WriteFile(p, b, 0o600)
+}
+
+// prevYearFromTally: pichhle 12 mahine Tally se, ek hi request me (poora
+// period), cache ke saath. Kuch bhi galat ho to note aur khaali list - sync
+// iski wajah se kabhi fail nahi hota.
+func prevYearFromTally(from string) PrevYear {
+	pf, pt, ok := prevYearRange(from)
+	if !ok {
+		return PrevYear{Note: "The sync period has no readable start date, so the previous year was not asked for."}
+	}
+	if pv, ok := prevYearCached(pt); ok {
+		pv.Note = strings.TrimSpace(pv.Note + " (from the copy read earlier today)")
+		return pv
+	}
+	saveFrom, saveTo := FROM_DATE, TO_DATE
+	FROM_DATE, TO_DATE = pf, pt
+	rows := dayBookWholePeriod(pf, pt)
+	FROM_DATE, TO_DATE = saveFrom, saveTo
+	pv := prevYearAggregate(rows, pf, pt, nil)
+	pv.Source = "tally"
+	pv.Asked = true
+	if len(pv.Months) > 0 {
+		prevYearSaveCache(pv)
+	}
+	return pv
+}

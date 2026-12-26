@@ -1,8 +1,11 @@
 package main
 
 import (
+	"encoding/json"
+	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 // 1.407: pichhle saal ki sales sirf period se pehle ke 12 mahino se banti hai.
@@ -94,5 +97,32 @@ func TestPrevYearRange(t *testing.T) {
 	}
 	if _, _, ok := prevYearRange(""); ok {
 		t.Fatal("an empty date was accepted")
+	}
+}
+
+// 1.439: din me ek hi baar Tally se poochho - cache wahi 24 ghante laut'ta hai.
+func TestPrevYearCache(t *testing.T) {
+	lockTestSetup(t)
+	pv := PrevYear{From: "20250401", To: "20260331", Source: "tally", Asked: true,
+		Months: []PrevMonth{{Month: "Apr 2025", Sales: 1000}}}
+	prevYearSaveCache(pv)
+	got, ok := prevYearCached("20260331")
+	if !ok || len(got.Months) != 1 || got.Months[0].Sales != 1000 {
+		t.Fatalf("the cache did not come back: %v %+v", ok, got)
+	}
+	// doosre period ke liye ye cache nahi chalta
+	if _, ok := prevYearCached("20270331"); ok {
+		t.Fatal("a cache for another period was used")
+	}
+	// purana cache (24 ghante se zyada) nahi chalta
+	p := prevYearCachePath()
+	b, _ := os.ReadFile(p)
+	var c prevYearCache
+	_ = json.Unmarshal(b, &c)
+	c.SavedAt = time.Now().Add(-25 * time.Hour).Format(time.RFC3339)
+	bb, _ := json.MarshalIndent(c, "", " ")
+	_ = os.WriteFile(p, bb, 0o600)
+	if _, ok := prevYearCached("20260331"); ok {
+		t.Fatal("a cache older than a day was used")
 	}
 }
