@@ -986,7 +986,11 @@ body.th-dark .tot-row td{background:rgba(255,255,255,.05)!important;color:#F5F3F
     });
   }
   function later(){ if(!t) t=setTimeout(run,150); }
-  document.addEventListener("DOMContentLoaded",function(){ new MutationObserver(later).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["class","style"]}); later(); });
+  /* 1.429: lag kam. Pehle har class/style badlav par (chart animation, tooltip, drag) poore page ki
+     har table aur list dobara naapi jaati thi. Ab sirf naye rows/screens ya class badlav par, aur
+     chart / animation ke apne badlav (data-mjc, mjc-*) gine nahi jaate. Inline style ab nahi dekha jaata. */
+  function real(ms){ for(var i=0;i<ms.length;i++){ var m=ms[i]; if(m.type!=="attributes") return true; var e=m.target; if(!e||!e.getAttribute) continue; if(e.getAttribute("data-mjc")) continue; if(/(^|\s)mjc-/.test(e.getAttribute("class")||"")) continue; return true; } return false; }
+  document.addEventListener("DOMContentLoaded",function(){ new MutationObserver(function(ms){ if(real(ms)) later(); }).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["class"]}); later(); });
   window.addEventListener("resize",later);
 })();
 </script>
@@ -1054,7 +1058,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.428 -->
+<!-- BUILD:1.429 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1435,7 +1439,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.428";                       // is page ka apna build
+var BUILD = "1.429";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -15169,12 +15173,15 @@ function mjChartsInView(){
     });
   }
   scan();
-  try{ new MutationObserver(function(){ scan(); }).observe(document.body, {childList:true, subtree:true}); }catch(e){}
+  /* 1.429: scan ek frame me ek hi baar - pehle har DOM badlav par poora page dhoondha jaata tha. */
+  var scanQ = false;
+  try{ new MutationObserver(function(){ if(scanQ) return; scanQ = true; requestAnimationFrame(function(){ scanQ = false; scan(); }); }).observe(document.body, {childList:true, subtree:true}); }catch(e){}
 }
 try{ mjChartsInView(); }catch(e){}
 /* ===================== 1.381 motion end ===================== */
 
-setInterval(phModePaint, 2000);
+/* 1.429: page chhupa ho (doosri app / screen band) to timer kuch nahi karte - battery aur lag dono bachte hain. */
+setInterval(function(){ if(!document.hidden) phModePaint(); }, 2000);
 })();
 </script>
 <script>(function(){
@@ -15635,7 +15642,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.428</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.429</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
@@ -17062,7 +17069,7 @@ function scanPoll(){
 }
 /* When he leaves a field, catch up on anything that changed while he typed. */
 document.addEventListener("focusout", function(){ setTimeout(scanPoll, 250); }, true);
-setInterval(scanPoll, 4000);
+setInterval(function(){ if(!document.hidden) scanPoll(); }, 4000);   /* 1.429: chhupe page par nahi */
 
 /* ===== 1.310: CSV and Excel statements, columns found from their own headings =====
    Ported from the 1.307 block, in English, and without two things that block
@@ -17269,6 +17276,7 @@ function ledgerFindAll(){
   document.querySelectorAll('input[data-ledgerfind]').forEach(ledgerFindBind);
 }
 var ledgerFindTick = setInterval(function(){
+  if(document.hidden) return;                 /* 1.429: chhupe page par nahi */
   try{ ledgerFindAll(); }catch(e){}
 }, 700);
 
