@@ -1,8 +1,8 @@
 {
- "version": "1.452",
+ "version": "1.453",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.452/Munshi-1.452.exe",
- "sha256": "30d8d58242e4a41352f25abfee30a1416453aa1a777c30cc090c24cae8b59bec",
- "size": 15085568,
- "notes": "1.452: the transport report now comes in two versions, as he asked. The export menu on the phone Transporters screen offers: PDF and Excel of the transport list city-wise (grouped by the destination city the transporter already carries, each city with its count and its transporters, and a total - transporters with no city are grouped under \"No city\" at the end, never dropped), and PDF and Excel of the same list plain, one flat list. The transport-details-on-vouchers PDF and the combined Excel are unchanged. The counts in the files are the same counts the city chips on the screen show."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.453/Munshi-1.453.exe",
+ "sha256": "8a7d28970e18de675a629a5643bb9b1361508fd1fb828bb8c4213de448c5f6d8",
+ "size": 15087616,
+ "notes": "1.453: the city-wise transport PDF is compact now, as he asked. One line per destination, just City and the number of transporters, biggest first, on a single page. The long names column is gone from the PDF - it is what made every row five lines tall - and it stays in the city-wise Excel, where a cell holds all the names. The main destinations come as one block; when there are many small cities they close in a single line, e.g. \"and 12 more cities 41\", and the Excel still has every city. The total line stays, with the note that a transporter kept in two cities is counted in both and the count of those with no city. The plain PDF/Excel and the transport-details-on-vouchers PDF are unchanged."
 }

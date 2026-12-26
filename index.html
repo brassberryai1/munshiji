@@ -1531,7 +1531,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.452 -->
+<!-- BUILD:1.453 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1937,7 +1937,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.452";                       // is page ka apna build
+var BUILD = "1.453";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -15447,7 +15447,36 @@ function trCityGroups(){
   var real = keys.filter(function(k){ return k !== "no city"; }).length;
   return {rows: rows, cities: real, total: list.length, noCity: by["no city"] ? by["no city"].n : 0};
 }
-function trCityModel(){
+/* 1.453 (owner, 26 Dec 2026: "destination is ok but single line and main main
+   destination ho to better hai"): PDF me ek shehar ek line - sirf naam aur
+   ginti. Naam wala lamba column PDF me nahi (wahi har row ko paanch line ka
+   kar raha tha); naam Excel me rehte hain. Bade shehar ek block me, aur
+   bache hue chhote shehar ek hi line me: "and 4 more cities with 3 transporters". */
+var TR_MAIN_MIN = 5;      // itne ya zyada transporters wale shehar "main" hain
+var TR_MAIN_MAX = 15;     // itni lines se zyada PDF me nahi
+function trCitySplit(){
+  var d = trCityGroups();
+  var main = [], tail = [], tailN = 0;
+  d.rows.forEach(function(r){
+    if(r[0] === "No city" || r[0].indexOf("No transporters") === 0) return;
+    var n = parseInt(r[1], 10) || 0;
+    if(main.length < TR_MAIN_MAX && n >= TR_MAIN_MIN) main.push([r[0], String(n)]);
+    else { tail.push(r[0]); tailN += n; }
+  });
+  return {d:d, main:main, tail:tail, tailN:tailN};
+}
+function trCityPdfModel(){
+  var x = trCitySplit(), d = x.d, rows = x.main.slice();
+  if(x.tail.length) rows.push(["and " + x.tail.length + " more cities", String(x.tailN)]);
+  if(d.noCity) rows.push(["No city", String(d.noCity)]);
+  if(!rows.length) rows.push(["No transporters on this phone yet.", ""]);
+  return {title:"Transporters - city-wise", sub:"Main destinations  |  " + d.total + " transporters in " + d.cities + " cities" + (d.noCity ? " plus " + d.noCity + " with no city" : ""),
+    info:["Biggest first. A transporter kept in two cities is counted in both.",
+          x.tail.length ? ("The other " + x.tail.length + " cities are in the Excel, with every name.") : "Every city is here; the Excel also has the names."],
+    parts:[{name:"", head:["City","Transporters"], rows:rows,
+      foot:[["Total", String(d.total)]]}]};
+}
+function trCityXlsModel(){
   var d = trCityGroups();
   return {title:"Transporters - city-wise", sub:"Transport list by city  |  " + d.total + " transporters in " + d.cities + " cities" + (d.noCity ? " plus " + d.noCity + " with no city" : ""),
     info:["A transporter kept in two cities is counted in both. A transporter with no city is under No city at the end."],
@@ -15501,11 +15530,11 @@ function trBind(){
   });
   /* 1.448: menu header ke Export icon se khulta hai (dekho phStrip). */
   var pdfC = document.getElementById("trPdfCity");
-  if(pdfC) pdfC.onclick = function(){ trPdfSave(trCityModel(), "Transporters-city-wise.pdf"); };
+  if(pdfC) pdfC.onclick = function(){ trPdfSave(trCityPdfModel(), "Transporters-city-wise.pdf"); };
   var pdfP = document.getElementById("trPdfPlain");
   if(pdfP) pdfP.onclick = function(){ trPdfSave(trListModel(), "Transporters.pdf"); };
   var xlsC = document.getElementById("trXlsCity");
-  if(xlsC) xlsC.onclick = function(){ trCsvOf(trCityModel(), "Transporters-city-wise.csv"); };
+  if(xlsC) xlsC.onclick = function(){ trCsvOf(trCityXlsModel(), "Transporters-city-wise.csv"); };
   var xlsP = document.getElementById("trXlsPlain");
   if(xlsP) xlsP.onclick = function(){ trCsvOf(trListModel(), "Transporters.csv"); };
   var pdfV = document.getElementById("trPdfV");
@@ -17077,7 +17106,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.452</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.453</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
