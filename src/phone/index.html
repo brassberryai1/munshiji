@@ -1531,7 +1531,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.460 -->
+<!-- BUILD:1.461 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1937,7 +1937,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.460";                       // is page ka apna build
+var BUILD = "1.461";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -10301,13 +10301,15 @@ function lmPages(m){
          katta bhi nahi), aur naam ko baaki poori jagah milti hai, taaki lambe
          naam ek hi line me aa jayein. Pehle phone ke column me 500px thi aur
          naam 180 par sika hua tha. */
-      var ds = 16;
+      var ds = 18;
       var need = p.head.map(function(h, i){
         g.font = "bold " + ds + "px Arial";
         var mx = g.measureText(String(h)).width;
-        g.font = ds + "px Arial";
         (p.rows || []).forEach(function(r){
           var t = String(r[i] == null ? "" : r[i]);
+          /* phone cell me number comma se alag hote hain; row unke beech jagah
+             daalta hai, isliye naap bhi usi tarah lo. */
+          if(i === p.head.length - 1) t = t.replace(/,/g, ", ");
           if(t) mx = Math.max(mx, g.measureText(t).width);
         });
         return Math.ceil(mx) + 14;
@@ -10318,9 +10320,10 @@ function lmPages(m){
          hain wo agli line par jaate hain - ek bhi number tootta nahi. Isi se
          phone ka column 500 se ~250 par aa jaata hai aur wo jagah naam ko
          milti hai. */
+      var fullNeed = need.slice();
       var phoneIdx = four ? 3 : 2;
       var maxNum = 0;
-      g.font = ds + "px Arial";
+      g.font = "bold " + ds + "px Arial";
       (p.rows || []).forEach(function(r){
         String(r[phoneIdx] == null ? "" : r[phoneIdx]).split(/[,;\/]+/).forEach(function(tok){
           tok = String(tok).trim();
@@ -10334,11 +10337,15 @@ function lmPages(m){
          phone ko (teen number ek line me), phir naam ko. */
       var nameCap = Math.round(w * 0.45);
       if(four){
-        var destW = Math.min(need[1], Math.max(90, Math.round(w * 0.16)));
-        out[1] = destW;
-        out[0] = Math.min(need[0], nameCap);
-        var used4 = out[0] + destW + fixedSum;
-        if(used4 < w) out[0] += (w - used4);
+        /* 1.461 (owner, 26 Dec 2026: "Double double ek page me kyo"): plain
+           report me ek transporter ki ek hi line - uske saare number usi cell
+           me, ek hi line par. Isliye phone ka column poore content jitna
+           chaura hota hai, aur report ek hi column me chhapti hai. */
+        /* plain report: destination aur phone dono poore content jitne - ek
+           bhi naam ya number katta nahi, aur phone ek hi line par rehta hai. */
+        out[1] = Math.min(fullNeed[1], Math.round(w * 0.22));
+        out[3] = fullNeed[3];
+        out[0] = Math.max(200, w - out[1] - out[3] - fullNeed[2]);
       } else {
         out[0] = Math.min(need[0], nameCap);
         var used = out[0] + fixedSum;
@@ -10363,7 +10370,10 @@ function lmPages(m){
      taaki 167 transporters 3-4 panno me aa jayein. Har transporter phir bhi
      chhapta hai; koi row hatayi nahi jaati. */
   /* 1.460: dense report ka font 11 se 13 - print aur screen par padha jaye. */
-  var size = dense ? 16 : (two ? 19 : (m.parts[0].head.length > 7 ? 15 : 19)), lh = size + (dense ? 2 : 7);
+  /* 1.461 (owner, 26 Dec 2026: "Itna hi hona chaye but bold big font"):
+     transport report ka text bold aur bada - 16 se 18. Layout wahi. */
+  var size = dense ? 18 : (two ? 19 : (m.parts[0].head.length > 7 ? 15 : 19)), lh = size + (dense ? 3 : 7);
+  var denseBold = dense;
   var pad = dense ? 2 : 8;
   /* 1.457 (owner, 26 Dec 2026: "single line hi hona chaye"): jis hisse par
      nowrap laga ho, wahan ek hi line chhapti hai. Jo text us column me poora
@@ -10377,7 +10387,7 @@ function lmPages(m){
     return s + "\u2026";
   }
   function row(c, vals, bg, fg, bold){
-    g.font=(bold?"bold ":"")+size+"px Arial";
+    g.font=((bold||denseBold)?"bold ":"")+size+"px Arial";
     var nw = !!(c.p && c.p.nowrap);
     /* 1.458 (owner, 26 Dec 2026: "Transport name ... thodi jaga chhod ker"):
        shehar ke neeche aane wala har naam thoda andar se shuru hota hai, taaki
@@ -10388,7 +10398,7 @@ function lmPages(m){
     /* nowrap: pehle text ko chhota karke dekhna, phir hi kaatna - taaki lamba
        naam poora padha ja sake aur row ek hi line par rahe. */
     var fonts=[], L=vals.slice(0,c.w.length).map(function(v,i){
-      var w = c.w[i]-14-(i===0 && ind ? Math.max(0, ind-7) : 0), base=(bold?"bold ":"")+size+"px Arial";
+      var w = c.w[i]-14-(i===0 && ind ? Math.max(0, ind-7) : 0), base=((bold||denseBold)?"bold ":"")+size+"px Arial";
       if(!nw) return wrap(v==null?"":v, w);
       var t = String(v==null?"":v);
       /* 1.460: phone cell me number comma se alag hote hain - unke beech jagah
@@ -10417,7 +10427,7 @@ function lmPages(m){
       if(nw && fonts[i]) g.font = fonts[i];
       var right=/^[₹\-]?\s?[\d,]+\.\d\d( ?(Dr|Cr))?$/.test(String(vals[i])); g.textAlign=right?"right":"left";
       lines.forEach(function(t,k){ g.fillText(t, right?x+c.w[i]-7:x+7+(i===0?ind:0), c.y+size+(dense?1:4)+k*lh); }); g.textAlign="left"; x+=c.w[i]; });
-    g.font=(bold?"bold ":"")+size+"px Arial";
+    g.font=((bold||denseBold)?"bold ":"")+size+"px Arial";
     c.y+=h; return true;
   }
   for(;;){
@@ -15792,12 +15802,22 @@ function trVchRows(){
 function trListModel(){
   /* 1.460: plain list bhi do column me (city-wise jaisa), kyunki bada font
      ek column me paanch page le leta tha. Dono reports ab ek jaisi dikhti hain. */
-  var rows = trListRows(), half = Math.ceil(rows.length / 2);
+  /* 1.461 (owner, 26 Dec 2026: "Double double ek page me kyo"): ek transporter
+     ki ek hi line, uske saare number usi line me. Isliye report ek column me -
+     do column me phone ka column itna chaura nahi hota ki saare number ek line
+     par aa jayein, aur tab wahi line do-teen lines me tootti hai jo use "double"
+     dikhti hai. Header ab dono ginti likhta hai: kitne transporter, kitne
+     number - taaki ek bhi number chhup na sake. */
+  var rows = trListRows(), list = trLoad(), nums = 0;
+  list.forEach(function(x){
+    var tels = (typeof trPhones === "function") ? trPhones(x.phone) : [];
+    nums += tels.length;
+  });
   var head = ["Transporter","Destination","GST","Phone"];
-  return {title:"Transporters", sub:"Transport list  |  " + String(trLoad().length) + " on this phone",
-    info:["From this phone only - no transporter detail is on the PC or in Tally."],
-    parts:[{name:"Transporters", head:head, rows:rows.slice(0, half), foot:null, nowrap:true, dense:true},
-           {name:"", head:head, rows:rows.slice(half), foot:null, nowrap:true, dense:true}]};
+  return {title:"Transporters", sub:"Transport list  |  " + list.length + " transporters, " + nums + " numbers on this phone",
+    info:["One line per transporter; all of that transporter's numbers sit in that line, none dropped.",
+          "From this phone only - no transporter detail is on the PC or in Tally."],
+    parts:[{name:"Transporters", head:head, rows:rows, foot:null, nowrap:true, dense:true}]};
 }
 function trVchModel(){
   return {title:"Transport on vouchers", sub:"Transport details Tally sent  |  " + trToday(),
@@ -17598,7 +17618,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.460</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.461</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.

@@ -1,8 +1,8 @@
 {
- "version": "1.460",
+ "version": "1.461",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.460/Munshi-1.460.exe",
- "sha256": "8bb60fa6759cc8509861ea584c596023257a403e1fc8e199c28a1d115c29fe5d",
- "size": 15149568,
- "notes": "1.460: transport report ka font aur column, aur phone ke tiles par bars. (1) Dono transport reports (plain aur city-wise) me font bada (11 se 16) aur columns content ke hisaab se - GST aur phone sirf apne sabse lambe number jitne, naam ko baaki jagah; ek bhi GSTIN do line me nahi tootta, aur naam bhi ek hi line me. Plain list bhi ab do column me, city-wise jaisi. (2) Phone par chaaron tiles - Sales, Receivables, Bank and cash, Payables - ke andar chhota bar, pichhle 6 mahine, Tally ke apne vouchers se; tile ka figure wahi rehta hai. (3) 'Sales and purchases by month' card ke bars ab clickable: pehla tap us mahine ka figure, usi bar par doosra tap us mahine ki report kholta hai. Koi figure, total ya voucher nahi badla."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.461/Munshi-1.461.exe",
+ "sha256": "d86aac77fe837b25c58a3409c08c0e75510e68aaeeef23c0b7c36f23ef506bfa",
+ "size": 15150592,
+ "notes": "1.461: transport report bold aur bada, aur plain report me ek transporter ki ek hi line. (1) Dono reports ka text bold aur 16 se 18 - layout wahi jo aapne pasand kiya: city-wise me naam shehar ke neeche thoda andar, GST aur phone sirf apne sabse lambe text jitne, naam ko baaki jagah. Ek bhi GSTIN do line me nahi tootta, ek bhi naam kata nahi. (2) Plain report me ab ek transporter ki ek hi line aur uske saare number usi line me - koi naam do baar nahi. Header par dono ginti: 167 transporters, 202 numbers. (3) Page: city-wise 6, plain 4. Bold aur bade font ke saath ye hi ginti banti hai. Koi figure, total ya voucher nahi badla."
 }
