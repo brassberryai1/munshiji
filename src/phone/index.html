@@ -1304,7 +1304,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.435 -->
+<!-- BUILD:1.436 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1614,6 +1614,20 @@ html.ts-l main#view,html.ts-l .ph-sheet .sh-body{zoom:1.18}
 .cf-h{font-weight:800;font-size:1rem}
 .cf-p{font-size:.84rem;opacity:.75;margin-top:3px;line-height:1.45}
 .cf-card{padding:14px;margin-bottom:12px}
+/* 1.436: Transporters - theme colours, suggestions while typing, one Import / Export menu */
+.tr-card{border-left:4px solid var(--accent,#1D4ED8)}
+.tr-dest{display:inline-block;background:var(--accent-soft,#E8EEFF);color:var(--accent,#1D4ED8);font-weight:800;border-radius:999px;padding:2px 10px;font-size:.8rem}
+.tr-count{display:inline-block;background:var(--accent,#1D4ED8);color:#fff;border-radius:999px;padding:1px 9px;font-size:.75rem;font-weight:800;margin-left:6px;vertical-align:middle}
+mark.tr-hl{background:var(--accent-soft,#E8EEFF);color:var(--accent,#1D4ED8);font-weight:800;border-radius:4px;padding:0 1px}
+.tr-sugs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tr-sug{min-height:36px;border-radius:999px;border:1.5px solid var(--accent,#1D4ED8);background:transparent;color:inherit;font:600 13px -apple-system,Segoe UI,Roboto,sans-serif;padding:4px 12px;cursor:pointer}
+.tr-sug .k{opacity:.6;font-weight:500;margin-left:4px;font-size:11px}
+.tr-sug:active,.tr-sug:hover{background:var(--accent-soft,#E8EEFF)}
+.tr-menu{display:none;margin-top:8px;border:1px solid var(--card-brd,rgba(127,127,127,.3));border-radius:12px;overflow:hidden}
+.tr-menu.on{display:block}
+.tr-menu button{display:block;width:100%;min-height:46px;text-align:left;padding:0 14px;border:0;border-bottom:1px solid var(--card-brd,rgba(127,127,127,.2));background:transparent;color:inherit;font:600 14px -apple-system,Segoe UI,Roboto,sans-serif;cursor:pointer}
+.tr-menu button:last-child{border-bottom:0}
+.tr-menu button:active,.tr-menu button:hover{background:var(--accent-soft,#E8EEFF)}
 
 /* 1.291: ungli ke liye kam se kam 44px - table ki rows aur menu ki rows */
 #view table tr td{height:44px;box-sizing:border-box}
@@ -1685,7 +1699,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.435";                       // is page ka apna build
+var BUILD = "1.436";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -14791,37 +14805,110 @@ function trImport(text){
   if(!trSave(list)) return {err:"Could not save on this phone."};
   return {added:added, updated:updated, skipped:skipped};
 }
+/* 1.436 (owner, 26 Dec 2026): search like a city picker. "b" finds Bhavnagar,
+   Bhuj; "a" Ahmedabad, Anjar; "ah" only Ahmedabad. A typed word must start a
+   word of the name, city, address or note (so "ah" no longer hits "Shah"); 3 or
+   more letters/digits also match inside (part of a phone or GST number). Only
+   the list already on this phone is searched - nothing goes out. */
+function trWords(s){ return String(s == null ? "" : s).toLowerCase().split(/[^a-z0-9\u0900-\u0aff]+/).filter(Boolean); }
 function trMatch(x, q){
-  if(!q) return true;
-  var s = [x.name, x.destination, x.phone, x.gst, x.address, x.note].join(" ").toLowerCase();
-  return q.toLowerCase().split(/\s+/).every(function(w){ return !w || s.indexOf(w) >= 0; });
+  var ws = trWords(q);
+  if(!ws.length) return true;
+  var toks = trWords([x.name, x.destination, x.address, x.note, x.gst].join(" "))
+    .concat(trPhones(x.phone));
+  var flat = toks.join(" ");
+  return ws.every(function(w){
+    return toks.some(function(t){ return t.indexOf(w) === 0; }) || (w.length >= 3 && flat.indexOf(w) >= 0);
+  });
+}
+/* Best first: city starts with the first word, then name, then the rest. */
+function trRank(x, q){
+  var w = trWords(q)[0];
+  if(!w) return 0;
+  function starts(v){ return trWords(v).some(function(t){ return t.indexOf(w) === 0; }); }
+  return starts(x.destination) ? 0 : starts(x.name) ? 1 : 2;
+}
+/* Suggestions under the box: cities first, then transporter names, from the
+   phone's own list. Empty box: the cities with most transporters. */
+function trSuggest(list, q){
+  var ql = String(q || "").trim().toLowerCase(), seen = {}, out = [];
+  if(!ql){
+    var cnt = {};
+    list.forEach(function(x){ var d = String(x.destination || "").trim(); if(d) cnt[d] = (cnt[d] || 0) + 1; });
+    return Object.keys(cnt).sort(function(a, b){ return cnt[b] - cnt[a] || a.localeCompare(b); })
+      .slice(0, 8).map(function(d){ return {v:d, k:"city", n:cnt[d]}; });
+  }
+  function hit(v){
+    var lv = String(v || "").trim().toLowerCase();
+    return lv && lv !== ql && (lv.indexOf(ql) === 0 || trWords(lv).some(function(t){ return t.indexOf(ql) === 0; }));
+  }
+  ["destination", "name"].forEach(function(f){
+    list.forEach(function(x){
+      var v = String(x[f] || "").trim(), key = v.toLowerCase();
+      if(out.length < 8 && hit(v) && !seen[key]){ seen[key] = 1; out.push({v:v, k:f === "destination" ? "city" : "transport"}); }
+    });
+  });
+  return out;
+}
+/* Mark the typed letters inside a shown text (escaped, safe). */
+function trHl(s, q){
+  s = String(s == null ? "" : s);
+  var ws = trWords(q), low = s.toLowerCase(), on = [], i, k;
+  for(i = 0; i < s.length; i++) on.push(false);
+  ws.forEach(function(w){
+    var at = 0;
+    while((at = low.indexOf(w, at)) >= 0){
+      var start = at === 0 || !/[a-z0-9\u0900-\u0aff]/.test(low.charAt(at - 1));
+      if(start || w.length >= 3) for(k = at; k < at + w.length; k++) on[k] = true;
+      at++;
+    }
+  });
+  var h = "", open = false;
+  for(i = 0; i < s.length; i++){
+    if(on[i] && !open){ h += '<mark class="tr-hl">'; open = true; }
+    if(!on[i] && open){ h += "</mark>"; open = false; }
+    h += esc(s.charAt(i));
+  }
+  return open ? h + "</mark>" : h;
 }
 var TR_Q = "";
 function openTransports(){
   push("Transporters", function(){
     var list = trLoad().sort(function(a, b){ return String(a.name).localeCompare(String(b.name)); });
     var rows = list.filter(function(x){ return trMatch(x, TR_Q); });
-    var h = '<div class="glass cf-card" id="trTop" style="position:sticky;z-index:6"><div class="cf-h">Transporters <span style="opacity:.6;font-weight:500">' + list.length + '</span></div>'
-      + '<div class="cf-p">Your transporter list. It stays on this phone only.</div>'
-      + '<input class="input" id="trQ" type="search" style="width:100%;margin-top:10px" placeholder="Name, city, GST or phone" value="' + esc(TR_Q) + '">'
+    if(TR_Q) rows.sort(function(a, b){ return trRank(a, TR_Q) - trRank(b, TR_Q) || String(a.name).localeCompare(String(b.name)); });
+    var sugs = list.length ? trSuggest(list, TR_Q) : [];
+    /* 1.436: Import / Export / Share sit in one menu button (the list is already
+       imported, so they no longer take the top row). */
+    var h = '<div class="glass cf-card" id="trTop" style="position:sticky;z-index:6">'
+      + '<div class="cf-h">Transporters<span class="tr-count">' + (TR_Q ? rows.length + " / " : "") + list.length + '</span></div>'
+      + '<input class="input" id="trQ" type="search" style="width:100%;margin-top:10px" placeholder="Type a city or name - b, ah, bhav..." autocomplete="off" value="' + esc(TR_Q) + '">'
+      + (sugs.length ? '<div class="tr-sugs">' + sugs.map(function(g){
+          return '<button type="button" class="tr-sug" data-v="' + esc(g.v) + '">' + (TR_Q ? trHl(g.v, TR_Q) : esc(g.v))
+            + '<span class="k">' + (g.k === "city" ? (g.n ? g.n : "city") : "transport") + '</span></button>';
+        }).join("") + '</div>' : '')
       + '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'
       + '<button type="button" class="btn primary" id="trNew">+ New transporter</button>'
-      + '<button type="button" class="btn" id="trImp">Import file</button>'
-      + (list.length ? '<button type="button" class="btn" id="trExp">Export</button>' : '')
-      + '<input type="file" id="trFile" accept=".json,application/json" style="display:none"></div></div>';
+      + '<button type="button" class="btn" id="trIO" aria-expanded="false">Import / Export \u25BE</button></div>'
+      + '<div class="tr-menu" id="trMenu">'
+      + '<button type="button" id="trImp">Import file (.json)</button>'
+      + (list.length ? '<button type="button" id="trExp">Export (download .json)</button>'
+        + '<button type="button" id="trShare">Share list</button>' : '')
+      + '</div>'
+      + '<input type="file" id="trFile" accept=".json,application/json" style="display:none"></div>';
     if(!list.length){
-      h += '<div class="glass cf-card"><div class="cf-p">No transporters yet. Tap "+ New transporter", or "Import file" to load your own list (a .json file).</div></div>';
+      h += '<div class="glass cf-card"><div class="cf-p">No transporters yet. Tap "+ New transporter", or "Import / Export" to load your own list (a .json file). It stays on this phone only.</div></div>';
     } else if(!rows.length){
       h += '<div class="glass cf-card"><div class="cf-p">Nothing matches "' + esc(TR_Q) + '".</div></div>';
     }
     rows.forEach(function(x){
       var tels = trPhones(x.phone);
       h += '<div class="glass cf-card tr-card" data-id="' + esc(String(x.id)) + '">'
-        + '<div class="cf-h">' + esc(x.name) + '</div>'
-        + '<div class="cf-p"><b>' + esc(x.destination || "") + '</b>'
-        + (x.address ? ' &middot; ' + esc(x.address) : '') + '</div>'
-        + (x.gst ? '<div class="cf-p tr-gst">GST: <b style="font-weight:800">' + esc(x.gst) + '</b></div>' : '')
-        + (x.note ? '<div class="cf-p">' + esc(x.note) + '</div>' : '')
+        + '<div class="cf-h">' + trHl(x.name, TR_Q) + '</div>'
+        + '<div class="cf-p">' + (x.destination ? '<span class="tr-dest">' + trHl(x.destination, TR_Q) + '</span>' : '')
+        + (x.address ? ' &middot; ' + trHl(x.address, TR_Q) : '') + '</div>'
+        + (x.gst ? '<div class="cf-p tr-gst">GST: <b style="font-weight:800">' + trHl(x.gst, TR_Q) + '</b></div>' : '')
+        + (x.note ? '<div class="cf-p">' + trHl(x.note, TR_Q) + '</div>' : '')
         + '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">'
         + tels.map(function(t){ return '<a class="btn primary" href="tel:' + esc(t) + '" style="text-decoration:none">Call ' + esc(t) + '</a>'; }).join("")
         + (x.gst ? '<button type="button" class="btn" data-tr="gst">Copy GST</button>' : '')
@@ -14846,6 +14933,26 @@ function trBind(){
     };
   }
   var nb = document.getElementById("trNew"); if(nb) nb.onclick = function(){ openTransportForm(null); };
+  /* 1.436: tap a suggestion to search that city / transporter. */
+  document.querySelectorAll(".tr-sug").forEach(function(g){
+    g.onclick = function(){ TR_Q = g.getAttribute("data-v") || ""; redrawHere(); };
+  });
+  var io = document.getElementById("trIO"), mn = document.getElementById("trMenu");
+  if(io && mn) io.onclick = function(){
+    var on = mn.className.indexOf(" on") < 0;
+    mn.className = "tr-menu" + (on ? " on" : "");
+    io.setAttribute("aria-expanded", on ? "true" : "false");
+  };
+  var sh = document.getElementById("trShare");
+  if(sh) sh.onclick = function(){
+    var txt = JSON.stringify(trLoad(), null, 1), f = null;
+    try{ f = new File([txt], "transporters.json", {type:"application/json"}); }catch(e){}
+    if(f && navigator.canShare && navigator.canShare({files:[f]})){
+      navigator.share({files:[f], title:"Transporters"}).catch(function(){});
+    } else if(navigator.share){
+      navigator.share({title:"Transporters", text:txt}).catch(function(){});
+    } else alert("Sharing is not available on this phone. Use Export to download the file.");
+  };
   var fi = document.getElementById("trFile"), ib = document.getElementById("trImp");
   if(ib && fi){
     ib.onclick = function(){ fi.click(); };
@@ -16384,7 +16491,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.435</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.436</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.

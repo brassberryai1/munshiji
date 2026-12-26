@@ -1,8 +1,8 @@
 {
- "version": "1.435",
+ "version": "1.436",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.435/Munshi-1.435.exe",
- "sha256": "2dd6e1f1c3e3dce1c54e786111fc9fddab3da2d15b42c1074fb4b387ad8a4872",
- "size": 14957568,
- "notes": "1.435: phone Transporters fixes (owner, 26 Dec 2026). A row with two mobile numbers now shows two Call buttons (1.434 joined them into one long number; old rows are fixed on read). GST number in bold. Search box stays at the top while the list scrolls, and the top search (magnifier) also finds transporters. PC unchanged. Nothing is written to Tally."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.436/Munshi-1.436.exe",
+ "sha256": "eca09558200efbd482a7550e3c89c3ade937d8986114ba4abffc0e3832b7b6c5",
+ "size": 14959104,
+ "notes": "1.436: phone Transporters (owner, 26 Dec 2026). Search works like a city picker: type b for Bhavnagar, Bhuj; a for Ahmedabad, Anjar; ah for Ahmedabad only. Suggestions appear under the box from your own list on the phone, and the typed letters are highlighted. Import, Export and Share are in one Import / Export button. Cards use the theme colour. PC unchanged. Nothing is written to Tally."
 }
