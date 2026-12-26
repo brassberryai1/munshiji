@@ -1,8 +1,8 @@
 {
- "version": "1.447",
+ "version": "1.448",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.447/Munshi-1.447.exe",
- "sha256": "2c42b2386d1eab2d90aa3ca6614279c1492bedbda147036c08a0433546c01cfc",
- "size": 15072256,
- "notes": "1.447: two phone changes. First, signing out now clears everything, not just the figures: the cloud password, pair code, sync key, PC code and host, entry status, pending changes, queued entries and both session tokens. If entries are still waiting to be sent, it warns first - \"N entries are still waiting to be sent. Signing out will lose them from this phone.\" - and does nothing if you say no. \"Forget the copy\" does the same. Second, the small line under the header on the inner screens (company and FY) no longer repeats the logo: one icon at the top, the company name and FY stay. Phone only. Nothing is written to Tally."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.448/Munshi-1.448.exe",
+ "sha256": "5893e0391ea43e453ba43192feb036e4a7425edaa6e93df2d59f7bb9bd6ff8c0",
+ "size": 15073280,
+ "notes": "1.448: the Transporters screen's Share and Export are now two small round icons in the header, right next to the search icon, and the wide Share and Import / Export text buttons are gone from the card. Share shares the transport list as a PDF through the phone's share sheet, exactly as the old Share button did. Export opens the same menu as before - Import file (.json), Export (.json), Share list, PDF - transport list, PDF - transport details on vouchers, Excel - list + transport details - so nothing is lost, it just sits behind the icon. The bell stays where it was and nothing else on the screen changed. Phone only."
 }

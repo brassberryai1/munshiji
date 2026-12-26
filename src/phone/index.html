@@ -1531,7 +1531,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.447 -->
+<!-- BUILD:1.448 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1937,7 +1937,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.447";                       // is page ka apna build
+var BUILD = "1.448";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -3430,6 +3430,13 @@ function setChrome(){
     bindSrcLine();
   }
   var _topTitle = stack.length ? (stack[stack.length-1].title || "") : "";
+  /* 1.448: header ke do transport icon sirf Transporters screen par. */
+  try{
+    var _isTr = /^Transporters$/i.test(_topTitle);
+    var _a = document.getElementById("phTrShare"), _b = document.getElementById("phTrExp");
+    if(_a) _a.style.display = _isTr ? "" : "none";
+    if(_b) _b.style.display = _isTr ? "" : "none";
+  }catch(e){}
   var _showNote = !stack.length || /^(Profile|Settings|Appearance)$/i.test(_topTitle);
   if(!_showNote){
     foot.innerHTML = "";
@@ -15284,12 +15291,9 @@ function openTransports(){
           return '<button type="button" class="tr-sug" data-v="' + esc(g.v) + '">' + (TR_Q ? trHl(g.v, TR_Q) : esc(g.v))
             + '<span class="k">' + (g.k === "city" ? g.n : "transport") + '</span></button>';
         }).join("") + '</div>' : '')
+      /* 1.448: Share aur Export card se hata kar header ke icon ban gaye. */
       + '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'
-      + '<button type="button" class="btn primary" id="trNew">+ New transporter</button>'
-      /* 1.442 (owner, 26 Dec 2026): Share upar, baaki phone screens ke Share
-         jaisa - poori transport list ek PDF me, WhatsApp/email par seedha. */
-      + (list.length ? '<button type="button" class="btn ghost" id="trShareTop">Share</button>' : '')
-      + '<button type="button" class="btn" id="trIO" aria-expanded="false">Import / Export \u25BE</button></div>'
+      + '<button type="button" class="btn primary" id="trNew">+ New transporter</button></div>'
       + '<div class="tr-menu" id="trMenu">'
       + '<button type="button" id="trImp">Import file (.json)</button>'
       + (list.length ? '<button type="button" id="trExp">Export (download .json)</button>'
@@ -15409,14 +15413,7 @@ function trBind(){
   document.querySelectorAll(".tr-sug").forEach(function(g){
     g.onclick = function(){ TR_Q = g.getAttribute("data-v") || ""; redrawHere(); };
   });
-  var io = document.getElementById("trIO"), mn = document.getElementById("trMenu");
-  if(io && mn) io.onclick = function(){
-    var on = mn.className.indexOf(" on") < 0;
-    mn.className = "tr-menu" + (on ? " on" : "");
-    io.setAttribute("aria-expanded", on ? "true" : "false");
-  };
-  var sht = document.getElementById("trShareTop");
-  if(sht) sht.onclick = trSharePdf;
+  /* 1.448: menu header ke Export icon se khulta hai (dekho phStrip). */
   var pdfL = document.getElementById("trPdf");
   if(pdfL) pdfL.onclick = function(){ var m = trListModel(); lmSave(new Blob([lmPdfBytes(m)], {type:"application/pdf"}), "Transporters.pdf"); };
   var pdfV = document.getElementById("trPdfV");
@@ -15575,6 +15572,13 @@ function phStrip(){
     + '<svg viewBox="0 0 24 24"><path d="M12 15V4"/><path d="M8.5 7.5L12 4l3.5 3.5"/><path d="M6 12v6.5a1.5 1.5 0 0 0 1.5 1.5h9a1.5 1.5 0 0 0 1.5-1.5V12"/></svg></button>'
     + '<button class="ph-ib" id="phPriv" title="Hide amounts (privacy blur)" aria-label="Hide amounts" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="pvslash" d="M4 4l16 16"/></svg></button>'
     + '<button class="ph-ib" id="phSearch" title="Search party, bill number or amount" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>'
+    /* 1.448 (owner, 26 Dec 2026: "Jaha search icon ja us ke pass"): Transporters
+       ke Share aur Export search ke bilkul paas, chhote icon me - card par
+       bade text button nahi. Sirf usi screen par dikhte hain. */
+    + '<button class="ph-ib" id="phTrShare" title="Share the transport list" aria-label="Share transporters" style="display:none">'
+    + '<svg viewBox="0 0 24 24"><path d="M12 15V4"/><path d="M8.5 7.5L12 4l3.5 3.5"/><path d="M6 12v6.5a1.5 1.5 0 0 0 1.5 1.5h9a1.5 1.5 0 0 0 1.5-1.5V12"/></svg></button>'
+    + '<button class="ph-ib" id="phTrExp" title="Export the transport list" aria-label="Export transporters" style="display:none">'
+    + '<svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M8.5 11.5L12 15l3.5-3.5"/><path d="M6 19h12"/></svg></button>'
     + '<button class="ph-ib" id="phBell" title="What changed"><span class="bdot"></span><svg viewBox="0 0 24 24"><path d="M12 3.5a5 5 0 0 1 5 5v4l1.5 2.5h-13L7 12.5v-4a5 5 0 0 1 5-5z"/><path d="M10 18.5a2 2 0 0 0 4 0"/></svg></button>'
     + '<button class="ph-plus" id="phPlus" title="New entry">+</button>';
   hd.appendChild(el);
@@ -15590,6 +15594,16 @@ function phStrip(){
     var top = stack.length ? stack[stack.length-1] : null;
     if(top && top.title === "Search"){ var bx = document.getElementById("sqBox"); if(bx) bx.focus(); return; }
     openSearch();
+  };
+  var trs = document.getElementById("phTrShare");
+  if(trs) trs.onclick = function(){ try{ trSharePdf(); }catch(e){} };
+  var tre = document.getElementById("phTrExp");
+  if(tre) tre.onclick = function(){
+    var mn = document.getElementById("trMenu");
+    if(!mn){ appNotice({title:"Open the Transporters screen first", text:"The export menu lives on that screen."}); return; }
+    var on = mn.className.indexOf(" on") < 0;
+    mn.className = "tr-menu" + (on ? " on" : "");
+    if(on){ try{ mn.scrollIntoView({block:"nearest", behavior:"smooth"}); }catch(e){} }
   };
   var bell = document.getElementById("phBell");
   if(bell) bell.onclick = function(){ openReports(); };
@@ -16971,7 +16985,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.447</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.448</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
