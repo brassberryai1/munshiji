@@ -1531,7 +1531,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.453 -->
+<!-- BUILD:1.454 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1937,7 +1937,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.453";                       // is page ka apna build
+var BUILD = "1.454";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -15460,28 +15460,66 @@ function trCitySplit(){
   d.rows.forEach(function(r){
     if(r[0] === "No city" || r[0].indexOf("No transporters") === 0) return;
     var n = parseInt(r[1], 10) || 0;
-    if(main.length < TR_MAIN_MAX && n >= TR_MAIN_MIN) main.push([r[0], String(n)]);
+    if(main.length < TR_MAIN_MAX && n >= TR_MAIN_MIN) main.push(r[0]);
     else { tail.push(r[0]); tailN += n; }
   });
   return {d:d, main:main, tail:tail, tailN:tailN};
 }
+/* 1.454 (owner, 26 Dec 2026: "out put me ahmedabad ke niche hi transport name
+   and gst and contact in coloum form"): har bade shehar ke neeche uske
+   transporters - naam, GST, number - teen column me, ek transporter ek line.
+   Shehar ki line bade akshar me heading jaisi. Chhote shehar aakhir me ek
+   line me; "No city" ka apna block. Jo number nahi hai wahan "no number". */
+function trContact(x){
+  var tels = (typeof trPhones === "function") ? trPhones(x.phone) : [];
+  return tels.length ? tels.join(" / ") : "no number";
+}
+function trCityPdfRows(){
+  var x = trCitySplit(), d = x.d, rows = [], list = trLoad();
+  function block(city, count){
+    rows.push([String(city).toUpperCase() + "  (" + count + ")", "", ""]);
+    list.forEach(function(t){
+      if(trCities(t).map(function(c){ return c.toLowerCase(); }).indexOf(String(city).toLowerCase()) < 0) return;
+      rows.push([String(t.name || ""), String(t.gst || ""), trContact(t)]);
+    });
+  }
+  x.main.forEach(function(city){
+    var g = d.rows.filter(function(r){ return r[0] === city; })[0];
+    block(city, g ? g[1] : "");
+  });
+  if(x.tail.length) rows.push(["and " + x.tail.length + " more cities  (" + x.tailN + " transporters)", "", ""]);
+  if(d.noCity){
+    rows.push(["NO CITY  (" + d.noCity + ")", "", ""]);
+    list.forEach(function(t){
+      if(trCities(t).length) return;
+      rows.push([String(t.name || ""), String(t.gst || ""), trContact(t)]);
+    });
+  }
+  if(!rows.length) rows.push(["No transporters on this phone yet.", "", ""]);
+  return {rows:rows, d:d, tail:x.tail};
+}
 function trCityPdfModel(){
-  var x = trCitySplit(), d = x.d, rows = x.main.slice();
-  if(x.tail.length) rows.push(["and " + x.tail.length + " more cities", String(x.tailN)]);
-  if(d.noCity) rows.push(["No city", String(d.noCity)]);
-  if(!rows.length) rows.push(["No transporters on this phone yet.", ""]);
-  return {title:"Transporters - city-wise", sub:"Main destinations  |  " + d.total + " transporters in " + d.cities + " cities" + (d.noCity ? " plus " + d.noCity + " with no city" : ""),
-    info:["Biggest first. A transporter kept in two cities is counted in both.",
-          x.tail.length ? ("The other " + x.tail.length + " cities are in the Excel, with every name.") : "Every city is here; the Excel also has the names."],
-    parts:[{name:"", head:["City","Transporters"], rows:rows,
-      foot:[["Total", String(d.total)]]}]};
+  var r = trCityPdfRows(), d = r.d;
+  return {title:"Transporters - city-wise", sub:"Main destinations, with names  |  " + d.total + " transporters in " + d.cities + " cities" + (d.noCity ? " plus " + d.noCity + " with no city" : ""),
+    info:["Biggest first. A transporter kept in two cities is counted in both, so it can appear under both.",
+          r.tail.length ? ("The other " + r.tail.length + " cities are in the Excel, with every name.") : "Every city is here; the Excel has the same rows with a City column."],
+    parts:[{name:"", head:["City / Transport","GST","Contact"], rows:r.rows,
+      foot:[["Total", String(d.total), "transporters"]]}]};
 }
 function trCityXlsModel(){
-  var d = trCityGroups();
+  var d = trCityGroups(), rows = [], list = trLoad();
+  list.forEach(function(t){
+    var cs = trCities(t);
+    if(!cs.length) cs = ["No city"];
+    cs.forEach(function(c){
+      rows.push([c, String(t.name || ""), String(t.gst || ""), trContact(t)]);
+    });
+  });
+  if(!rows.length) rows.push(["No transporters on this phone yet.", "", "", ""]);
   return {title:"Transporters - city-wise", sub:"Transport list by city  |  " + d.total + " transporters in " + d.cities + " cities" + (d.noCity ? " plus " + d.noCity + " with no city" : ""),
-    info:["A transporter kept in two cities is counted in both. A transporter with no city is under No city at the end."],
-    parts:[{name:"", head:["City","Transporters","Names"], rows:d.rows,
-      foot:[["Total", String(d.total), "in " + d.cities + " cities" + (d.noCity ? " + " + d.noCity + " no city" : "")]]}]};
+    info:["One row per transporter per city. A transporter kept in two cities is counted in both. No city rows are at the end."],
+    parts:[{name:"", head:["City","Transport","GST","Contact"], rows:rows,
+      foot:[["Total", String(d.total), "", ""]]}]};
 }
 function trCsvOf(model, fileName){
   var q = function(c){ c = String(c == null ? "" : c); if(/^[=+@]/.test(c)) c = "'" + c; return '"' + c.replace(/"/g, '""') + '"'; };
@@ -17106,7 +17144,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.453</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.454</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.

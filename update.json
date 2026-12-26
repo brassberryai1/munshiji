@@ -1,8 +1,8 @@
 {
- "version": "1.453",
+ "version": "1.454",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.453/Munshi-1.453.exe",
- "sha256": "8a7d28970e18de675a629a5643bb9b1361508fd1fb828bb8c4213de448c5f6d8",
- "size": 15087616,
- "notes": "1.453: the city-wise transport PDF is compact now, as he asked. One line per destination, just City and the number of transporters, biggest first, on a single page. The long names column is gone from the PDF - it is what made every row five lines tall - and it stays in the city-wise Excel, where a cell holds all the names. The main destinations come as one block; when there are many small cities they close in a single line, e.g. \"and 12 more cities 41\", and the Excel still has every city. The total line stays, with the note that a transporter kept in two cities is counted in both and the count of those with no city. The plain PDF/Excel and the transport-details-on-vouchers PDF are unchanged."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.454/Munshi-1.454.exe",
+ "sha256": "1db7c97d80f21086e1eb327eec5860e9b1093f58165ddeba1fc3af6f8a82b720",
+ "size": 15089152,
+ "notes": "1.454: the city-wise transport PDF now shows the transporters under each city. Each city is a heading line with its count, and under it one line per transporter with three columns - Transport name, GST and Contact - so a city block reads Ahmedabad (11) and then its eleven rows. Where a transporter has two numbers both are shown; where it has none the cell says \"no number\" rather than a made-up one; a missing GST is left blank. The main-destinations rule stays: big cities get their full block, a long tail of small cities closes in one line, and \"No city\" gets its own block at the end. The Excel carries the same rows plus a City column, every city and every name. The total line and both notes stay."
 }
