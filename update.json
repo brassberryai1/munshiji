@@ -1,8 +1,8 @@
 {
- "version": "1.426",
+ "version": "1.427",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.426/Munshi-1.426.exe",
- "sha256": "21bef35f3b1e841da0a8f7d4f5b262f1a8f82c69680dd5e8e2f0c103c57bffc5",
- "size": 14738432,
- "notes": "1.426: party statement PDF on the phone - the ledger plus the open bills in one A4 PDF, sent from the phone with the share sheet (WhatsApp) and, when the phone cannot share files, saved and opened in wa.me with the summary text. The PC's Statement PDF uses the same shared code."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.427/Munshi-1.427.exe",
+ "sha256": "9fd4651e2606b5599a69fdc230ec9109bf2ab362045d72a9437dc56f2056a8ed",
+ "size": 14766080,
+ "notes": "1.427: three new Alerts rows, PC and phone - MSME 45-day payment (Sec 43B(h), only suppliers you mark as MSME), overdue bill interest at a yearly rate from Tally's due date or your credit days (shown only, added to no total), and a stock reorder level per item. Tally sends none of these flags, so nothing is guessed."
 }
