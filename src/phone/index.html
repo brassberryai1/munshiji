@@ -1531,7 +1531,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.464 -->
+<!-- BUILD:1.465 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1937,7 +1937,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.464";                       // is page ka apna build
+var BUILD = "1.465";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -8971,6 +8971,35 @@ function coProfileAllowBook(id){
   }
   return true;
 }
+function openMaintainsPicker(){
+  NAV_ACTIVE = "profile";
+  push("Maintains", function(){
+    var cp = coProfileNow();
+    var opts = [
+      { v: "Accounts Only", sub: "Ledgers, Receipts, Payments, Journal (no inventory)" },
+      { v: "Accounts + Stock", sub: "Ledgers + Stock Items, Godowns & Qty" },
+      { v: "Accounts + Units", sub: "Ledgers + Units / Portfolio tracking" }
+    ];
+    var h = '<div class="picklist">';
+    opts.forEach(function(o){
+      var on = (cp.maintains === o.v);
+      h += '<div class="pickrow mnrow" data-mn="' + esc(o.v) + '" style="' + (on ? 'border:1.5px solid var(--accent);' : '') + '">'
+        + '<div><b>' + esc(o.v) + '</b><div style="font-size:.74rem;color:var(--muted);margin-top:2px">' + esc(o.sub) + '</div></div>'
+        + '<span style="font-weight:700;color:' + (on ? 'var(--accent)' : 'var(--muted)') + '">' + (on ? '&#10003;' : '&#8250;') + '</span></div>';
+    });
+    h += '</div>';
+    setTimeout(function(){
+      document.querySelectorAll('.mnrow[data-mn]').forEach(function(el){
+        el.onclick = function(){
+          coProfileSave({ maintains: el.getAttribute("data-mn") });
+          stack.pop();
+          draw();
+        };
+      });
+    }, 0);
+    return h;
+  });
+}
 function openCompanyProfile(){
   NAV_ACTIVE = "profile";
   push("Company Profile", function(){
@@ -8983,23 +9012,25 @@ function openCompanyProfile(){
     h += '<div class="section-h">Company details</div><div class="ref-list">'
       + '<div class="ref-row" style="cursor:default"><div><b>Started Year</b><div class="sub">' + esc(cp.estYear) + ' (' + yrs + ' yrs)</div></div>'
       + '<input id="cpYearIn" type="number" min="1950" max="2030" value="' + esc(cp.estYear) + '" style="width:86px;padding:6px 8px;border-radius:10px;border:1px solid var(--card-brd);background:var(--fill);color:var(--txt);text-align:center;font-weight:700"></div>'
-      + refRow("&#9776;", "Maintains", cp.maintains, "Tap", function(){
-          var opts = ["Accounts Only", "Accounts + Stock", "Accounts + Units"];
-          var next = opts[(opts.indexOf(cp.maintains) + 1) % opts.length];
-          coProfileSave({ maintains: next });
-          draw();
-        })
-      + refRow("&#128188;", "Business Type", cp.typeLabel, "Change ›", openBusinessTypes)
+      + refRow("&#9776;", "Maintains", cp.maintains, "", openMaintainsPicker)
+      + refRow("&#128188;", "Business Type", cp.typeLabel, "", openBusinessTypes)
       + '</div>';
     h += '<div class="section-h">Menu visibility</div><div class="ref-list">'
-      + refRow("&#128065;", "Show all menus", cp.showAll ? "Showing all books (override ON)" : "Showing only menus for " + cp.typeShort, cp.showAll ? "ON" : "OFF", function(){
-          coProfileSave({ showAll: !cp.showAll });
-          draw();
-        })
+      + '<div class="ref-row" id="coShowAllRow" style="cursor:pointer">'
+        + '<div class="ri">&#128065;</div>'
+        + '<div class="rn">Show all menus<div class="rh">' + esc(cp.showAll ? "Showing all books (override ON)" : "Showing only menus for " + cp.typeShort) + '</div></div>'
+        + '<span class="pill-btn" style="padding:4px 12px;border-radius:999px;font-size:.75rem;font-weight:700;background:' + (cp.showAll ? 'var(--accent)' : 'var(--fill)') + ';color:' + (cp.showAll ? '#fff' : 'var(--muted)') + '">' + (cp.showAll ? 'ON' : 'OFF') + '</span>'
+      + '</div>'
       + '</div>';
     setTimeout(function(){
       var yi = document.getElementById("cpYearIn");
-      if(yi) yi.onchange = function(){ coProfileSave({ estYear: String(yi.value || "2018") }); draw(); };
+      if(yi) yi.onchange = function(){ coProfileSave({ estYear: String(yi.value || "2018") }); draw(true); };
+      var sar = document.getElementById("coShowAllRow");
+      if(sar) sar.onclick = function(){
+        var cur = coProfileNow();
+        coProfileSave({ showAll: !cur.showAll });
+        draw(true);
+      };
     }, 0);
     return h;
   });
@@ -17993,7 +18024,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.464</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.465</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.

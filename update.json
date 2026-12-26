@@ -1,8 +1,8 @@
 {
- "version": "1.464",
+ "version": "1.465",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.464/Munshi-1.464.exe",
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.465/Munshi-1.465.exe",
  "size": 15162880,
- "notes": "1.464: Company Profile & Business Type drill-down UI (Wholesale, Retail, Rental, Investment, Service, Manufacturer) with adaptive Books menus on both Phone and PC.",
+ "notes": "1.465: Company Profile Maintains drill-down picker and Show all menus toggle fix.",
  "sha256": "49475efd6a2630feb984a200fd627ce9473416c7de3fd4b252463ef5460088ae"
 }
