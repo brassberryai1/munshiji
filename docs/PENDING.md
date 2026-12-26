@@ -118,6 +118,17 @@ Low - cleanup
 - [ ] **Check the BRS card against two real bank statements** (an SBI and an HDFC CSV or PDF) - only the demo statement `src/dummybooks/statement-sample-traders.csv` has been run here; the two real CSVs the handoff guide names were not available in this session.
 - [ ] **Run the BRS match against a real Tally company** - pass 4 of the four passes was not possible here (no live Tally); everything was checked against `src/dummybooks/mock-tally.py`.
 
+## Previous year from Tally itself (owner said "Karo", 26 Dec 2026)
+
+Today `SALES_MONTHLY_PREV` (`src/prevyear.go`) is only inferred from vouchers that happen to be in the current sync (`prevYearSalesMonthly`), so the year-on-year tooltip is thin or empty. The fix is to ask Tally for the previous year instead of hoping it arrives.
+
+- **Where:** in `runSync` (`src/main.go`), after the main collection (`got` map, `vchRows := got["Day Book"]`, around line 1256) and **before** the `inRange` filter that drops out-of-period rows. `FROM_DATE`/`TO_DATE` are globals; `dayBookRoute()` reads them, so the extra request can reuse the same route with the window swapped and restored.
+- **What to ask:** the 12 months before `FROM_DATE` (`prevYearWindow` already computes the bounds). One request if the route accepts a range, otherwise month by month (12 requests) - **not** the day-by-day path, which would be ~365 requests and make every sync slow. The extra request must be skippable: skip it when the sync is a quick refresh and the last previous-year answer is less than a day old (keep it in the cache file with its own date), and never let it fail the sync - a failed extra request leaves the screen saying "Tally did not send the previous year".
+- **What to store:** a new `PREV_YEAR` struct (not inside `hisab-data`'s existing keys - add one new key `prev_year` with `from`, `to`, `source` ("tally" or "sync"), `asked`, `note`, and `months: [{month, sales, cash_in, cash_out, bank_in, bank_out, purchase, expense, profit}]`). Profit per month = sales - purchase - expense, with the same expense heads the P&L screen already uses, and the same "Tally did not send it" rule when a head is missing.
+- **What to feed:** `sales_monthly_prev` (replacing the inference when `source == "tally"`), a cash/bank previous-year series, and the profit trend's previous-year series. Every screen that shows a previous-year figure must say which source it came from when it is the thinner one, and must say "not in Tally's reply" for a month Tally left out. No month is ever estimated.
+- **Tests:** `src/prevyear_test.go` - aggregation from a set of previous-year rows (sales, cash, bank, purchase, expense, profit), a month Tally did not send staying out, a failed extra request leaving `asked:false` and a note, and the existing `prevYearSalesMonthly` behaviour kept as the fallback. Plus a test that the extra rows never enter the current period's totals (the `inRange` filter still runs after them).
+- **Not in it:** reading a second company or a different financial year than the one before the sync period.
+
 ## Hark app review, 25 Dec 2026 (owner said add to the list)
 Gaps found by reading the code after 1.421. "(same as ...)" means it is already listed above; do it from there.
 
