@@ -1531,7 +1531,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.465 -->
+<!-- BUILD:1.466 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1937,7 +1937,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.465";                       // is page ka apna build
+var BUILD = "1.466";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -8944,19 +8944,25 @@ function coProfileNow(){
     estYear: (saved && saved.estYear) || "2018",
     maintains: (saved && saved.maintains) || def.maintains,
     showAll: !!(saved && saved.showAll),
-    features: features
+    features: features,
+    customBooks: (saved && saved.customBooks) ? saved.customBooks : null
   };
 }
 function coProfileSave(patch){
   var all = coProfileAll(), k = coProfileKey();
   var cur = coProfileNow();
   var next = Object.assign({}, cur, patch || {});
-  all[k] = { typeId: next.typeId, estYear: next.estYear, maintains: next.maintains, showAll: !!next.showAll, features: next.features };
+  all[k] = {
+    typeId: next.typeId,
+    estYear: next.estYear,
+    maintains: next.maintains,
+    showAll: !!next.showAll,
+    features: next.features,
+    customBooks: (patch && patch.customBooks !== undefined) ? patch.customBooks : cur.customBooks
+  };
   try{ localStorage.setItem("munimji_co_profiles", JSON.stringify(all)); }catch(e){}
 }
-function coProfileAllowBook(id){
-  var cp = coProfileNow();
-  if(cp.showAll) return true;
+function coProfileAllowBookDefault(cp, id){
   if(id === "sales" || id === "purch"){
     if(cp.typeId === "rental" || cp.typeId === "investment") return !!cp.features.sales;
     return cp.features.sales !== false;
@@ -8970,6 +8976,64 @@ function coProfileAllowBook(id){
     return !!cp.features.transporters;
   }
   return true;
+}
+function coProfileAllowBook(id){
+  var cp = coProfileNow();
+  if(cp.showAll) return true;
+  if(cp.customBooks && Object.prototype.hasOwnProperty.call(cp.customBooks, id)){
+    return !!cp.customBooks[id];
+  }
+  return coProfileAllowBookDefault(cp, id);
+}
+var CO_PHONE_MENUS = [
+  { id: "day",          name: "Day Book",        sub: "Daily vouchers & entries" },
+  { id: "sales",        name: "Sales Book",      sub: "Sales invoices & register" },
+  { id: "purch",        name: "Purchase Book",   sub: "Purchase bills & register" },
+  { id: "bank",         name: "Cash & Bank",     sub: "Receipts, payments & bank balances" },
+  { id: "stock",        name: "Stock Items",     sub: "Inventory items & closing qty" },
+  { id: "party",        name: "Parties",         sub: "Party balances, outstanding & reminders" },
+  { id: "ledger",       name: "Ledger",          sub: "Account groups & statements" },
+  { id: "transporters", name: "Transporters",    sub: "Transport & L.R. directory" },
+  { id: "types",        name: "Voucher Types",   sub: "All custom & standard voucher types" }
+];
+function openMenuVisibilityPicker(){
+  NAV_ACTIVE = "profile";
+  push("Select Visible Menus", function(){
+    var cp = coProfileNow();
+    var h = '<div class="blk"><div class="ref-co">' + esc(cp.typeLabel) + '</div>'
+      + '<div class="ref-sync">Choose which menus appear in Books for this company</div></div>';
+    h += '<div class="ref-list">';
+    CO_PHONE_MENUS.forEach(function(m){
+      var isOn = (cp.customBooks && Object.prototype.hasOwnProperty.call(cp.customBooks, m.id))
+        ? !!cp.customBooks[m.id]
+        : coProfileAllowBookDefault(cp, m.id);
+      h += '<div class="ref-row mvrow" data-mid="' + esc(m.id) + '" style="cursor:pointer">'
+        + '<div class="rn"><b>' + esc(m.name) + '</b><div class="rh">' + esc(m.sub) + '</div></div>'
+        + '<span class="pill-btn" style="padding:4px 12px;border-radius:999px;font-size:.75rem;font-weight:700;background:' + (isOn ? 'var(--accent)' : 'var(--fill)') + ';color:' + (isOn ? '#fff' : 'var(--muted)') + '">' + (isOn ? 'ON' : 'OFF') + '</span>'
+        + '</div>';
+    });
+    h += '</div>';
+    h += '<div style="margin-top:12px"><button type="button" id="mvResetBtn" class="btn" style="width:100%;padding:11px;border-radius:12px;font-weight:700">Reset to ' + esc(cp.typeShort) + ' Defaults</button></div>';
+    setTimeout(function(){
+      document.querySelectorAll('.mvrow[data-mid]').forEach(function(el){
+        el.onclick = function(){
+          var id = el.getAttribute("data-mid");
+          var cur = coProfileNow();
+          var map = Object.assign({}, cur.customBooks || {});
+          var wasOn = Object.prototype.hasOwnProperty.call(map, id) ? !!map[id] : coProfileAllowBookDefault(cur, id);
+          map[id] = !wasOn;
+          coProfileSave({ customBooks: map, showAll: false });
+          draw(true);
+        };
+      });
+      var rb = document.getElementById("mvResetBtn");
+      if(rb) rb.onclick = function(){
+        coProfileSave({ customBooks: null, showAll: false });
+        draw(true);
+      };
+    }, 0);
+    return h;
+  });
 }
 function openMaintainsPicker(){
   NAV_ACTIVE = "profile";
@@ -9005,6 +9069,7 @@ function openCompanyProfile(){
   push("Company Profile", function(){
     var cp = coProfileNow(), detDef = coBizDef(cp.detected);
     var yrs = Math.max(0, new Date().getFullYear() - (parseInt(cp.estYear, 10) || new Date().getFullYear()));
+    var onCnt = CO_PHONE_MENUS.filter(function(m){ return coProfileAllowBook(m.id); }).length;
     var h = '<div class="blk">'
       + '<div class="ref-co">' + esc((D && D.company) || "Active Company") + '</div>'
       + '<div class="ref-sync">' + (cp.isSaved ? 'Profile saved' : ('Auto-detected: ' + esc(detDef.name))) + ' · ' + esc(cp.maintains) + '</div>'
@@ -9018,9 +9083,10 @@ function openCompanyProfile(){
     h += '<div class="section-h">Menu visibility</div><div class="ref-list">'
       + '<div class="ref-row" id="coShowAllRow" style="cursor:pointer">'
         + '<div class="ri">&#128065;</div>'
-        + '<div class="rn">Show all menus<div class="rh">' + esc(cp.showAll ? "Showing all books (override ON)" : "Showing only menus for " + cp.typeShort) + '</div></div>'
+        + '<div class="rn">Show all menus<div class="rh">' + esc(cp.showAll ? "Showing all books (override ON)" : "Showing only selected menus") + '</div></div>'
         + '<span class="pill-btn" style="padding:4px 12px;border-radius:999px;font-size:.75rem;font-weight:700;background:' + (cp.showAll ? 'var(--accent)' : 'var(--fill)') + ';color:' + (cp.showAll ? '#fff' : 'var(--muted)') + '">' + (cp.showAll ? 'ON' : 'OFF') + '</span>'
       + '</div>'
+      + refRow("&#9776;", "Select visible menus", onCnt + " of " + CO_PHONE_MENUS.length + " menus enabled", "", openMenuVisibilityPicker)
       + '</div>';
     setTimeout(function(){
       var yi = document.getElementById("cpYearIn");
@@ -9102,7 +9168,7 @@ function openBusinessTypeSetup(typeId){
       var btn = document.getElementById("btApplyBtn");
       if(btn){
         btn.onclick = function(){
-          coProfileSave({ typeId: typeId, maintains: def.maintains, showAll: false, features: draft });
+          coProfileSave({ typeId: typeId, maintains: def.maintains, showAll: false, features: draft, customBooks: null });
           stack.length = 0;
           openCompanyProfile();
         };
@@ -18024,7 +18090,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.465</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.466</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.

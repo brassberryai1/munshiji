@@ -1,8 +1,8 @@
 {
- "version": "1.465",
+ "version": "1.466",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.465/Munshi-1.465.exe",
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.466/Munshi-1.466.exe",
  "size": 15162880,
- "notes": "1.465: Company Profile Maintains drill-down picker and Show all menus toggle fix.",
+ "notes": "1.466: Adds Select Visible Menus drill-down so you can individually pick which Books/menus appear per company on Phone and PC.",
  "sha256": "49475efd6a2630feb984a200fd627ce9473416c7de3fd4b252463ef5460088ae"
 }
