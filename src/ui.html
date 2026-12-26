@@ -3204,6 +3204,113 @@ function yoyRows(prev, thisSales, thisCash){
   return out;
 }
 </script>
+<script id="cfrat-js">
+/* ---- 1.441: cash flow aur ratios. Pure hisaab, PC aur phone par ek jaisa.
+   Jahan Tally ne figure nahi bheja, wahan value null rehti hai aur note batata
+   hai kya nahi mila - 0 nahi dikhaya jaata. ---- */
+function cfInr(n){
+  var neg = n < 0, v = Math.abs(Number(n) || 0);
+  var s = v.toFixed(2).split("."), w = s[0], last3 = w.slice(-3), rest = w.slice(0, -3);
+  if(rest) last3 = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ",") + "," + last3;
+  return (neg ? "-" : "") + "\u20b9" + last3 + "." + s[1];
+}
+function cfMonthRows(vs){
+  var map = {};
+  (vs || []).forEach(function(v){
+    var d = String((v && v.date_iso) || "").slice(0, 7);
+    if(!d) return;
+    var t = String((v && v.type) || "").toLowerCase();
+    var kind = t.indexOf("receipt") >= 0 ? "in" : (t.indexOf("payment") >= 0 ? "out" : "");
+    if(!kind) return;
+    if(!map[d]) map[d] = {ym: d, in: 0, out: 0};
+    map[d][kind] += Math.abs(yoyNum(v.amount));
+  });
+  return Object.keys(map).sort().map(function(k){
+    var mi = parseInt(k.slice(5, 7), 10) - 1;
+    var label = (mi >= 0 && mi < 12) ? (YOY_MONTHS[mi] + " " + k.slice(0, 4)) : k;
+    return {ym: k, month: label, in: map[k].in, out: map[k].out, net: map[k].in - map[k].out};
+  });
+}
+function cfTotals(rows){
+  var t = {in: 0, out: 0, net: 0};
+  (rows || []).forEach(function(r){ t.in += r.in; t.out += r.out; });
+  t.net = t.in - t.out;
+  return t;
+}
+/* ratioRows: dash = dashboard (PC) ya synced book (phone). Dono jagah wahi
+   keys: debtors (number ya {total}), creditors, cash_bank[], stock[], pnl,
+   sales_monthly[], purchases_monthly[]. */
+function cfNumOf(x){
+  if(x === null || x === undefined) return null;
+  if(typeof x === "object") return (x.total !== undefined) ? yoyNum(x.total) : null;
+  var n = Number(x);
+  return isFinite(n) ? n : null;
+}
+function cfSumList(list){
+  if(!list || !list.length) return null;
+  var t = 0, seen = false;
+  list.forEach(function(x){ if(x && x.amount !== undefined){ t += yoyNum(x.amount); seen = true; } });
+  return seen ? t : null;
+}
+function ratioRows(dash){
+  dash = dash || {};
+  var out = [];
+  var debt = cfNumOf(dash.debtors);
+  var cred = cfNumOf(dash.creditors);
+  var cash = cfSumList(dash.cash_bank);
+  var stock = null;
+  if(dash.stock && dash.stock.length){
+    stock = 0;
+    dash.stock.forEach(function(x){ stock += yoyNum(x && (x.value !== undefined ? x.value : x.amount)); });
+  }
+  var pnl = dash.pnl || {};
+  var sales = null, purch = null;
+  (pnl.income || []).forEach(function(x){ if(String(x.name||"").toLowerCase().indexOf("sales") >= 0) sales = (sales||0) + yoyNum(x.amount); });
+  (pnl.expense || []).forEach(function(x){ if(String(x.name||"").toLowerCase().indexOf("purchase") >= 0) purch = (purch||0) + yoyNum(x.amount); });
+  if(sales === null) sales = cfSumList(dash.sales_monthly);
+  if(purch === null) purch = cfSumList(dash.purchases_monthly);
+  var net = (typeof pnl.net_profit === "number") ? pnl.net_profit : null;
+  function push(name, value, what, note){ out.push({name: name, value: value, what: what, note: note || ""}); }
+  /* Cash aur bank ka balance credit (overdrawn) ho to wo asset nahi, dena hai -
+     isliye usse current liabilities me ginte hain, warna ratio jhoot bolta hai. */
+  /* Har account alag: jo debit (paisa hamare paas) wo asset, jo credit
+     (overdrawn) wo dena. Net karne se Cash 53,000 aur Bank -10,70,000 ek saath
+     mit jaate the, jo galat tha. */
+  var cashPos = 0, cashNeg = 0, cashSeen = false;
+  (dash.cash_bank || []).forEach(function(a){
+    var v = yoyNum(a && a.amount);
+    cashSeen = true;
+    if(v > 0) cashPos += v; else cashNeg += -v;
+  });
+  if(!cashSeen){ cashPos = 0; cashNeg = 0; }
+  var ca = (debt !== null && cash !== null && stock !== null) ? debt + cashPos + stock : null;
+  var cl = (cred !== null && cash !== null) ? cred + cashNeg : null;
+  var overdrawn = cashNeg > 0 ? ("Cash and bank is overdrawn by " + cfInr(cashNeg) + ", so that is counted with what you owe.") : "";
+  push("Current ratio", (ca !== null && cl) ? ca / cl : null, "current assets over current liabilities",
+    (ca === null) ? "Tally did not send debtors, cash and bank, or stock, so this cannot be worked out."
+      : (cl ? overdrawn : "Tally sent neither creditors nor an overdrawn bank."));
+  push("Quick ratio", (debt !== null && cash !== null && cl) ? (debt + cashPos) / cl : null, "debtors and cash over current liabilities",
+    (debt === null || cash === null) ? "Tally did not send debtors or cash and bank." : (cl ? overdrawn : "Tally sent neither creditors nor an overdrawn bank."));
+  push("Debtors days", (debt !== null && sales) ? (debt / sales) * 365 : null, "how long the money takes to come in",
+    (debt === null) ? "Tally did not send the debtors figure." : (sales ? "" : "Tally sent no sales, so days cannot be worked out."));
+  push("Creditors days", (cred !== null && purch) ? (cred / purch) * 365 : null, "how long you take to pay",
+    (cred === null) ? "Tally did not send the creditors figure." : (purch ? "" : "Tally sent no purchases, so days cannot be worked out."));
+  push("Gross margin", (sales && purch !== null) ? ((sales - purch) / sales) * 100 : null, "sales less purchases, as a share of sales",
+    (sales ? "" : "Tally sent no sales."));
+  push("Net margin", (net !== null && sales) ? (net / sales) * 100 : null, "profit as a share of sales",
+    (net === null) ? "Tally did not send the profit figure." : (sales ? "" : "Tally sent no sales."));
+  push("Stock turnover", (stock && purch !== null) ? purch / stock : null, "purchases over stock on hand",
+    (stock === null) ? "Tally did not send the stock value." : (stock ? "" : "Stock on hand is nil, so turnover cannot be worked out."));
+  return out;
+}
+function cfRatioText(r){
+  if(r.value === null || r.value === undefined) return "";
+  var v = r.value;
+  if(r.name === "Debtors days" || r.name === "Creditors days") return Math.round(v) + " days";
+  if(r.name === "Gross margin" || r.name === "Net margin") return (Math.round(v * 10) / 10).toFixed(1) + "%";
+  return (Math.round(v * 100) / 100).toFixed(2);
+}
+</script>
 </head>
 <body>
 <div id="lockScr"></div>
@@ -3313,6 +3420,16 @@ function yoyRows(prev, thisSales, thisCash){
         <button class="btn ghost small" id="dashReload">Refresh</button>
         <button class="btn small" id="dashSync">Sync now</button>
       </div>
+    </div>
+    <div class="card" id="cfCard" style="margin-bottom:14px">
+      <div style="font-weight:600">Cash flow</div>
+      <div class="muted" style="font-size:12.5px;margin-top:2px">Money in and out, month by month, from your receipts and payments - with last year's same months underneath.</div>
+      <div id="cfBody" style="margin-top:12px"></div>
+    </div>
+    <div class="card" id="ratiosCard" style="margin-bottom:14px">
+      <div style="font-weight:600">Ratios</div>
+      <div class="muted" style="font-size:12.5px;margin-top:2px">Current and quick ratio, debtors and creditors days, margins and stock turnover, worked out from the figures Tally sent.</div>
+      <div id="ratiosBody" style="margin-top:12px"></div>
     </div>
     <div class="card" id="yoyCard" style="margin-bottom:14px">
       <div style="font-weight:600">Last year, from Tally</div>
@@ -13862,6 +13979,8 @@ async function loadDash(){
   if(!r || r.error || !r.dash || !r.dash.books){ DASH = null; paintEmpty(r && r.error ? r.error : ""); return; }
   DASH = r;
   try{ paintYoY(); }catch(e){}
+  try{ paintCashFlow(); }catch(e){}
+  try{ paintRatios(); }catch(e){}
   $("#dashEmpty").style.display = "none";
   fillMonthSelect("#dashMonth", dashMonthKey());
   paintTiles(); paintCF(); paintBookTabs(); paintBalGroups();
@@ -16328,6 +16447,71 @@ function paintYoY(){
     if(y.note) h += '<div class="muted" style="font-size:12px;margin-top:4px">' + yoyEsc(y.note) + '</div>';
     el.innerHTML = h;
   });
+}
+
+/* ---- 1.441: PC ke do card - Cash flow aur Ratios. ---- */
+var CF_VS = null;
+function cfVouchers(){
+  if(CF_VS) return Promise.resolve(CF_VS);
+  return fetch("/api/vouchers?lines=1", {cache: "no-store"}).then(function(r){ return r.json(); })
+    .then(function(j){ CF_VS = (j && j.vouchers) || []; return CF_VS; })
+    .catch(function(){ CF_VS = []; return []; });
+}
+function paintCashFlow(){
+  var el = document.getElementById("cfBody");
+  if(!el) return;
+  cfVouchers().then(function(vs){
+    var rows = cfMonthRows(vs);
+    var h = "";
+    if(!rows.length){
+      h += '<div class="muted" style="font-size:12.5px">Tally sent no receipt or payment vouchers in this sync, so there is no cash flow to add up. This is not zero: those vouchers were not in what Tally returned.</div>';
+    } else {
+      var t = cfTotals(rows);
+      h += '<table style="width:100%;border-collapse:collapse;font-size:12.8px"><tr style="text-align:right;color:#666">'
+        + '<th style="text-align:left;padding:6px 8px">Month</th><th style="padding:6px 8px">Money in</th><th style="padding:6px 8px">Money out</th><th style="padding:6px 8px">Net</th></tr>';
+      rows.forEach(function(r){
+        h += '<tr style="border-top:1px solid #eee;text-align:right"><td style="text-align:left;padding:6px 8px">' + yoyEsc(r.month) + '</td>'
+          + '<td style="padding:6px 8px">' + yoyEsc(inr(r.in)) + '</td><td style="padding:6px 8px">' + yoyEsc(inr(r.out)) + '</td>'
+          + '<td style="padding:6px 8px">' + yoyEsc(inr(r.net)) + '</td></tr>';
+      });
+      h += '<tr style="border-top:2px solid #ddd;text-align:right;font-weight:600"><td style="text-align:left;padding:6px 8px">Total</td>'
+        + '<td style="padding:6px 8px">' + yoyEsc(inr(t.in)) + '</td><td style="padding:6px 8px">' + yoyEsc(inr(t.out)) + '</td>'
+        + '<td style="padding:6px 8px">' + yoyEsc(inr(t.net)) + '</td></tr></table>';
+    }
+    var prev = (DASH && DASH.prev_year) || null;
+    if(prev && prev.months && prev.months.length){
+      var pi = 0, po = 0;
+      prev.months.forEach(function(m){ pi += yoyNum(m.cash_in); po += yoyNum(m.cash_out); });
+      h += '<div class="muted" style="font-size:12.5px;margin-top:8px">Last year, same months, from Tally: money in ' + yoyEsc(inr(pi)) + ', out ' + yoyEsc(inr(po)) + ' (net ' + yoyEsc(inr(pi - po)) + ').</div>';
+    }
+    if((DASH && DASH.cash_bank || []).length){
+      h += '<div class="muted" style="font-size:12.5px;margin-top:6px">Cash and bank now: ';
+      var bits = [];
+      DASH.cash_bank.forEach(function(a){ bits.push(yoyEsc(a.name) + " " + yoyEsc(inr(yoyNum(a.amount)))); });
+      h += bits.join(" &middot; ") + '.</div>';
+    }
+    h += '<div class="muted" style="font-size:12px;margin-top:6px">This is a cash flow from your own receipts and payments. A full fund flow statement needs Tally\'s balance sheet for two dates; it is not built and nothing here stands in for it.</div>';
+    el.innerHTML = h;
+  });
+}
+function paintRatios(){
+  var el = document.getElementById("ratiosBody");
+  if(!el) return;
+  if(typeof DASH === "undefined" || !DASH){
+    el.innerHTML = '<div class="muted" style="font-size:12.5px">Load the Dashboard first - the ratios are worked out from the same figures.</div>';
+    return;
+  }
+  var rows = ratioRows(DASH);
+  var h = '<table style="width:100%;border-collapse:collapse;font-size:12.8px"><tr style="text-align:right;color:#666">'
+    + '<th style="text-align:left;padding:6px 8px">Ratio</th><th style="padding:6px 8px">Value</th><th style="text-align:left;padding:6px 8px">What it is</th></tr>';
+  rows.forEach(function(r){
+    var v = cfRatioText(r);
+    h += '<tr style="border-top:1px solid #eee;text-align:right"><td style="text-align:left;padding:6px 8px">' + yoyEsc(r.name) + '</td>'
+      + '<td style="padding:6px 8px">' + (v ? yoyEsc(v) : '<span class="muted">not worked out</span>') + '</td>'
+      + '<td style="text-align:left;padding:6px 8px" class="muted">' + yoyEsc(r.what) + (r.note ? " - " + yoyEsc(r.note) : "") + '</td></tr>';
+  });
+  h += '</table><div class="muted" style="font-size:12px;margin-top:8px">Worked out from the figures Tally sent: debtors, creditors, cash and bank, stock, and the profit and loss. Where one of them was not sent, the ratio is left blank and the reason is written next to it.</div>';
+  el.innerHTML = h;
 }
 
 // ---------- boot ----------

@@ -136,6 +136,11 @@ Today `SALES_MONTHLY_PREV` (`src/prevyear.go`) is only inferred from vouchers th
 - **Tests:** `src/prevyear_test.go` - aggregation from a set of previous-year rows (sales, cash, bank, purchase, expense, profit), a month Tally did not send staying out, a failed extra request leaving `asked:false` and a note, and the existing `prevYearSalesMonthly` behaviour kept as the fallback. Plus a test that the extra rows never enter the current period's totals (the `inRange` filter still runs after them).
 - **Not in it:** reading a second company or a different financial year than the one before the sync period.
 
+## Cash flow and ratios on the PC - DONE in 1.441 (owner said "Karo", 26 Dec 2026)
+- [x] **Cash flow card on the Dashboard** (`#cfCard`): money in and out month by month from receipts and payments, with a total, cash and bank now, last year's same months from the previous-year reply, and the honest line that a full fund-flow statement needs two balance sheets and is not built. The phone's Cash & Fund Flow screen already did this; the PC had no such report.
+- [x] **Ratios card on the Dashboard** (`#ratiosCard`) and a **Ratios screen on the phone** (Reports > Financial Statements > Ratios): current ratio, quick ratio, debtors days, creditors days, gross margin, net margin and stock turnover, worked out from the figures Tally sent. Cash and bank is split per account - a debit balance is an asset, an overdrawn account is counted with what you owe - and the row says when that happened. A ratio whose inputs Tally did not send is left blank with the reason next to it, never shown as zero.
+- Shared JS `cfMonthRows`, `cfTotals`, `ratioRows`, `cfRatioText`, `cfInr` is identical on both pages; `src/cfrat_drift_test.go` runs both copies over the same receipts/payments and the same dashboard figures and requires identical output (including the overdrawn case and the empty-dashboard case).
+
 ## Hark app review, 25 Dec 2026 (owner said add to the list)
 Gaps found by reading the code after 1.421. "(same as ...)" means it is already listed above; do it from there.
 

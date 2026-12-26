@@ -1,8 +1,8 @@
 {
- "version": "1.440",
+ "version": "1.441",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.440/Munshi-1.440.exe",
- "sha256": "90ddd616110584389ed2cde77e9483a3000eec405688bb19201a115c86fb3d6b",
- "size": 15045632,
- "notes": "1.440: the previous year read from Tally itself. During a sync the app now asks Tally for the 12 months before the sync period (one extra request, cached for a day) instead of hoping those vouchers arrive, and shows the comparison in three places: a new 'Last year, from Tally' card on the Dashboard with sales last year vs this year and the change, cash & bank in/out for both years, and last year's profit; and the same screen on the phone under Reports > Financial Statements. A month Tally did not send is named as 'not in this sync' or 'Tally did not send it', never shown as a zero. The profit column stays empty when the reply carries no ledger groups, and says why."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.441/Munshi-1.441.exe",
+ "sha256": "35a0f2069a7ed279b925ef7a3e4d5d1c65e5674ec30f655e95f21a703d8e07e1",
+ "size": 15064064,
+ "notes": "1.441: Cash flow and Ratios on the PC. Dashboard gets two new cards. Cash flow: money in and out month by month from your receipts and payments, with a total, cash and bank now, and last year's same months from the previous-year reply. Ratios: current and quick ratio, debtors and creditors days, gross and net margin, stock turnover - worked out from the figures Tally sent, with cash and bank split per account so an overdrawn bank counts as money owed, and a blank plus a reason wherever Tally did not send an input. The phone gets the same Ratios screen under Reports > Financial Statements. Nothing is written to Tally."
 }

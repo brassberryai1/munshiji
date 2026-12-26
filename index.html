@@ -1394,6 +1394,113 @@ function yoyRows(prev, thisSales, thisCash){
   return out;
 }
 </script>
+<script id="cfrat-js">
+/* ---- 1.441: cash flow aur ratios. Pure hisaab, PC aur phone par ek jaisa.
+   Jahan Tally ne figure nahi bheja, wahan value null rehti hai aur note batata
+   hai kya nahi mila - 0 nahi dikhaya jaata. ---- */
+function cfInr(n){
+  var neg = n < 0, v = Math.abs(Number(n) || 0);
+  var s = v.toFixed(2).split("."), w = s[0], last3 = w.slice(-3), rest = w.slice(0, -3);
+  if(rest) last3 = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ",") + "," + last3;
+  return (neg ? "-" : "") + "\u20b9" + last3 + "." + s[1];
+}
+function cfMonthRows(vs){
+  var map = {};
+  (vs || []).forEach(function(v){
+    var d = String((v && v.date_iso) || "").slice(0, 7);
+    if(!d) return;
+    var t = String((v && v.type) || "").toLowerCase();
+    var kind = t.indexOf("receipt") >= 0 ? "in" : (t.indexOf("payment") >= 0 ? "out" : "");
+    if(!kind) return;
+    if(!map[d]) map[d] = {ym: d, in: 0, out: 0};
+    map[d][kind] += Math.abs(yoyNum(v.amount));
+  });
+  return Object.keys(map).sort().map(function(k){
+    var mi = parseInt(k.slice(5, 7), 10) - 1;
+    var label = (mi >= 0 && mi < 12) ? (YOY_MONTHS[mi] + " " + k.slice(0, 4)) : k;
+    return {ym: k, month: label, in: map[k].in, out: map[k].out, net: map[k].in - map[k].out};
+  });
+}
+function cfTotals(rows){
+  var t = {in: 0, out: 0, net: 0};
+  (rows || []).forEach(function(r){ t.in += r.in; t.out += r.out; });
+  t.net = t.in - t.out;
+  return t;
+}
+/* ratioRows: dash = dashboard (PC) ya synced book (phone). Dono jagah wahi
+   keys: debtors (number ya {total}), creditors, cash_bank[], stock[], pnl,
+   sales_monthly[], purchases_monthly[]. */
+function cfNumOf(x){
+  if(x === null || x === undefined) return null;
+  if(typeof x === "object") return (x.total !== undefined) ? yoyNum(x.total) : null;
+  var n = Number(x);
+  return isFinite(n) ? n : null;
+}
+function cfSumList(list){
+  if(!list || !list.length) return null;
+  var t = 0, seen = false;
+  list.forEach(function(x){ if(x && x.amount !== undefined){ t += yoyNum(x.amount); seen = true; } });
+  return seen ? t : null;
+}
+function ratioRows(dash){
+  dash = dash || {};
+  var out = [];
+  var debt = cfNumOf(dash.debtors);
+  var cred = cfNumOf(dash.creditors);
+  var cash = cfSumList(dash.cash_bank);
+  var stock = null;
+  if(dash.stock && dash.stock.length){
+    stock = 0;
+    dash.stock.forEach(function(x){ stock += yoyNum(x && (x.value !== undefined ? x.value : x.amount)); });
+  }
+  var pnl = dash.pnl || {};
+  var sales = null, purch = null;
+  (pnl.income || []).forEach(function(x){ if(String(x.name||"").toLowerCase().indexOf("sales") >= 0) sales = (sales||0) + yoyNum(x.amount); });
+  (pnl.expense || []).forEach(function(x){ if(String(x.name||"").toLowerCase().indexOf("purchase") >= 0) purch = (purch||0) + yoyNum(x.amount); });
+  if(sales === null) sales = cfSumList(dash.sales_monthly);
+  if(purch === null) purch = cfSumList(dash.purchases_monthly);
+  var net = (typeof pnl.net_profit === "number") ? pnl.net_profit : null;
+  function push(name, value, what, note){ out.push({name: name, value: value, what: what, note: note || ""}); }
+  /* Cash aur bank ka balance credit (overdrawn) ho to wo asset nahi, dena hai -
+     isliye usse current liabilities me ginte hain, warna ratio jhoot bolta hai. */
+  /* Har account alag: jo debit (paisa hamare paas) wo asset, jo credit
+     (overdrawn) wo dena. Net karne se Cash 53,000 aur Bank -10,70,000 ek saath
+     mit jaate the, jo galat tha. */
+  var cashPos = 0, cashNeg = 0, cashSeen = false;
+  (dash.cash_bank || []).forEach(function(a){
+    var v = yoyNum(a && a.amount);
+    cashSeen = true;
+    if(v > 0) cashPos += v; else cashNeg += -v;
+  });
+  if(!cashSeen){ cashPos = 0; cashNeg = 0; }
+  var ca = (debt !== null && cash !== null && stock !== null) ? debt + cashPos + stock : null;
+  var cl = (cred !== null && cash !== null) ? cred + cashNeg : null;
+  var overdrawn = cashNeg > 0 ? ("Cash and bank is overdrawn by " + cfInr(cashNeg) + ", so that is counted with what you owe.") : "";
+  push("Current ratio", (ca !== null && cl) ? ca / cl : null, "current assets over current liabilities",
+    (ca === null) ? "Tally did not send debtors, cash and bank, or stock, so this cannot be worked out."
+      : (cl ? overdrawn : "Tally sent neither creditors nor an overdrawn bank."));
+  push("Quick ratio", (debt !== null && cash !== null && cl) ? (debt + cashPos) / cl : null, "debtors and cash over current liabilities",
+    (debt === null || cash === null) ? "Tally did not send debtors or cash and bank." : (cl ? overdrawn : "Tally sent neither creditors nor an overdrawn bank."));
+  push("Debtors days", (debt !== null && sales) ? (debt / sales) * 365 : null, "how long the money takes to come in",
+    (debt === null) ? "Tally did not send the debtors figure." : (sales ? "" : "Tally sent no sales, so days cannot be worked out."));
+  push("Creditors days", (cred !== null && purch) ? (cred / purch) * 365 : null, "how long you take to pay",
+    (cred === null) ? "Tally did not send the creditors figure." : (purch ? "" : "Tally sent no purchases, so days cannot be worked out."));
+  push("Gross margin", (sales && purch !== null) ? ((sales - purch) / sales) * 100 : null, "sales less purchases, as a share of sales",
+    (sales ? "" : "Tally sent no sales."));
+  push("Net margin", (net !== null && sales) ? (net / sales) * 100 : null, "profit as a share of sales",
+    (net === null) ? "Tally did not send the profit figure." : (sales ? "" : "Tally sent no sales."));
+  push("Stock turnover", (stock && purch !== null) ? purch / stock : null, "purchases over stock on hand",
+    (stock === null) ? "Tally did not send the stock value." : (stock ? "" : "Stock on hand is nil, so turnover cannot be worked out."));
+  return out;
+}
+function cfRatioText(r){
+  if(r.value === null || r.value === undefined) return "";
+  var v = r.value;
+  if(r.name === "Debtors days" || r.name === "Creditors days") return Math.round(v) + " days";
+  if(r.name === "Gross margin" || r.name === "Net margin") return (Math.round(v * 10) / 10).toFixed(1) + "%";
+  return (Math.round(v * 100) / 100).toFixed(2);
+}
+</script>
 </head>
 <body>
 <div id="lockScr"></div>
@@ -1424,7 +1531,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.440 -->
+<!-- BUILD:1.441 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1825,7 +1932,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.440";                       // is page ka apna build
+var BUILD = "1.441";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -8512,6 +8619,8 @@ function reportsIndexRows(){
   add("Financial Statements", "teal", "&#8646;", "Cash & Fund Flow", "Money in and out, month by month, from your receipts and payments", (function(){ var i=0,o=0; (D.vouchers||[]).forEach(function(v){ var k=vKind(v); if(k==="sales"||k==="receipt") i+=nOf(v.amount); else if(k==="purchase"||k==="payment") o+=nOf(v.amount); }); return (i||o) ? "Net " + fmtShort(i-o) : "\u2014"; })(), openCashFlow);
   /* 1.439: pichhla saal Tally se hi - sales, cash & bank, profit. */
   add("Financial Statements", "teal", "&#128198;", "Last year, from Tally", "Sales, cash & bank and profit, month by month", "", openYoY);
+  /* 1.441: ratios - wahi hisaab jo PC par. */
+  add("Financial Statements", "purple", "&#128200;", "Ratios", "Current and quick ratio, days, margins, stock turnover", "", openRatios);
 
   // Books & Registers
   add("Books & Registers", "blue", "&#9636;", "Day Book", "Every voucher Tally sent, newest first", vs.length ? vs.length + " vouchers" : "\u2014", openVouchers);
@@ -9528,6 +9637,21 @@ function openYoY(){
   });
 }
 
+/* ---- 1.441: phone ka Ratios screen. ---- */
+function openRatios(){
+  push("Ratios", function(){
+    var rows = ratioRows(D);
+    var h = '<div class="blk"><h3>Ratios</h3><div class="sub">Worked out from the figures Tally sent: debtors, creditors, cash and bank, stock, and the profit and loss. Where one was not sent, the ratio is left blank and the reason is written next to it.</div></div>';
+    h += '<div class="glass">';
+    rows.forEach(function(r){
+      var v = cfRatioText(r);
+      h += '<div class="plrow"><span>' + esc(r.name) + '<div class="sub">' + esc(r.what) + '</div></span><b>' + (v ? esc(v) : '<span class="sub">not worked out</span>') + '</b></div>';
+      if(r.note) h += '<div class="sub" style="margin:-4px 0 8px">' + esc(r.note) + '</div>';
+    });
+    h += '</div>';
+    return h;
+  });
+}
 function openG2B(){ push("GSTR-2B vs Purchases", g2bPhoneHTML, null, g2bPhoneBind); }
 function openGSTR3B(){
   push("GSTR-3B Summary", function(){
@@ -16704,7 +16828,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.440</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.441</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
