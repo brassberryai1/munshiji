@@ -1531,7 +1531,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.459 -->
+<!-- BUILD:1.460 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1937,7 +1937,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.459";                       // is page ka apna build
+var BUILD = "1.460";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -5608,9 +5608,20 @@ document.addEventListener('click', function(ev){
   var el = ev.target && ev.target.closest ? ev.target.closest('.phbarrow .dbars .dbar') : null;
   if(!el) return;
   var wrap = el.parentNode, row = el.closest('.phbarrow'), cap = row && row.nextElementSibling;
+  var kind = wrap ? wrap.getAttribute('data-kind') : '';
+  var m = el.getAttribute('data-m') || '';
+  /* 1.460 (owner, 26 Dec 2026: "neeche wala baar click able karo"): bar par
+     tap = us mahine ka figure; usi bar par doosra tap us mahine ki report
+     kholta hai (wahi tarika jo baaki charts ka hai). */
+  if(el.classList.contains('on') && kind && m && typeof openMonth === 'function'){
+    openMonth(kind, m);
+    return;
+  }
   if(wrap) Array.prototype.forEach.call(wrap.querySelectorAll('.dbar'), function(b){ b.classList.remove('on'); });
   el.classList.add('on');
-  if(cap && cap.className && String(cap.className).indexOf('phbarcap') >= 0) cap.textContent = el.getAttribute('data-tip') || '';
+  if(cap && cap.className && String(cap.className).indexOf('phbarcap') >= 0){
+    cap.textContent = (el.getAttribute('data-tip') || '') + (kind && m ? ' \u00b7 Tap again to open ' + m : '');
+  }
 });
 /* 1.420: phone 1.172 home ka Cash & Bank trend. atMonths (receipt / payment
    vouchers, mahine ke hisaab se) se, PC ke dashboard Cash & Bank card jaisa. */
@@ -7930,13 +7941,13 @@ function renderHomeAtelier(){
   var headSales = sgHead ? sgHead.amount : netSales;
   var headSalesLabel = sgHead ? sgHead.label : "before GST";
   h += '<div class="at-tile t1" data-atgo="sales"><div class="ic">'+atIcon("sales")+'</div><div class="lb">Sales</div>'
-     + '<div class="vv">'+figTap(headSales, "", headSales < 0)+'</div><div class="ba">'+esc(headSalesLabel)+'</div></div>';
+     + '<div class="vv">'+figTap(headSales, "", headSales < 0)+'</div><div class="ba">'+esc(headSalesLabel)+'</div>' + phTileBars("sales") + '</div>';
   h += '<div class="at-tile t2" data-atgo="recv"><div class="ic">'+atIcon("recv")+'</div><div class="lb">Receivables</div>'
-     + '<div class="vv">'+figTap(nOf(rec.total))+'</div><div class="ba">customers owe you, as in Tally</div></div>';
+     + '<div class="vv">'+figTap(nOf(rec.total))+'</div><div class="ba">customers owe you, as in Tally</div>' + phTileBars("recv") + '</div>';
   h += '<div class="at-tile t3" data-atgo="bank"><div class="ic">'+atIcon("cash")+'</div><div class="lb">Bank and cash</div>'
-     + '<div class="vv">'+figTap(Math.abs(bkSgn), bkSide)+'</div><div class="ba">'+(D.cash_bank||[]).length+' account'+((D.cash_bank||[]).length===1?"":"s")+', as in Tally</div></div>';
+     + '<div class="vv">'+figTap(Math.abs(bkSgn), bkSide)+'</div><div class="ba">'+(D.cash_bank||[]).length+' account'+((D.cash_bank||[]).length===1?"":"s")+', as in Tally</div>' + phTileBars("bank") + '</div>';
   h += '<div class="at-tile t4" data-atgo="pay"><div class="ic">'+atIcon("pay")+'</div><div class="lb">Payables</div>'
-     + '<div class="vv">'+figTap(nOf(pay.total))+'</div><div class="ba">you owe suppliers, as in Tally</div></div>';
+     + '<div class="vv">'+figTap(nOf(pay.total))+'</div><div class="ba">you owe suppliers, as in Tally</div>' + phTileBars("pay") + '</div>';
   /* 1.379: graphite/emerald theme me Bank and cash bada card ban jaata hai,
      neeche 3 hi dibbe bachte the aur ek khaali jagah. Ab chautha dibba:
      Purchases - sirf unhi themes me dikhta hai. */
@@ -7953,8 +7964,8 @@ function renderHomeAtelier(){
   if((D.vouchers || []).length){
     var phS = phMonthSeries("sales"), phP = phMonthSeries("purchase");
     h += '<div class="at-card"><div class="at-ch"><h4>Sales and purchases by month</h4><span>'+phS.length+' months</span></div>'
-      + phBarsBlock("Sales \u00b7 incl. GST", phS, "phBarS")
-      + phBarsBlock("Purchases \u00b7 incl. GST", phP, "phBarP")
+      + phBarsBlock("Sales \u00b7 incl. GST", phS, "phBarS", "sales")
+      + phBarsBlock("Purchases \u00b7 incl. GST", phP, "phBarP", "purchase")
       + '<div class="at-cap">One bar per month of this financial year, incl. GST - the same basis as the Sales and Purchases tiles, from Tally&#8217;s own vouchers. Tap a bar for that month&#8217;s figure.</div></div>';
   }
 
@@ -10262,10 +10273,10 @@ function lmPages(m){
     g.fillStyle="#fff"; g.fillRect(0,0,W,H);
     var info=m.info||[];
     if(dense){
-      var dh = 62 + info.length*19; g.fillStyle="#cfe2fc"; g.fillRect(0,0,W,dh);
-      g.fillStyle="#0b2a55"; g.font="bold 26px Arial"; g.fillText(m.title, M, 34);
-      g.font="17px Arial"; g.fillText(m.sub, M, 56);
-      g.font="15px Arial"; info.forEach(function(t,i){ g.fillText(String(t).slice(0,170), M, 74+i*19); }); y=dh+10; return;
+      var dh = 66 + info.length*20; g.fillStyle="#cfe2fc"; g.fillRect(0,0,W,dh);
+      g.fillStyle="#0b2a55"; g.font="bold 27px Arial"; g.fillText(m.title, M, 35);
+      g.font="18px Arial"; g.fillText(m.sub, M, 58);
+      g.font="16px Arial"; info.forEach(function(t,i){ g.fillText(String(t).slice(0,170), M, 77+i*20); }); y=dh+10; return;
     }
     g.fillStyle="#cfe2fc"; g.fillRect(0,0,W,110);
     var hh=110+info.length*28; g.fillStyle="#cfe2fc"; g.fillRect(0,0,W,hh);
@@ -10282,36 +10293,64 @@ function lmPages(m){
        GST ka column itna chaura ki poora 15-akshar GSTIN normal size par ek hi
        line me aaye, Contact ko baaki jagah, aur naam ko jo bache. Font chhota
        karke number fit karne ki koshish yahan nahi hoti. */
-    if(p.dense && p.head.length === 3){
-      /* GST ka column asli data se napa jaata hai: jo sabse lamba GSTIN is
-         report me hai (aur bold heading "GST"), uski chaudai + dono taraf ki
-         jagah. Isliye koi GSTIN do line me nahi tootta - ek akshar chhota
-         naapna yahi galti thi. */
-      g.font = "11px Arial";
-      var gstMax = g.measureText("GST").width;
-      (p.rows || []).forEach(function(r){
-        var t = String(r[1] == null ? "" : r[1]);
-        if(t) gstMax = Math.max(gstMax, g.measureText(t).width);
+    if(p.dense){
+      /* 1.460 (owner, 26 Dec 2026: "Font bade and space on transport name and
+         phone kam karo jitna chaye utna hi"): har column ki chaudai uske apne
+         asli content se napi jaati hai - GST aur phone bilkul apne sabse lambe
+         text ke barabar (isliye ek bhi GSTIN ya number do line me nahi tootta,
+         katta bhi nahi), aur naam ko baaki poori jagah milti hai, taaki lambe
+         naam ek hi line me aa jayein. Pehle phone ke column me 500px thi aur
+         naam 180 par sika hua tha. */
+      var ds = 16;
+      var need = p.head.map(function(h, i){
+        g.font = "bold " + ds + "px Arial";
+        var mx = g.measureText(String(h)).width;
+        g.font = ds + "px Arial";
+        (p.rows || []).forEach(function(r){
+          var t = String(r[i] == null ? "" : r[i]);
+          if(t) mx = Math.max(mx, g.measureText(t).width);
+        });
+        return Math.ceil(mx) + 14;
       });
-      g.font = "bold 11px Arial";
+      var four = p.head.length === 4;
+      var fixedIdx = four ? [2, 3] : [1, 2];
+      /* phone column: do poore number ek line me, bas. Jis cell me 5-6 number
+         hain wo agli line par jaate hain - ek bhi number tootta nahi. Isi se
+         phone ka column 500 se ~250 par aa jaata hai aur wo jagah naam ko
+         milti hai. */
+      var phoneIdx = four ? 3 : 2;
+      var maxNum = 0;
+      g.font = ds + "px Arial";
       (p.rows || []).forEach(function(r){
-        var t = String(r[1] == null ? "" : r[1]);
-        if(t) gstMax = Math.max(gstMax, g.measureText(t).width);
+        String(r[phoneIdx] == null ? "" : r[phoneIdx]).split(/[,;\/]+/).forEach(function(tok){
+          tok = String(tok).trim();
+          if(tok) maxNum = Math.max(maxNum, g.measureText(tok).width);
+        });
       });
-      g.font = "11px Arial";
-      var gstW = Math.ceil(gstMax + 22);
-      /* 1.457 (owner, 26 Dec 2026: "transport coloum width itna nahi chaye"):
-         naam ka column aam naam ke naap ka, sabse lambe naam ka nahi. Lamba
-         naam pehle chhota hota hai (9px tak), phir do line me tootta hai -
-         aur bachi hui jagah Contact ko milti hai, taaki teen-char number ek
-         hi line me aa jayein. */
-      var widthsList = (p.rows || []).map(function(r){ return g.measureText(String(r[0] == null ? "" : r[0])).width; })
-        .filter(function(x){ return x > 0; }).sort(function(a,b){ return a-b; });
-      var typical = widthsList.length ? widthsList[Math.floor(widthsList.length*0.75)] : 220;
-      var nameW = Math.min(Math.max(180, typical + 22), Math.round(w*0.34));
-      var contactW = w - gstW - nameW;
-      if(contactW < 200){ nameW = Math.max(150, w - gstW - 200); contactW = w - gstW - nameW; }
-      var out = [nameW, gstW, contactW];
+      need[phoneIdx] = Math.ceil(maxNum) * 2 + 24;
+      var fixedSum = fixedIdx.reduce(function(a, i){ return a + need[i]; }, 0);
+      var out = need.slice();
+      /* naam apne content jitna, par 45% se zyada nahi; bachi hui jagah pehle
+         phone ko (teen number ek line me), phir naam ko. */
+      var nameCap = Math.round(w * 0.45);
+      if(four){
+        var destW = Math.min(need[1], Math.max(90, Math.round(w * 0.16)));
+        out[1] = destW;
+        out[0] = Math.min(need[0], nameCap);
+        var used4 = out[0] + destW + fixedSum;
+        if(used4 < w) out[0] += (w - used4);
+      } else {
+        out[0] = Math.min(need[0], nameCap);
+        var used = out[0] + fixedSum;
+        if(used < w){
+          var extra = w - used;
+          var phoneMax = Math.ceil(maxNum) * 3 + 30;
+          var give = Math.min(extra, Math.max(0, phoneMax - out[phoneIdx]));
+          out[phoneIdx] += give;
+          extra -= give;
+          out[0] += extra;
+        }
+      }
       p._w = out;
       return out;
     }
@@ -10323,7 +10362,8 @@ function lmPages(m){
      par dense laga ho wo compact chhapti hai - chhota font, kam row padding -
      taaki 167 transporters 3-4 panno me aa jayein. Har transporter phir bhi
      chhapta hai; koi row hatayi nahi jaati. */
-  var size = dense ? 11 : (two ? 19 : (m.parts[0].head.length > 7 ? 15 : 19)), lh = size + (dense ? 2 : 7);
+  /* 1.460: dense report ka font 11 se 13 - print aur screen par padha jaye. */
+  var size = dense ? 16 : (two ? 19 : (m.parts[0].head.length > 7 ? 15 : 19)), lh = size + (dense ? 2 : 7);
   var pad = dense ? 2 : 8;
   /* 1.457 (owner, 26 Dec 2026: "single line hi hona chaye"): jis hisse par
      nowrap laga ho, wahan ek hi line chhapti hai. Jo text us column me poora
@@ -10351,6 +10391,9 @@ function lmPages(m){
       var w = c.w[i]-14-(i===0 && ind ? Math.max(0, ind-7) : 0), base=(bold?"bold ":"")+size+"px Arial";
       if(!nw) return wrap(v==null?"":v, w);
       var t = String(v==null?"":v);
+      /* 1.460: phone cell me number comma se alag hote hain - unke beech jagah
+         daal do, taaki line wahin tootte aur har number poora rahe. */
+      if(i === c.w.length-1) t = t.replace(/,/g, ", ");
       g.font = base;
       if(g.measureText(t).width <= w){ fonts[i]=base; return [t]; }
       /* GST (doosra column) kabhi chhota ya toota nahi - uska column hi poora
@@ -11147,7 +11190,52 @@ function phMonthSeries(kind){
   });
   return months.map(function(m, i){ return {lab:m.short, cap:m.label, v:vals[i]}; });
 }
-function phBarsBlock(label, items, capId){
+/* 1.460 (owner, 26 Dec 2026: "Sales receivables bank payable per bar chaye"):
+   tile ke andar ka chhota bar. Har bar ek mahina, pichhle 6 mahine jahan tak
+   rakam hai, aur wahi Tally ke vouchers se jo tile ka figure banate hain.
+   Tile ka figure ya uska GST basis nahi badalta - ye sirf uska rukh hai. */
+function phMini(kind){
+  var fy = tdFY(), base = fy.y*12 + 4, vals = [], i;
+  for(i=0;i<12;i++) vals.push(0);
+  vouchersOf(kind, "").forEach(function(v){
+    var d = String(v.date_iso || "").slice(0, 10);
+    if(!d || d < fy.from || d > fy.to) return;
+    var k = (+d.slice(0,4))*12 + (+d.slice(5,7)) - base;
+    if(k >= 0 && k < 12) vals[k] += nOf(v.amount);
+  });
+  var out = [], months = fy.months;
+  for(i=0;i<12;i++) out.push({lab:months[i].label, v:vals[i]});
+  var last = 11; while(last > 0 && !out[last].v) last--;
+  return out.slice(Math.max(0, last-5), last+1);
+}
+function phMiniBars(items, label, net){
+  var max = 0;
+  items.forEach(function(x){ max = Math.max(max, Math.abs(x.v)); });
+  if(!max) return '<div class="at-minilb">'+esc(label)+'</div>';
+  var last = items.length - 1, h = '<div class="at-mini">';
+  items.forEach(function(x, i){
+    var pc = Math.max(6, Math.round(Math.abs(x.v)/max*100));
+    h += '<i class="'+(i===last?'on ':'')+(x.v < 0 && net ? 'neg':'')+'" style="height:'+pc+'%" title="'+esc(x.lab+': '+inr(x.v))+'"></i>';
+  });
+  return h + '</div><div class="at-minilb">'+esc(label)+'</div>';
+}
+/* tile ke hisaab se series: Sales = mahine ki bikri, Receivables = mahine me
+   aaya paisa, Bank and cash = mahine ka net (aaya - gaya), Payables = mahine
+   me diya paisa. Chaaron Tally ke apne vouchers se, koi andaza nahi. */
+function phTileBars(kind){
+  try{
+    if(kind === "sales") return phMiniBars(phMini("sales"), "sales by month", false);
+    if(kind === "recv") return phMiniBars(phMini("receipt"), "received by month", false);
+    if(kind === "pay") return phMiniBars(phMini("payment"), "paid by month", false);
+    if(kind === "bank"){
+      var ins = phMini("receipt"), outs = phMini("payment"), net = [];
+      for(var i=0;i<ins.length;i++) net.push({lab:ins[i].lab, v:ins[i].v - (outs[i] ? outs[i].v : 0)});
+      return phMiniBars(net, "net in / out by month", true);
+    }
+  }catch(e){}
+  return '';
+}
+function phBarsBlock(label, items, capId, kind){
   var max = 0; items.forEach(function(x){ max = Math.max(max, Math.abs(x.v)); });
   var h = '<div class="phbarrow"><div class="phbarl">'+esc(label)+'</div>';
   if(!max) return h + '<div class="dnone">No '+esc(String(label).toLowerCase())+' in this sync.</div></div>';
@@ -11155,10 +11243,10 @@ function phBarsBlock(label, items, capId){
      uska figure neeche; khaali mahine (aage ke) nishaan nahi lete. */
   var last = items.length - 1;
   for(var k = items.length - 1; k >= 0; k--){ if(items[k].v){ last = k; break; } }
-  h += '<div class="dbars" data-cap="'+capId+'" role="img" aria-label="'+esc(label)+' by month">';
+  h += '<div class="dbars" data-cap="'+capId+'" data-kind="'+esc(kind)+'" role="img" aria-label="'+esc(label)+' by month">';
   items.forEach(function(x, i){
     var pc = Math.max(6, Math.round(Math.abs(x.v)/max*100));
-    h += '<i class="dbar'+(i===last?' on':'')+'" data-i="'+i+'" style="height:'+pc+'%" title="'+esc(x.cap)+'" data-tip="'+esc(x.cap + ": " + inr(x.v))+'"></i>';
+    h += '<i class="dbar'+(i===last?' on':'')+'" data-i="'+i+'" data-m="'+esc(x.cap)+'" style="height:'+pc+'%" title="'+esc(x.cap)+'" data-tip="'+esc(x.cap + ": " + inr(x.v))+'"></i>';
   });
   h += '</div></div>';
   h += '<div class="phbarcap" id="'+capId+'">'+esc(items[last].cap + ": " + inr(items[last].v))+'</div>';
@@ -11191,8 +11279,8 @@ function homeDash(){
   /* 1.458: bars - sirf jab sync me voucher hain, warna khaali chart ka koi matlab nahi. */
   if((D.vouchers || []).length){
     h += '<div class="blk"><h3>Sales and purchases by month</h3>'
-      + phBarsBlock("Sales \u00b7 incl. GST", phMonthSeries("sales"), "phBarS")
-      + phBarsBlock("Purchases \u00b7 incl. GST", phMonthSeries("purchase"), "phBarP")
+      + phBarsBlock("Sales \u00b7 incl. GST", phMonthSeries("sales"), "phBarS", "sales")
+      + phBarsBlock("Purchases \u00b7 incl. GST", phMonthSeries("purchase"), "phBarP", "purchase")
       + '<div class="sub" style="margin-top:8px">One bar per month of this financial year, incl. GST - the same basis as the tiles above. Tap a bar for that month\u2019s figure - the bar under your finger goes a shade deeper.</div></div>';
   }
 
@@ -15402,6 +15490,14 @@ try{
     + ".dbars .dbar{flex:1 1 0;min-width:0;display:block;border-radius:3px;background:var(--accent);opacity:.45;transition:opacity .16s ease,filter .16s ease}"
     + ".dbars .dbar.on{opacity:1}"
     + ".phbarcap{font-size:12px;color:var(--muted);margin-top:6px}"
+    /* 1.460 (owner, 26 Dec 2026: "Sales receivables bank payable per bar chaye"):
+       har tile ke andar uske apne figure ka chhota bar. Tile ka tap pehle jaisa
+       chalta rahe, isliye bars sirf dikhte hain (pointer-events:none). */
+    + ".at-mini{display:flex;align-items:flex-end;gap:3px;height:24px;margin-top:9px;pointer-events:none}"
+    + ".at-mini i{flex:1 1 0;min-width:0;display:block;border-radius:2px;background:var(--at-teal);opacity:.45}"
+    + ".at-mini i.on{opacity:1}"
+    + ".at-mini i.neg{background:var(--bad,#d9611b)}"
+    + ".at-minilb{font-size:.58rem;color:var(--muted);margin-top:4px;pointer-events:none}"
     + ".dbar:active,.dbar:hover{filter:brightness(.78) saturate(1.05)}";
   document.head.appendChild(st);
 }catch(e){}
@@ -15694,9 +15790,14 @@ function trVchRows(){
   return out;
 }
 function trListModel(){
+  /* 1.460: plain list bhi do column me (city-wise jaisa), kyunki bada font
+     ek column me paanch page le leta tha. Dono reports ab ek jaisi dikhti hain. */
+  var rows = trListRows(), half = Math.ceil(rows.length / 2);
+  var head = ["Transporter","Destination","GST","Phone"];
   return {title:"Transporters", sub:"Transport list  |  " + String(trLoad().length) + " on this phone",
     info:["From this phone only - no transporter detail is on the PC or in Tally."],
-    parts:[{name:"Transporters", head:["Transporter","Destination","GST","Phone"], rows:trListRows(), foot:null, nowrap:true, dense:true}]};
+    parts:[{name:"Transporters", head:head, rows:rows.slice(0, half), foot:null, nowrap:true, dense:true},
+           {name:"", head:head, rows:rows.slice(half), foot:null, nowrap:true, dense:true}]};
 }
 function trVchModel(){
   return {title:"Transport on vouchers", sub:"Transport details Tally sent  |  " + trToday(),
@@ -17497,7 +17598,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.459</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.460</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
