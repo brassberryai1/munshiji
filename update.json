@@ -1,8 +1,8 @@
 {
- "version": "1.439",
+ "version": "1.440",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.439/Munshi-1.439.exe",
- "sha256": "77692a35b031db115ff2325e380a110612bb2c985b4ad9e1d866a6923ae158c6",
- "size": 15026176,
- "notes": "1.439: phone - bottom bar with the + in the middle in the theme colour (open screen's icon rises in a ring, floating + removed); Transporters search card scrolls up with the list and suggestion chips stay at 2 lines; sync line only on the Dashboard (other screens show logo, company and year); previous year read from Tally itself, cached for a day."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.440/Munshi-1.440.exe",
+ "sha256": "90ddd616110584389ed2cde77e9483a3000eec405688bb19201a115c86fb3d6b",
+ "size": 15045632,
+ "notes": "1.440: the previous year read from Tally itself. During a sync the app now asks Tally for the 12 months before the sync period (one extra request, cached for a day) instead of hoping those vouchers arrive, and shows the comparison in three places: a new 'Last year, from Tally' card on the Dashboard with sales last year vs this year and the change, cash & bank in/out for both years, and last year's profit; and the same screen on the phone under Reports > Financial Statements. A month Tally did not send is named as 'not in this sync' or 'Tally did not send it', never shown as a zero. The profit column stays empty when the reply carries no ledger groups, and says why."
 }

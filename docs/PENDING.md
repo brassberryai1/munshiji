@@ -123,7 +123,9 @@ Low - cleanup
 - [ ] **Check the BRS card against two real bank statements** (an SBI and an HDFC CSV or PDF) - only the demo statement `src/dummybooks/statement-sample-traders.csv` has been run here; the two real CSVs the handoff guide names were not available in this session.
 - [ ] **Run the BRS match against a real Tally company** - pass 4 of the four passes was not possible here (no live Tally); everything was checked against `src/dummybooks/mock-tally.py`.
 
-## Previous year from Tally itself (owner said "Karo", 26 Dec 2026)
+## Previous year from Tally itself - DONE in 1.440 (owner said "Karo", 26 Dec 2026)
+
+**Status:** the extra Tally request, the aggregation, the 24-hour cache and the three screens (sales year-on-year, cash & bank, profit) are in 1.440, on the PC and the phone. `src/prevyear_test.go` and `src/yoy_drift_test.go` run both copies. Checked live on both surfaces against a planted previous-year fixture. Still open: the profit column stays empty until a reply carries the ledger groups with it (the screen says so); reading a second company or a different year is not built.
 
 Today `SALES_MONTHLY_PREV` (`src/prevyear.go`) is only inferred from vouchers that happen to be in the current sync (`prevYearSalesMonthly`), so the year-on-year tooltip is thin or empty. The fix is to ask Tally for the previous year instead of hoping it arrives.
 
