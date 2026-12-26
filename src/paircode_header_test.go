@@ -38,8 +38,19 @@ func TestPhoneKeyTakesCodeInHeader(t *testing.T) {
 	if w := call(want, "", "192.168.1.50"); w.Code != 200 || !strings.Contains(w.Body.String(), "key") {
 		t.Fatalf("header form: status %d, body %s", w.Code, w.Body.String())
 	}
-	if w := call("", want, "192.168.1.51"); w.Code != 200 {
-		t.Fatalf("query form (old cached page): status %d, body %s", w.Code, w.Body.String())
+	// 1.450: the key is handed out once per code, so the second try - by the
+	// old query form or the header - must be refused with the plain reason.
+	if w := call("", want, "192.168.1.51"); w.Code != 409 || !strings.Contains(w.Body.String(), "already been used once") {
+		t.Fatalf("second try with the same code: status %d, body %s", w.Code, w.Body.String())
+	}
+	// A fresh code opens the door again.
+	st.mu.Lock()
+	st.settings.PairCode = genPairCode()
+	st.settings.KeyIssuedFor = ""
+	fresh := st.settings.PairCode
+	st.mu.Unlock()
+	if w := call(fresh, "", "192.168.1.53"); w.Code != 200 {
+		t.Fatalf("fresh code: status %d, body %s", w.Code, w.Body.String())
 	}
 	if w := call("wrongcode12x", "", "192.168.1.52"); w.Code != 403 {
 		t.Fatalf("wrong code in the header gave %d, want 403", w.Code)
