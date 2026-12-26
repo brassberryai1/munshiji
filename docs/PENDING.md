@@ -18,6 +18,7 @@
 - [ ] **Check 1.421 Cash & Bank trend on a real phone** (1.172 home, i.e. non-Atelier themes; tap twice on a month).
 
 **Every AI (Claude, Codex, Gemini, Copilot, Cursor, Hark) reads this first, at the start of every session.**
+Handing work to someone new? `docs/HANDOFF-GUIDE.md` has the eligibility test, the prescribed steps per pending item, and the 4-pass check (demo company `src/dummybooks/mock-tally.py` + `ANSWERS.md`).
 Owner's rule: every screen feature or fix goes to **both PC and phone** in the same release (AGENTS.md section 0).
 Show the owner the "Next up" items and ask which one to do before changing any code (see `AGENTS.md` section 0).
 At the end of a session, update this file in the same push: tick what you finished (with commit + version),
