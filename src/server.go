@@ -83,11 +83,15 @@ type settings struct {
 	Advanced bool `json:"advanced"`
 	// Phone ki chabi: pairing par banti hai, phone ke paas jaati hai.
 	// Phone ki entries isi se lock hoti hain aur upload sign hota hai.
-	SyncKey     string `json:"sync_key"`
-	AutoMinutes int    `json:"auto_minutes"`
-	Days        int    `json:"days"`
-	FromDate    string `json:"from_date"`
-	ToDate      string `json:"to_date"`
+	SyncKey string `json:"sync_key"`
+	// 1.450 (owner's list, item 5): "chaabi sirf pehli pairing par mile".
+	// Yahan wahi code likha rehta hai jiske liye chabi ek baar de di gayi.
+	// Usi code se dobara chabi nahi milti - PC par "New code" dabana padta hai.
+	KeyIssuedFor string `json:"key_issued_for"`
+	AutoMinutes  int    `json:"auto_minutes"`
+	Days         int    `json:"days"`
+	FromDate     string `json:"from_date"`
+	ToDate       string `json:"to_date"`
 	// Sync ka record: agli baar sirf naye din poochhne ke liye.
 	LastSyncAt   string `json:"last_sync_at"`
 	LastFullAt   string `json:"last_full_at"`
@@ -2017,6 +2021,8 @@ func startServer() (string, error) {
 	mux.HandleFunc("/api/phone/brs", phoneBrsHandler)
 	// Phone -> PC entries (wahi WiFi). Inbox sirf is PC se padhi jaati hai.
 	mux.HandleFunc("/api/phone/key", phoneKeyHandler)
+	// 1.450: naya pairing code - sirf is PC se (Settings > Phone and cloud)
+	mux.HandleFunc("/api/phone/newcode", phoneNewCodeHandler)
 	mux.HandleFunc("/api/phone/entry", phoneEntryHandler)
 	// 1.308: phone se invoice ka format - wahi ek stored value jo PC likhta hai.
 	mux.HandleFunc("/api/phone/format", phoneFormatHandler)

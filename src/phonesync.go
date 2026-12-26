@@ -619,7 +619,25 @@ func phoneKeyHandler(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]interface{}{"error": "wrong code"})
 		return
 	}
+	/* 1.450 (owner: "chaabi sirf pehli pairing par mile"): ek code se chabi
+	   ek hi baar. Dobara maangne par saaf jawab - PC par New code dabana hai. */
+	st.mu.Lock()
+	issued := st.settings.KeyIssuedFor
+	st.mu.Unlock()
+	if issued != "" && issued == want {
+		w.WriteHeader(http.StatusConflict)
+		writeJSON(w, map[string]interface{}{
+			"error": "This code has already been used once. Press New code on the PC (Settings > Phone and cloud) and type the new code here.",
+			"used":  true,
+		})
+		return
+	}
 	codeOK(ip)
+	st.mu.Lock()
+	st.settings.KeyIssuedFor = want
+	cur := st.settings
+	st.mu.Unlock()
+	saveSettingsFile(cur)
 	writeJSON(w, map[string]interface{}{"key": phoneSyncKey(), "app": "hisab"})
 }
 

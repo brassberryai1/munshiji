@@ -1531,7 +1531,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.449 -->
+<!-- BUILD:1.450 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1937,7 +1937,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.449";                       // is page ka apna build
+var BUILD = "1.450";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -3854,14 +3854,25 @@ function entryReachedPC(e){
 function syncPendingCount(){ return QUEUE.filter(function(e){ return !entryReachedPC(e); }).length; }
 
 /* Chabi pairing ke waqt milti hai. Ek hi baar. */
+var PAIR_NOTE = "";
 function fetchSyncKey(){
   if(!PC || !PC.code) return Promise.resolve(false);
   /* 1.449: code URL me nahi - header me. Warna wo PC ke logs aur phone ke
-     browser history me padi rehti hai. */
+     browser history me padi rehti hai.
+     1.450: ek code se chabi ek hi baar milti hai. Dobara maangne par PC 409
+     deta hai - us par saaf likha jaata hai ki PC par New code dabana hai. */
   var url = pcBaseURL() + "/api/phone/key";
-  return fetchJSON(url, 5000, {"X-Munji-Pair": PC.code}).then(function(j){
-    if(j && j.key){ setSyncKey(j.key); return true; }
-    return false;
+  return fetch(url, {cache:"no-store", headers:{"X-Munji-Pair": PC.code}}).then(function(r){
+    return r.text().then(function(tx){
+      var j = null; try{ j = JSON.parse(tx); }catch(e){}
+      if(r.ok && j && j.key){ setSyncKey(j.key); PAIR_NOTE = ""; return true; }
+      if(r.status === 409){
+        PAIR_NOTE = (j && j.error) || "This code has already been used once. Press New code on the PC and type the new code here.";
+      } else if(r.status === 403){
+        PAIR_NOTE = "That code does not match the PC. Check the code on the PC under Settings > Phone and cloud.";
+      }
+      return false;
+    });
   }).catch(function(){ return false; });
 }
 function ensureSyncReady(){
@@ -4018,7 +4029,7 @@ function syncAfterPull(){
 var ENTRIES_TITLE = "Phone entries";
 /* Diagnostics, only when the page is opened with ?debug=1. Nothing here
    changes what the app does, and a normal phone never gets these handles. */
-try{ if(/[?&]debug=1\b/.test(location.search)) window.__munshiSync = {pushQueue: pushQueue, syncRoute: syncRoute, syncSeal: syncSeal, syncKey: syncKey, fbAddEntry: fbAddEntry, pairCodeGet: pairCodeGet, phoneWipeAll: phoneWipeAll, phonePendingCount: phonePendingCount,
+try{ if(/[?&]debug=1\b/.test(location.search)) window.__munshiSync = {pushQueue: pushQueue, syncRoute: syncRoute, syncSeal: syncSeal, syncKey: syncKey, fbAddEntry: fbAddEntry, pairCodeGet: pairCodeGet, phoneWipeAll: phoneWipeAll, phonePendingCount: phonePendingCount, fetchSyncKey: fetchSyncKey, openEntries: openEntries,
   /* 1.356: drive ke liye - pairing ka nishaan wahi banta hai jo PC banata hai? */
   pairCheck: pairCheckLocal, pairCode: pairCodeGet,
   // render checks ke liye: data aur haal haath se lagana (sirf debug=1 par)
@@ -5775,15 +5786,30 @@ function openEntries(){
     // 1.204: ek baar ka pairing. Code PC par dikhta hai (Settings > Phone
     // entries). Uske baad har entry phone par band ho kar jaati hai.
     var pc0 = pairCodeGet();
+    /* 1.450: PC ne chabi dene se mana kiya (code pehle hi ek baar chal chuka)
+       to yahan saaf likha jaata hai - 401/409 chup-chaap nahi. */
+    if(PAIR_NOTE){
+      h += '<div class="glass" style="padding:12px 14px;margin-bottom:10px;border:1px solid #E7B4A8">'
+        + '<div class="route-tag">The code has already been used once</div>'
+        + '<div class="note">' + esc(PAIR_NOTE) + '</div>'
+        + '<div class="note">A logout on this phone removes its key too - after that, press New code on the PC once and type the new code here.</div></div>';
+    }
+    /* 1.450: code pada hai par chabi nahi mili - us haal ko "paired" nahi
+       kehte. Warna screen jhoot bolti hai. */
+    var pcNoKey = pc0 && !syncKey();
     h += '<div class="glass" style="padding:12px 14px;margin-bottom:10px">'
-      + (pc0
+      + (pcNoKey
+          ? '<div class="route-tag">Code saved - the key has not come yet</div>'
+            + '<div class="note">This phone has a code but not the key that locks entries. Press <b>Send to PC</b> once the PC is open, or press <b>New code</b> on the PC and type the new code here.</div>'
+            + '<div class="actions"><button class="btn ghost small" id="pairChange">Change the code</button></div>'
+          : (pc0
           ? '<div class="route-tag">Paired with your PC</div>'
             + '<div class="note">Over your own WiFi, every entry is locked on this phone before it leaves and your PC opens it by itself - that is what the code is for, and it is kept on this phone only. If this phone is also set to send through your own cloud space, that route is separate and is not locked.</div>'
             + '<div class="actions"><button class="btn ghost small" id="pairChange">Change the code</button></div>'
           : '<div class="route-tag">Pair with your PC</div>'
             + '<div class="note">On the PC open Settings &gt; Phone entries and it shows a short code. Type it here once. After that every entry is locked here and the PC opens it by itself - nothing readable sits in the cloud.</div>'
             + '<div class="row" style="margin-top:8px"><input id="pairInput" placeholder="PC code" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:.12em;max-width:190px"><button class="btn small" id="pairSave">Pair</button></div>'
-            + '<div class="note" id="pairMsg"></div>')
+            + '<div class="note" id="pairMsg"></div>'))
       + '</div>';
     if(RELOCK_NOTE){
       h += '<div class="glass" style="padding:10px 14px;margin-bottom:10px"><div class="route-tag">Sent again</div>'
@@ -5802,6 +5828,7 @@ function openEntries(){
         var v = (document.getElementById("pairInput")||{}).value || "";
         if(String(v).replace(/\s+/g,"").length < 6){ var m=document.getElementById("pairMsg"); if(m) m.textContent = "That looks too short. Copy the whole code from the PC."; return; }
         pairCodeSet(v);
+        PAIR_NOTE = "";
         draw();
       };
       var ch = document.getElementById("pairChange");
@@ -16989,7 +17016,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.449</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.450</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.

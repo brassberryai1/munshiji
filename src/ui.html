@@ -3906,6 +3906,9 @@ function cfRatioText(r){
         <div class="row" style="margin-top:8px;align-items:center;gap:14px;flex-wrap:wrap">
           <div id="pairCloudCode" style="font:700 24px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.24em">-</div>
           <button class="btn ghost small" id="pairCopy">Copy the code</button>
+          <!-- 1.450 (owner's list, item 5): ek code se chabi ek hi baar. Logout
+               ke baad ya naya phone jodne ke liye yahan se naya code. -->
+          <button class="btn small" id="pairNewCode">New code</button>
           <button class="btn small" id="pairCheckNow">Check the cloud now</button>
           <span class="muted" id="pairNote" style="font-size:12px"></span>
         </div>
@@ -15389,6 +15392,21 @@ function loadPairCode(){
   }).catch(function(){ el.textContent = "-"; });
   const cn = document.getElementById("pairCheckNow");
   if(cn) cn.onclick = pairCheckNow;
+  const nn = document.getElementById("pairNewCode");
+  if(nn) nn.onclick = function(){
+    nn.disabled = true;
+    fetch("/api/phone/newcode", {method:"POST"}).then(function(r){ return r.json(); }).then(function(j){
+      nn.disabled = false;
+      if(j && j.code){
+        el.textContent = j.code; el.dataset.code = j.code;
+        const n = document.getElementById("pairNote");
+        if(n){ n.textContent = "New code. Type it on the phone once."; setTimeout(function(){ n.textContent = ""; }, 6000); }
+      } else {
+        const n = document.getElementById("pairNote");
+        if(n) n.textContent = (j && j.error) || "A new code could not be made.";
+      }
+    }).catch(function(){ nn.disabled = false; });
+  };
   const cp = document.getElementById("pairCopy");
   if(cp) cp.onclick = function(){
     const c = el.dataset.code || el.textContent || "";

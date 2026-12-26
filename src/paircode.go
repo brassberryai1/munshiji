@@ -149,37 +149,34 @@ func rememberPairCode(code string) {
 }
 
 // pairCodeHandler: phone par likhne ke liye code. Sirf isi PC par dikhta hai.
-func pairCodeHandler(w http.ResponseWriter, r *http.Request) {
-	// 1.351: pehle ye route khule CORS ke saath code de deta tha - yaani koi
-	// bhi website, bina kuch jaane, pairing ka code padh leti thi. Code sirf
-	// is PC ki screen par dikhta hai; yahan sirf is PC se poocha ja sakta hai.
+// pairGateOK: pairing ka code (aur naya code) sirf is PC se. 1.351/1.352 ka
+// niyam wahi hai - koi doosri website, ya bina Origin wala anjaan caller, in
+// routes se code nahi le sakta.
+func pairGateOK(r *http.Request) bool {
 	host, _, _ := net.SplitHostPort(r.RemoteAddr)
-	loop := false
 	if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
-		loop = true
+		return true
 	}
-	if !loop {
-		// 1.352: PC jo page khud serve karta hai (/phone/), wo same-origin hai -
-		// usi ko code milta rahe, warna phone ka purana relock raasta toot jaata.
-		// Doosri website cross-origin hoti hai (upar origin check se hi rukti
-		// hai), aur bina Origin wala LAN caller tabhi chalta hai jab wo paired
-		// phone ho (signed request).
-		sameOrigin := false
-		for _, h := range []string{r.Header.Get("Origin"), r.Header.Get("Referer")} {
-			if h == "" {
-				continue
-			}
-			if u, err := url.Parse(h); err == nil && strings.EqualFold(u.Host, r.Host) {
-				sameOrigin = true
-			}
+	sameOrigin := false
+	for _, h := range []string{r.Header.Get("Origin"), r.Header.Get("Referer")} {
+		if h == "" {
+			continue
 		}
-		if !sameOrigin {
-			raw, _ := io.ReadAll(io.LimitReader(r.Body, 8<<10))
-			if !phoneSigned(r, raw) {
-				http.Error(w, "This code is shown on the PC only.", http.StatusForbidden)
-				return
-			}
+		if u, err := url.Parse(h); err == nil && strings.EqualFold(u.Host, r.Host) {
+			sameOrigin = true
 		}
+	}
+	if sameOrigin {
+		return true
+	}
+	raw, _ := io.ReadAll(io.LimitReader(r.Body, 8<<10))
+	return phoneSigned(r, raw)
+}
+
+func pairCodeHandler(w http.ResponseWriter, r *http.Request) {
+	if !pairGateOK(r) {
+		http.Error(w, "This code is shown on the PC only.", http.StatusForbidden)
+		return
 	}
 	if r.Method == "OPTIONS" {
 		return
@@ -393,4 +390,35 @@ func pairCheck(code string) string {
 	norm := strings.ToUpper(strings.Join(strings.Fields(code), ""))
 	h := sha256.Sum256([]byte("munimji-pair-check|" + norm))
 	return hex.EncodeToString(h[:])
+}
+
+// phoneNewCodeHandler: PC par "New code" - naya 12 akshar ka code, aur us naye
+// code ke liye chabi ka ek baar wala darwaza dobara khul jaata hai.
+// 1.450 (owner's list, item 5).
+func phoneNewCodeHandler(w http.ResponseWriter, r *http.Request) {
+	if !pairGateOK(r) {
+		http.Error(w, "This button works on the PC only.", http.StatusForbidden)
+		return
+	}
+	if r.Method != "POST" {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		writeJSON(w, map[string]interface{}{"error": "POST only"})
+		return
+	}
+	fresh := genPairCode()
+	if fresh == "" {
+		w.WriteHeader(http.StatusInternalServerError)
+		writeJSON(w, map[string]interface{}{"error": "A new code could not be made. Try again."})
+		return
+	}
+	st.mu.Lock()
+	st.settings.PairCode = fresh
+	st.settings.KeyIssuedFor = ""
+	cur := st.settings
+	st.mu.Unlock()
+	saveSettingsFile(cur)
+	writeJSON(w, map[string]interface{}{
+		"code": fresh,
+		"note": "New code. Type it on the phone once - after that this code stops handing out the key.",
+	})
 }

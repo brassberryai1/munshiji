@@ -1,8 +1,8 @@
 {
- "version": "1.449",
+ "version": "1.450",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.449/Munshi-1.449.exe",
- "sha256": "ae67512d9f7c9cb70123457b614e0c9481f8ab6930c9964f325a0354d2be15f2",
- "size": 15073792,
- "notes": "1.449: the pair code is stronger and no longer travels in the address bar. It is now 12 characters instead of 8 (31 letters and digits, no look-alikes), and the phone sends it in a request header (X-Munji-Pair) instead of the URL, so it stops landing in the PC's logs and the phone's history. The PC still accepts the old URL form for a phone page that has not refreshed yet, so nobody gets locked out mid-update. The five-tries-then-ten-minutes lockout on wrong codes was already there and still applies. Not done yet, and it needs his call: handing the key out only on the first pairing. That would break the phone's recovery when the PC rotates the key, unless there is a 'new code' button to re-pair with - so I have left it for him to decide rather than guessing."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.450/Munshi-1.450.exe",
+ "sha256": "80cf5030e11f05d05fecf12ca8d832543e2e6e7dd29edeeda92c7ea3b164cd28",
+ "size": 15081472,
+ "notes": "1.450: the pair code now hands out the phone's key once, as his list asks. After that code has been used, the PC refuses a second key request with a plain reason instead of a bare error, and the phone shows it on the Phone entries screen: \"This code has already been used once. Press New code on the PC (Settings > Phone and cloud) and type the new code here.\" A new \"New code\" button on the PC makes a fresh 12-character code and opens the one-time hand-out again - press it once after a logout on the phone or when pairing another phone. Until the key arrives, the phone says \"Code saved - the key has not come yet\" instead of claiming it is paired. The old URL form of the code still works for a phone page that has not refreshed, so nobody gets locked out mid-update."
 }
