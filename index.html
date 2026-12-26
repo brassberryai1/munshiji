@@ -1304,7 +1304,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.433 -->
+<!-- BUILD:1.434 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1685,7 +1685,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.433";                       // is page ka apna build
+var BUILD = "1.434";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -14706,6 +14706,187 @@ function openYear(){
     return fyChips() || '<div class="muted">The synced data has only one year. Choose another Year on the PC and sync, then refresh this phone.</div>';
   });
 }
+/* ===================== 1.434: Transporters (phone only) =====================
+   1.434 (owner, 26 Dec 2026): the Transport-Go list moved into the phone page.
+   Phone only, on the owner's word ("only in mobile"): the list is looked up on
+   the road to call a transporter, so the PC has no screen for it.
+   The list lives on this phone only (localStorage key munimji_transports) and
+   starts empty: no transporter's phone or GSTIN is in the repo (public repo,
+   AGENTS.md section 3). The owner adds them here, or imports his own JSON file
+   (same shape as the old Transport-Go seed.json) once, from the phone. */
+var TR_KEY = "munimji_transports";
+var TR_FIELDS = ["name","destination","phone","gst","address","note"];
+function trLoad(){
+  try{
+    var a = JSON.parse(localStorage.getItem(TR_KEY) || "[]");
+    return Array.isArray(a) ? a.filter(function(x){ return x && typeof x === "object" && x.name; }) : [];
+  }catch(e){ return []; }
+}
+function trSave(list){
+  try{ localStorage.setItem(TR_KEY, JSON.stringify(list)); return true; }
+  catch(e){ alert("Transporters: could not save on this phone (" + (e && e.message || e) + ")."); return false; }
+}
+function trClean(o){
+  var t = {};
+  TR_FIELDS.forEach(function(k){ t[k] = String((o && o[k]) == null ? "" : o[k]).trim(); });
+  t.gst = t.gst.toUpperCase();
+  t.phone = t.phone.replace(/[^\d+]/g, "");
+  return t;
+}
+function trNextId(list){ var m = 0; list.forEach(function(x){ if(+x.id > m) m = +x.id; }); return m + 1; }
+/* Import: a JSON array of {name, destination, phone, gst, address, note}.
+   Rows without a name are skipped and counted; same name + destination as a
+   row already on the phone is updated, not added twice. */
+function trImport(text){
+  var arr;
+  try{ arr = JSON.parse(text); }catch(e){ return {err:"The file is not valid JSON: " + e.message}; }
+  if(!Array.isArray(arr)) return {err:"The file must be a list [ ... ] of transporters."};
+  var list = trLoad(), added = 0, updated = 0, skipped = 0;
+  arr.forEach(function(raw){
+    var t = trClean(raw);
+    if(!t.name){ skipped++; return; }
+    var k = (t.name + "|" + t.destination).toLowerCase();
+    var hit = list.filter(function(x){ return (x.name + "|" + x.destination).toLowerCase() === k; })[0];
+    if(hit){ TR_FIELDS.forEach(function(f){ hit[f] = t[f]; }); updated++; }
+    else { t.id = trNextId(list); list.push(t); added++; }
+  });
+  if(!trSave(list)) return {err:"Could not save on this phone."};
+  return {added:added, updated:updated, skipped:skipped};
+}
+function trMatch(x, q){
+  if(!q) return true;
+  var s = [x.name, x.destination, x.phone, x.gst, x.address, x.note].join(" ").toLowerCase();
+  return q.toLowerCase().split(/\s+/).every(function(w){ return !w || s.indexOf(w) >= 0; });
+}
+var TR_Q = "";
+function openTransports(){
+  push("Transporters", function(){
+    var list = trLoad().sort(function(a, b){ return String(a.name).localeCompare(String(b.name)); });
+    var rows = list.filter(function(x){ return trMatch(x, TR_Q); });
+    var h = '<div class="glass cf-card"><div class="cf-h">Transporters <span style="opacity:.6;font-weight:500">' + list.length + '</span></div>'
+      + '<div class="cf-p">Your transporter list. It stays on this phone only.</div>'
+      + '<input class="input" id="trQ" type="search" style="width:100%;margin-top:10px" placeholder="Name, city, GST or phone" value="' + esc(TR_Q) + '">'
+      + '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'
+      + '<button type="button" class="btn primary" id="trNew">+ New transporter</button>'
+      + '<button type="button" class="btn" id="trImp">Import file</button>'
+      + (list.length ? '<button type="button" class="btn" id="trExp">Export</button>' : '')
+      + '<input type="file" id="trFile" accept=".json,application/json" style="display:none"></div></div>';
+    if(!list.length){
+      h += '<div class="glass cf-card"><div class="cf-p">No transporters yet. Tap "+ New transporter", or "Import file" to load your own list (a .json file).</div></div>';
+    } else if(!rows.length){
+      h += '<div class="glass cf-card"><div class="cf-p">Nothing matches "' + esc(TR_Q) + '".</div></div>';
+    }
+    rows.forEach(function(x){
+      var tel = String(x.phone || "").replace(/[^\d+]/g, "");
+      h += '<div class="glass cf-card tr-card" data-id="' + esc(String(x.id)) + '">'
+        + '<div class="cf-h">' + esc(x.name) + '</div>'
+        + '<div class="cf-p"><b>' + esc(x.destination || "") + '</b>'
+        + (x.address ? ' &middot; ' + esc(x.address) : '') + '</div>'
+        + (x.gst ? '<div class="cf-p">GST: ' + esc(x.gst) + '</div>' : '')
+        + (x.note ? '<div class="cf-p">' + esc(x.note) + '</div>' : '')
+        + '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">'
+        + (tel ? '<a class="btn primary" href="tel:' + esc(tel) + '" style="text-decoration:none">Call ' + esc(x.phone) + '</a>' : '')
+        + (x.gst ? '<button type="button" class="btn" data-tr="gst">Copy GST</button>' : '')
+        + '<button type="button" class="btn" data-tr="edit">Edit</button>'
+        + '<button type="button" class="btn" data-tr="del">Delete</button></div></div>';
+    });
+    return h;
+  }, null, trBind);
+}
+function trBind(){
+  var q = document.getElementById("trQ");
+  if(q){
+    q.oninput = function(){
+      TR_Q = q.value;
+      var pos = q.selectionStart;
+      redrawHere();
+      var q2 = document.getElementById("trQ");
+      if(q2){ q2.focus(); try{ q2.setSelectionRange(pos, pos); }catch(e){} }
+    };
+  }
+  var nb = document.getElementById("trNew"); if(nb) nb.onclick = function(){ openTransportForm(null); };
+  var fi = document.getElementById("trFile"), ib = document.getElementById("trImp");
+  if(ib && fi){
+    ib.onclick = function(){ fi.click(); };
+    fi.onchange = function(){
+      var f = fi.files && fi.files[0]; if(!f) return;
+      var rd = new FileReader();
+      rd.onload = function(){
+        var r = trImport(String(rd.result || ""));
+        if(r.err) alert("Import stopped: " + r.err);
+        else alert("Imported: " + r.added + " new, " + r.updated + " updated" + (r.skipped ? ", " + r.skipped + " skipped (no name)" : "") + ".");
+        redrawHere();
+      };
+      rd.onerror = function(){ alert("Import stopped: the file could not be read."); };
+      rd.readAsText(f);
+    };
+  }
+  var eb = document.getElementById("trExp");
+  if(eb) eb.onclick = function(){
+    var blob = new Blob([JSON.stringify(trLoad(), null, 1)], {type:"application/json"});
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = "transporters.json";
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); if(a.parentNode) a.parentNode.removeChild(a); }, 500);
+  };
+  document.querySelectorAll(".tr-card [data-tr]").forEach(function(b){
+    b.onclick = function(){
+      var id = b.closest(".tr-card").getAttribute("data-id");
+      var list = trLoad(), x = list.filter(function(t){ return String(t.id) === id; })[0];
+      if(!x) return;
+      var act = b.getAttribute("data-tr");
+      if(act === "gst"){
+        try{ navigator.clipboard.writeText(x.gst); b.textContent = "Copied \u2713"; }
+        catch(e){ prompt("Copy GST", x.gst); }
+      } else if(act === "edit"){
+        openTransportForm(x);
+      } else if(act === "del"){
+        if(!confirm("Delete " + x.name + " (" + (x.destination || "") + ")?")) return;
+        trSave(list.filter(function(t){ return String(t.id) !== id; }));
+        redrawHere();
+      }
+    };
+  });
+}
+function openTransportForm(x){
+  var isNew = !x;
+  push(isNew ? "New transporter" : "Edit transporter", function(){
+    markForm();
+    var v = x || {};
+    function fld(k, label, extra){
+      return '<div class="cf-p" style="margin-top:10px">' + label + '</div>'
+        + '<input class="input" id="trf_' + k + '" style="width:100%" value="' + esc(v[k] || "") + '"' + (extra || "") + '>';
+    }
+    return '<div class="glass cf-card">'
+      + fld("name", "Transport name *", ' autocomplete="off"')
+      + fld("destination", "Destination *", ' autocomplete="off"')
+      + fld("phone", "Phone", ' inputmode="tel" autocomplete="off"')
+      + fld("gst", "GST number", ' autocapitalize="characters" autocomplete="off"')
+      + fld("address", "Address", ' autocomplete="off"')
+      + fld("note", "Note", ' autocomplete="off"')
+      + '<div id="trfErr" class="cf-p" style="color:var(--bad);margin-top:8px"></div>'
+      + '<div style="display:flex;gap:8px;margin-top:12px">'
+      + '<button type="button" class="btn primary" id="trfSave">Save</button>'
+      + '<button type="button" class="btn" id="trfCancel">Cancel</button></div></div>';
+  }, null, function(){
+    var sv = document.getElementById("trfSave"), cn = document.getElementById("trfCancel");
+    if(cn) cn.onclick = function(){ pop(); };
+    if(sv) sv.onclick = function(){
+      var o = {}; TR_FIELDS.forEach(function(k){ var el = document.getElementById("trf_" + k); o[k] = el ? el.value : ""; });
+      var t = trClean(o), err = document.getElementById("trfErr");
+      if(!t.name || !t.destination){ if(err) err.textContent = "Name and destination are needed."; return; }
+      var list = trLoad();
+      if(isNew){ t.id = trNextId(list); list.push(t); }
+      else {
+        var hit = list.filter(function(y){ return String(y.id) === String(x.id); })[0];
+        if(!hit){ if(err) err.textContent = "This transporter was deleted meanwhile."; return; }
+        TR_FIELDS.forEach(function(k){ hit[k] = t[k]; });
+      }
+      if(trSave(list)) pop();
+    };
+  });
+}
+/* ===================== 1.434 end ===================== */
 function phSheet(kind){
   var items = kind === "books" ? [
     ["Sales","sales",function(){ openSales(); }],
@@ -14714,7 +14895,8 @@ function phSheet(kind){
     ["Stock items","stock",function(){ openStock(); }],
     ["Outstanding","out",function(){ openOutstanding(); }],
     ["Reminders","chase",function(){ openChase(); }],
-    ["Ledger","ledger",function(){ openLedger(); }]
+    ["Ledger","ledger",function(){ openLedger(); }],
+    ["Transporters","ledger",function(){ openTransports(); }]
   ] : [
     ["Profile","profile",function(){ openProfile(); }],
     ["Reports","reports",function(){ openReports(); }],
@@ -16161,7 +16343,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.433</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.434</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.

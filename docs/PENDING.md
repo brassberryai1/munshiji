@@ -1,6 +1,9 @@
 # PENDING.md - the one pending list for Munshiji
 
 ## Reported by the owner - do first
+- [x] **Transport-Go list inside the phone app** (owner, 26 Dec 2026: "add karo without data seed.json", "theme same as munimji and only in mobile") - done in 1.434, **phone only on the owner's word** (`src/phone/index.html` `openTransports` / `openTransportForm`, Books sheet > Transporters). Uses the phone page's own theme classes, so every theme applies. Stored in localStorage `munimji_transports`, starts empty; Import file (.json array: name, destination, phone, gst, address, note; same name+destination updates) and Export. The old seed.json (real phones/GSTINs) is NOT in the repo. No PC side: owner asked for mobile only.
+- [ ] **Check 1.434 Transporters on a real phone** (both themes; import the owner's own seed.json once; Call opens the dialer; search keeps the keyboard open).
+- [ ] **leak-check.sh fails on made-up GSTINs** in `src/dummybooks/gstr2b-sample-cdnra.json` (07AAAAA0000A1Z5, 07BBBBB1111B1Z1) - already failing before 1.434; add them to `scripts/leak-allow.txt` with the owner's OK.
 - [x] **Empty space under the last card on every phone screen** (owner, 26 Dec 2026, screenshots) - done in 1.428, phone only (`src/phone/index.html`, style v1291): `main#view` bottom padding 12px, empty `#foot` hidden. PC has no such gap.
 - [ ] **Check 1.428 on a real phone** (both themes; nothing hidden under the bottom bar, + and Theme buttons).
 - [x] **Lag: page watchers and timers** (owner, 26 Dec 2026) - done in 1.429, PC and phone (longbox observer), phone only for the chart scan and timers (PC has no such timers).
@@ -29,13 +32,11 @@ Show the owner the "Next up" items and ask which one to do before changing any c
 At the end of a session, update this file in the same push: tick what you finished (with commit + version),
 move new work in, and write "Where the last session stopped".
 
-Last updated: 26 Dec 2026, after 1.429. Older handoff issues: #2 to #9.
+Last updated: 26 Dec 2026, after 1.434. Older handoff issues: #2 to #9.
 
 ## Where the last session stopped
-After 1.429 (Hark, 26 Dec 2026, ~09:40 IST). 1.428: phone empty space under the last card removed. 1.429 (owner: "lag thik karo"): the long-table helper (PC `src/ui.html` and phone, `longbox` script) no longer re-measures every table/list on every class/style change - it ignores inline style and the chart-animation classes (`data-mjc`, `mjc-*`); phone `mjChartsInView` scan runs once per animation frame instead of per DOM change; phone timers `phModePaint` (2s), `scanPoll` (4s), `ledgerFindTick` (0.7s) skip work while the page is hidden. go vet + both test builds pass; release v1.429 and update.json point at the new exe.
-Not done (needs owner's yes): lossy shrink of `intro.webp` (324 KB) and `icon-512.png` (278 KB) - lossless optipng saved only 13 KB; the page itself is 1.16 MB (~410 KB gzipped).
-BRS card G (6a6a743, Munimji build) is in both pages, not yet on a screen; its own '1.428 release' line now means the next free version.
-Next up, in list order: check 1.428 + 1.429 on a real phone and PC (no blank gap; long tables still get their own scroll box; charts still animate; scan list still refreshes), add leak-check to ci.yml (owner is doing that file), device check of 1.409-1.427, credit limit sync, GSTR-2B CDNRA.
+After 1.434 (Hark, 26 Dec 2026, ~11:50 IST). 1.434: phone-only Transporters screen (Books > Transporters) from the owner's Transport-Go app, with no seed data. go vet + both test builds pass; release v1.434 and update.json point at the new exe. leak-check fails only on the pre-existing made-up GSTINs in dummybooks (see above).
+Next up, in list order: check 1.434 Transporters on a real phone, then the 1.428/1.429 device checks, add leak-check to ci.yml (token lacks Workflows write), card F piece 2 (roles), credit limit sync, GSTR-2B CDNRA.
 
 ## Next up (MunimJi AI feature blueprint)
 

@@ -1,8 +1,8 @@
 {
- "version": "1.433",
+ "version": "1.434",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.433/Munshi-1.433.exe",
- "sha256": "ddf530b3375a331846c5811e86639e9bb9dc6af57b8604a2f799dddf37deace8",
- "size": 14935552,
- "notes": "1.433: Face ID / fingerprint (card F, piece 1b) on the PC. Settings > App lock has 'Set up Face ID / fingerprint'; after that the lock screen offers it, with the PIN and pattern always there as the fallback. The check is real: the app reads the public key from the registration answer, then on every unlock it verifies the signature itself (ECDSA-P256 over the authenticator data and the hashed page answer), plus the address hash and the user-verified flag. Wrong attempts count towards the same 5-try, 5-minute lockout. Needs the app opened at http://localhost:<port> - browsers do not accept an IP address for this - and says so plainly at 127.0.0.1. PIN and pattern are unchanged. Nothing is written to Tally."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.434/Munshi-1.434.exe",
+ "sha256": "928fe169ec960283e99eb3b6f29a941481480db6ba33fdf1abde3f8c719c4ce2",
+ "size": 14941184,
+ "notes": "1.434: Transporters list on the phone (Books > Transporters), phone only. Search by name, city, GST or phone; call, copy GST, add, edit, delete; import your own .json list and export it. The list stays on the phone only and starts empty - no transporter data is in the app or the repo. PC is unchanged. Nothing is written to Tally."
 }
