@@ -1336,6 +1336,64 @@ try{ LOCK.tok = localStorage.getItem("hisab_lock_tok") || ""; }catch(e){}
 })();
 
 </script>
+<script id="yoy-js">
+/* ---- 1.439: pichhle saal se tulna - sales, cash & bank, profit.
+   Pure hissa: PC aur phone dono par hubehu ek jaisa. Jo mahina Tally ne nahi
+   bheja wo list me hi nahi aata; jo is saal nahi hai uska figure null rehta
+   hai (screen "Tally ne nahi bheja" likhti hai, 0 nahi). ---- */
+var YOY_MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function yoyNum(v){ var n = Number(v); return isFinite(n) ? n : 0; }
+function yoySplit(label){
+  var p = String(label || "").trim().split(/\s+/);
+  if(p.length < 2) return null;
+  var mi = YOY_MONTHS.indexOf(p[0]);
+  if(mi < 0) return null;
+  var y = parseInt(p[1], 10);
+  if(!isFinite(y)) return null;
+  return {m: mi, y: y};
+}
+function yoyShift(label, years){
+  var s = yoySplit(label);
+  if(!s) return "";
+  return YOY_MONTHS[s.m] + " " + (s.y + (years || 0));
+}
+function yoyPct(now, before){
+  if(now === null || now === undefined || !before) return "";
+  var d = ((now - before) / Math.abs(before)) * 100;
+  if(!isFinite(d)) return "";
+  return (d >= 0 ? "+" : "") + d.toFixed(0) + "%";
+}
+function yoyRows(prev, thisSales, thisCash){
+  prev = prev || {};
+  var out = {rows: [], note: prev.note || "", source: prev.source || "", from: prev.from || "",
+             to: prev.to || "", asked: !!prev.asked, months: 0,
+             hasSalesThis: false, hasCashThis: false, hasProfit: false};
+  var sm = {}, cash = {};
+  (thisSales || []).forEach(function(r){
+    var k = String((r && r.month) || "");
+    if(k){ sm[k] = yoyNum(r.amount); out.hasSalesThis = true; }
+  });
+  (thisCash || []).forEach(function(r){
+    var k = String((r && r.month) || "");
+    if(k){ cash[k] = {in: yoyNum(r.in), out: yoyNum(r.out)}; out.hasCashThis = true; }
+  });
+  (prev.months || []).forEach(function(m){
+    var thisLabel = yoyShift(m.month, 1);
+    var c = cash[thisLabel] || null;
+    var hasS = Object.prototype.hasOwnProperty.call(sm, thisLabel);
+    if(m.has_profit) out.hasProfit = true;
+    out.rows.push({
+      month: m.month, thisMonth: thisLabel,
+      salesLast: yoyNum(m.sales), salesThis: hasS ? sm[thisLabel] : null,
+      cashInLast: yoyNum(m.cash_in), cashOutLast: yoyNum(m.cash_out),
+      cashInThis: c ? c.in : null, cashOutThis: c ? c.out : null,
+      profitLast: yoyNum(m.profit), hasProfitLast: !!m.has_profit
+    });
+  });
+  out.months = out.rows.length;
+  return out;
+}
+</script>
 </head>
 <body>
 <div id="lockScr"></div>
@@ -8452,6 +8510,8 @@ function reportsIndexRows(){
       return cmp + " voucher" + (cmp===1?"":"s") + ", all agree"; })(),
     function(){ openAmountCheck("", "all"); });
   add("Financial Statements", "teal", "&#8646;", "Cash & Fund Flow", "Money in and out, month by month, from your receipts and payments", (function(){ var i=0,o=0; (D.vouchers||[]).forEach(function(v){ var k=vKind(v); if(k==="sales"||k==="receipt") i+=nOf(v.amount); else if(k==="purchase"||k==="payment") o+=nOf(v.amount); }); return (i||o) ? "Net " + fmtShort(i-o) : "\u2014"; })(), openCashFlow);
+  /* 1.439: pichhla saal Tally se hi - sales, cash & bank, profit. */
+  add("Financial Statements", "teal", "&#128198;", "Last year, from Tally", "Sales, cash & bank and profit, month by month", "", openYoY);
 
   // Books & Registers
   add("Books & Registers", "blue", "&#9636;", "Day Book", "Every voucher Tally sent, newest first", vs.length ? vs.length + " vouchers" : "\u2014", openVouchers);
@@ -9421,6 +9481,53 @@ function g2bPhoneBind(){
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
   };
 }
+/* ---- 1.439: phone ka "Last year, from Tally" screen. ---- */
+function yoyThisCashPhone(){
+  var cash = {};
+  (D.vouchers || []).forEach(function(v){
+    var k = monthKeyOf(v); if(!k) return;
+    var mk = moneyKind(v); if(!mk) return;
+    var mi = parseInt(k.slice(5, 7), 10) - 1;
+    var label = (mi >= 0 && mi < 12) ? (YOY_MONTHS[mi] + " " + k.slice(0, 4)) : k;
+    if(!cash[label]) cash[label] = {month: label, in: 0, out: 0};
+    if(mk === "receipt") cash[label].in += nOf(v.amount); else cash[label].out += nOf(v.amount);
+  });
+  return Object.keys(cash).sort().map(function(k){ return cash[k]; });
+}
+function openYoY(){
+  push("Last year, from Tally", function(){
+    var prev = D.prev_year;
+    if(!prev){
+      return '<div class="glass"><div class="note">The previous year is read from Tally during a sync on the PC. Nothing here is estimated.</div></div>';
+    }
+    var y = yoyRows(prev, D.sales_monthly || [], yoyThisCashPhone());
+    var h = '<div class="blk"><h3>Last year, from Tally</h3><div class="sub">Sales, cash &amp; bank and profit, month by month. A month Tally did not send is named, never shown as a zero.</div></div>';
+    if(!y.months){
+      h += '<div class="glass"><div class="note">' + esc(y.note || "Tally did not send the previous year.") + '</div>'
+        + (y.from ? '<div class="note">Tally was asked for ' + esc(y.from) + ' to ' + esc(y.to) + '.</div>' : '') + '</div>';
+      return h;
+    }
+    y.rows.forEach(function(r){
+      h += '<div class="glass"><div class="plrow"><span><b>' + esc(r.month) + '</b><div class="sub">this year: ' + esc(r.thisMonth) + '</div></span>'
+        + '<b>' + esc(inr(r.salesLast)) + '</b></div>'
+        + '<div class="plrow"><span>Sales, last year</span><b>' + esc(inr(r.salesLast)) + '</b></div>'
+        + '<div class="plrow"><span>Sales, this year</span><b>' + (r.salesThis === null ? '<span class="sub">not in this sync</span>' : esc(inr(r.salesThis))) + '</b></div>'
+        + '<div class="plrow"><span>Change</span><b>' + esc(r.salesThis === null ? "" : yoyPct(r.salesThis, r.salesLast)) + '</b></div>'
+        + '<div class="plrow"><span>Cash &amp; bank in / out, last year</span><b>' + esc(inr(r.cashInLast) + " / " + inr(r.cashOutLast)) + '</b></div>'
+        + '<div class="plrow"><span>Cash &amp; bank in / out, this year</span><b>' + (r.cashInThis === null ? '<span class="sub">not in this sync</span>' : esc(inr(r.cashInThis) + " / " + inr(r.cashOutThis))) + '</b></div>'
+        + '<div class="plrow"><span>Profit, last year</span><b>' + (r.hasProfitLast ? esc(inr(r.profitLast)) : '<span class="sub">Tally did not send it</span>') + '</b></div>'
+        + '</div>';
+    });
+    var src = y.source === "tally"
+      ? ("Read from Tally itself" + (y.from ? " for " + y.from + " to " + y.to : "") + ".")
+      : "Taken from the vouchers already in this sync (Tally was not asked for the previous year).";
+    h += '<div class="glass"><div class="note">' + esc(src) + ' ';
+    if(!y.hasProfit) h += esc("The profit trend needs the ledger groups in the same reply; Tally did not send them, so the profit column is left empty rather than guessed.");
+    h += '</div>' + (y.note ? '<div class="note">' + esc(y.note) + '</div>' : '') + '</div>';
+    return h;
+  });
+}
+
 function openG2B(){ push("GSTR-2B vs Purchases", g2bPhoneHTML, null, g2bPhoneBind); }
 function openGSTR3B(){
   push("GSTR-3B Summary", function(){

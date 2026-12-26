@@ -3146,6 +3146,64 @@ function lockPaintSettings(msg){
 }
 
 </script>
+<script id="yoy-js">
+/* ---- 1.439: pichhle saal se tulna - sales, cash & bank, profit.
+   Pure hissa: PC aur phone dono par hubehu ek jaisa. Jo mahina Tally ne nahi
+   bheja wo list me hi nahi aata; jo is saal nahi hai uska figure null rehta
+   hai (screen "Tally ne nahi bheja" likhti hai, 0 nahi). ---- */
+var YOY_MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function yoyNum(v){ var n = Number(v); return isFinite(n) ? n : 0; }
+function yoySplit(label){
+  var p = String(label || "").trim().split(/\s+/);
+  if(p.length < 2) return null;
+  var mi = YOY_MONTHS.indexOf(p[0]);
+  if(mi < 0) return null;
+  var y = parseInt(p[1], 10);
+  if(!isFinite(y)) return null;
+  return {m: mi, y: y};
+}
+function yoyShift(label, years){
+  var s = yoySplit(label);
+  if(!s) return "";
+  return YOY_MONTHS[s.m] + " " + (s.y + (years || 0));
+}
+function yoyPct(now, before){
+  if(now === null || now === undefined || !before) return "";
+  var d = ((now - before) / Math.abs(before)) * 100;
+  if(!isFinite(d)) return "";
+  return (d >= 0 ? "+" : "") + d.toFixed(0) + "%";
+}
+function yoyRows(prev, thisSales, thisCash){
+  prev = prev || {};
+  var out = {rows: [], note: prev.note || "", source: prev.source || "", from: prev.from || "",
+             to: prev.to || "", asked: !!prev.asked, months: 0,
+             hasSalesThis: false, hasCashThis: false, hasProfit: false};
+  var sm = {}, cash = {};
+  (thisSales || []).forEach(function(r){
+    var k = String((r && r.month) || "");
+    if(k){ sm[k] = yoyNum(r.amount); out.hasSalesThis = true; }
+  });
+  (thisCash || []).forEach(function(r){
+    var k = String((r && r.month) || "");
+    if(k){ cash[k] = {in: yoyNum(r.in), out: yoyNum(r.out)}; out.hasCashThis = true; }
+  });
+  (prev.months || []).forEach(function(m){
+    var thisLabel = yoyShift(m.month, 1);
+    var c = cash[thisLabel] || null;
+    var hasS = Object.prototype.hasOwnProperty.call(sm, thisLabel);
+    if(m.has_profit) out.hasProfit = true;
+    out.rows.push({
+      month: m.month, thisMonth: thisLabel,
+      salesLast: yoyNum(m.sales), salesThis: hasS ? sm[thisLabel] : null,
+      cashInLast: yoyNum(m.cash_in), cashOutLast: yoyNum(m.cash_out),
+      cashInThis: c ? c.in : null, cashOutThis: c ? c.out : null,
+      profitLast: yoyNum(m.profit), hasProfitLast: !!m.has_profit
+    });
+  });
+  out.months = out.rows.length;
+  return out;
+}
+</script>
 </head>
 <body>
 <div id="lockScr"></div>
@@ -3255,6 +3313,11 @@ function lockPaintSettings(msg){
         <button class="btn ghost small" id="dashReload">Refresh</button>
         <button class="btn small" id="dashSync">Sync now</button>
       </div>
+    </div>
+    <div class="card" id="yoyCard" style="margin-bottom:14px">
+      <div style="font-weight:600">Last year, from Tally</div>
+      <div class="muted" style="font-size:12.5px;margin-top:2px">Sales, cash &amp; bank, and profit, month by month, read from Tally itself during a sync. A month Tally did not send is named, never shown as a zero.</div>
+      <div id="yoyBody" style="margin-top:12px"></div>
     </div>
     <div id="dashBar" class="dashbar hide"><button class="btn ghost small" id="dashBack">&#8592; Dashboard</button><span id="dashBarTitle"></span></div>
     <div id="dashHero">
@@ -13798,6 +13861,7 @@ async function loadDash(){
   try{ r = await fetch("/api/dashboard").then(x=>x.json()); }catch(e){}
   if(!r || r.error || !r.dash || !r.dash.books){ DASH = null; paintEmpty(r && r.error ? r.error : ""); return; }
   DASH = r;
+  try{ paintYoY(); }catch(e){}
   $("#dashEmpty").style.display = "none";
   fillMonthSelect("#dashMonth", dashMonthKey());
   paintTiles(); paintCF(); paintBookTabs(); paintBalGroups();
@@ -16183,6 +16247,88 @@ if($("#scanRead")) $("#scanRead").onclick = function(){
   fr.onerror = function(){ msg.textContent = "That file could not be opened."; };
   fr.readAsDataURL(f);
 };
+
+/* ---- 1.439: PC ka "Last year, from Tally" card (Dashboard). ---- */
+function yoyEsc(v){ return String(v == null ? "" : v).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); }
+function yoyMoney(v){ return (v === null || v === undefined) ? "Tally ne nahi bheja" : inr(yoyNum(v)); }
+function yoyThisCash(){
+  /* Is saal ka cash & bank mahine-war: wahi rule jo Cash & Fund Flow lagata hai
+     (receipt andar, payment bahar). */
+  var map = {};
+  return fetch("/api/vouchers?lines=1", {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(j){
+    (j.vouchers || []).forEach(function(v){
+      var d = String(v.date_iso || "").slice(0, 7);
+      if(!d) return;
+      var t = String(v.type || "").toLowerCase();
+      var kind = t.indexOf("receipt") >= 0 ? "in" : (t.indexOf("payment") >= 0 ? "out" : "");
+      if(!kind) return;
+      if(!map[d]) map[d] = {in: 0, out: 0};
+      map[d][kind] += Math.abs(yoyNum(v.amount));
+    });
+    var rows = [];
+    Object.keys(map).sort().forEach(function(k){
+      var mi = parseInt(k.slice(5, 7), 10) - 1;
+      var label = (mi >= 0 && mi < 12) ? (YOY_MONTHS[mi] + " " + k.slice(0, 4)) : k;
+      rows.push({month: label, in: map[k].in, out: map[k].out});
+    });
+    return rows;
+  }).catch(function(){ return []; });
+}
+function paintYoY(){
+  var el = document.getElementById("yoyBody");
+  if(!el) return;
+  var prev = (typeof DASH !== "undefined" && DASH) ? DASH.prev_year : null;
+  if(!prev){
+    el.innerHTML = '<div class="muted" style="font-size:12.5px">The previous year is read from Tally during a sync. Press Sync now.</div>';
+    return;
+  }
+  var thisSales = (DASH && DASH.sales_monthly) || [];
+  yoyThisCash().then(function(thisCash){
+    var y = yoyRows(prev, thisSales, thisCash);
+    var h = "";
+    if(!y.months){
+      h += '<div class="muted" style="font-size:12.5px">' + yoyEsc(y.note || "Tally did not send the previous year.") + '</div>';
+      if(y.from) h += '<div class="muted" style="font-size:12px;margin-top:4px">Tally was asked for ' + yoyEsc(y.from) + ' to ' + yoyEsc(y.to) + '.</div>';
+      el.innerHTML = h;
+      return;
+    }
+    h += '<table style="width:100%;border-collapse:collapse;font-size:12.8px">'
+      + '<tr style="text-align:right;color:#666"><th style="text-align:left;padding:6px 8px">Month</th>'
+      + '<th style="padding:6px 8px">Sales, last year</th><th style="padding:6px 8px">Sales, this year</th><th style="padding:6px 8px">Change</th>'
+      + '<th style="padding:6px 8px">Cash &amp; bank in / out, last year</th><th style="padding:6px 8px">Cash &amp; bank in / out, this year</th>'
+      + '<th style="padding:6px 8px">Profit, last year</th></tr>';
+    var tl = 0, tt = 0, tinL = 0, toutL = 0, tinT = 0, toutT = 0, tp = 0, anyThisCash = false;
+    y.rows.forEach(function(r){
+      tl += r.salesLast;
+      if(r.salesThis !== null) tt += r.salesThis;
+      tinL += r.cashInLast; toutL += r.cashOutLast;
+      if(r.cashInThis !== null){ tinT += r.cashInThis; toutT += r.cashOutThis; anyThisCash = true; }
+      if(r.hasProfitLast) tp += r.profitLast;
+      h += '<tr style="border-top:1px solid #eee;text-align:right">'
+        + '<td style="text-align:left;padding:6px 8px">' + yoyEsc(r.month) + '<div class="muted" style="font-size:11.5px">this year: ' + yoyEsc(r.thisMonth) + '</div></td>'
+        + '<td style="padding:6px 8px">' + yoyEsc(yoyMoney(r.salesLast)) + '</td>'
+        + '<td style="padding:6px 8px">' + (r.salesThis === null ? '<span class="muted">not in this sync</span>' : yoyEsc(yoyMoney(r.salesThis))) + '</td>'
+        + '<td style="padding:6px 8px">' + yoyEsc(r.salesThis === null ? "" : yoyPct(r.salesThis, r.salesLast)) + '</td>'
+        + '<td style="padding:6px 8px">' + yoyEsc(inr(r.cashInLast) + " / " + inr(r.cashOutLast)) + '</td>'
+        + '<td style="padding:6px 8px">' + (r.cashInThis === null ? '<span class="muted">not in this sync</span>' : yoyEsc(inr(r.cashInThis) + " / " + inr(r.cashOutThis))) + '</td>'
+        + '<td style="padding:6px 8px">' + (r.hasProfitLast ? yoyEsc(yoyMoney(r.profitLast)) : '<span class="muted">not sent</span>') + '</td></tr>';
+    });
+    h += '<tr style="border-top:2px solid #ddd;text-align:right;font-weight:600"><td style="text-align:left;padding:6px 8px">Total</td>'
+      + '<td style="padding:6px 8px">' + yoyEsc(inr(tl)) + '</td><td style="padding:6px 8px">' + yoyEsc(inr(tt)) + '</td>'
+      + '<td style="padding:6px 8px">' + yoyEsc(yoyPct(tt, tl)) + '</td>'
+      + '<td style="padding:6px 8px">' + yoyEsc(inr(tinL) + " / " + inr(toutL)) + '</td>'
+      + '<td style="padding:6px 8px">' + (anyThisCash ? yoyEsc(inr(tinT) + " / " + inr(toutT)) : '<span class="muted">not in this sync</span>') + '</td>'
+      + '<td style="padding:6px 8px">' + yoyEsc(inr(tp)) + '</td></tr></table>';
+    var src = y.source === "tally"
+      ? ("Read from Tally itself" + (y.from ? " for " + y.from + " to " + y.to : "") + ".")
+      : "Taken from the vouchers already in this sync (Tally was not asked for the previous year).";
+    h += '<div class="muted" style="font-size:12px;margin-top:8px">' + yoyEsc(src) + ' ';
+    if(!y.hasProfit) h += yoyEsc("The profit trend needs the ledger groups in the same reply; Tally did not send them, so the profit column is left empty rather than guessed.");
+    h += '</div>';
+    if(y.note) h += '<div class="muted" style="font-size:12px;margin-top:4px">' + yoyEsc(y.note) + '</div>';
+    el.innerHTML = h;
+  });
+}
 
 // ---------- boot ----------
 (async function boot(){
