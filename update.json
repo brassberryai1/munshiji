@@ -1,8 +1,8 @@
 {
- "version": "1.425",
+ "version": "1.426",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.425/Munshi-1.425.exe",
- "sha256": "ef2df3bc8d9fe8886c483dd8ac0a47164a92e6af075241f21449a0b27f2907bf",
- "size": 14717952,
- "notes": "1.425: Evening summary row back on the Alerts card (Send on WhatsApp, Remind me at 9 pm), PC and phone. 1.424: GSTR-2B credit/debit notes (CDNR) and amended bills (B2BA) in the GSTR-2B vs purchase book match, PC and phone."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.426/Munshi-1.426.exe",
+ "sha256": "21bef35f3b1e841da0a8f7d4f5b262f1a8f82c69680dd5e8e2f0c103c57bffc5",
+ "size": 14738432,
+ "notes": "1.426: party statement PDF on the phone - the ledger plus the open bills in one A4 PDF, sent from the phone with the share sheet (WhatsApp) and, when the phone cannot share files, saved and opened in wa.me with the summary text. The PC's Statement PDF uses the same shared code."
 }
