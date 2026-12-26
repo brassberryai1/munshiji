@@ -1531,7 +1531,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.451 -->
+<!-- BUILD:1.452 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1937,7 +1937,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.451";                       // is page ka apna build
+var BUILD = "1.452";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -15330,8 +15330,11 @@ function openTransports(){
       + (list.length ? '<button type="button" id="trExp">Export (download .json)</button>'
         + '<button type="button" id="trShare">Share list</button>'
         /* 1.442: asli PDF aur Excel - ledger reports jaisa, .json dump nahi. */
-        + '<button type="button" id="trPdf">PDF - transport list</button>'
+        + '<button type="button" id="trPdfCity">PDF - transport list, city-wise</button>'
+        + '<button type="button" id="trPdfPlain">PDF - transport list, plain</button>'
         + '<button type="button" id="trPdfV">PDF - transport details on vouchers</button>'
+        + '<button type="button" id="trXlsCity">Excel - transport list, city-wise</button>'
+        + '<button type="button" id="trXlsPlain">Excel - transport list, plain</button>'
         + '<button type="button" id="trXls">Excel - list + transport details</button>' : '')
       + '</div>'
       + '<input type="file" id="trFile" accept=".json,application/json" style="display:none"></div>';
@@ -15416,6 +15419,58 @@ function trCsv(){
   vm.parts[0].rows.forEach(function(r){ out.push(r.map(q).join(",")); });
   lmSave(new Blob(["\ufeff" + out.join("\r\n")], {type:"text/csv"}), "Transporters.csv");
 }
+/* 1.452 (owner, 26 Dec 2026: "Transport report me with citywise details and
+   without wala bhi option"): list do shaklon me - shehar ke hisaab se (har
+   shehar ke transporters, ginti ke saath) aur saadi ek list. Dono PDF aur
+   Excel me. Ginti wahi hai jo screen ke chips par dikhti hai: har
+   transporter apne har shehar me gina jaata hai, aur jiska shehar nahi wo
+   "No city" me aakhir me - chhoda nahi jaata. */
+function trCityGroups(){
+  var list = trLoad(), by = {};
+  list.forEach(function(x){
+    var cs = trCities(x);
+    if(!cs.length) cs = ["No city"];
+    cs.forEach(function(c){
+      var k = c.toLowerCase();
+      if(!by[k]) by[k] = {city:c, names:[], n:0};
+      by[k].n++; by[k].names.push(String(x.name || ""));
+    });
+  });
+  var keys = Object.keys(by).sort(function(a, b){
+    if(a === "no city" && b !== "no city") return 1;
+    if(b === "no city" && a !== "no city") return -1;
+    return by[b].n - by[a].n || a.localeCompare(b);
+  });
+  var rows = keys.map(function(k){ var g = by[k]; return [g.city, String(g.n), g.names.join(", ")]; });
+  if(!rows.length) rows.push(["No transporters on this phone yet.", "", ""]);
+  /* "No city" shehar nahi hai - ginti me alag. */
+  var real = keys.filter(function(k){ return k !== "no city"; }).length;
+  return {rows: rows, cities: real, total: list.length, noCity: by["no city"] ? by["no city"].n : 0};
+}
+function trCityModel(){
+  var d = trCityGroups();
+  return {title:"Transporters - city-wise", sub:"Transport list by city  |  " + d.total + " transporters in " + d.cities + " cities" + (d.noCity ? " plus " + d.noCity + " with no city" : ""),
+    info:["A transporter kept in two cities is counted in both. A transporter with no city is under No city at the end."],
+    parts:[{name:"", head:["City","Transporters","Names"], rows:d.rows,
+      foot:[["Total", String(d.total), "in " + d.cities + " cities" + (d.noCity ? " + " + d.noCity + " no city" : "")]]}]};
+}
+function trCsvOf(model, fileName){
+  var q = function(c){ c = String(c == null ? "" : c); if(/^[=+@]/.test(c)) c = "'" + c; return '"' + c.replace(/"/g, '""') + '"'; };
+  var out = [];
+  out.push(q(model.title), q(model.sub));
+  (model.info || []).forEach(function(t){ out.push(q(t)); });
+  out.push("");
+  model.parts.forEach(function(p){
+    if(p.name) out.push(q(p.name));
+    out.push(p.head.map(q).join(","));
+    p.rows.forEach(function(r){ out.push(r.map(q).join(",")); });
+    (p.foot || []).forEach(function(f){ out.push(f.map(q).join(",")); });
+  });
+  lmSave(new Blob(["\ufeff" + out.join("\r\n")], {type:"text/csv"}), fileName);
+}
+function trPdfSave(model, fileName){
+  lmSave(new Blob([lmPdfBytes(model)], {type:"application/pdf"}), fileName);
+}
 function trQPaint(){
   try{
     var hd = document.querySelector("header"), st = hd ? getComputedStyle(hd).position : "";
@@ -15445,8 +15500,14 @@ function trBind(){
     g.onclick = function(){ TR_Q = g.getAttribute("data-v") || ""; redrawHere(); };
   });
   /* 1.448: menu header ke Export icon se khulta hai (dekho phStrip). */
-  var pdfL = document.getElementById("trPdf");
-  if(pdfL) pdfL.onclick = function(){ var m = trListModel(); lmSave(new Blob([lmPdfBytes(m)], {type:"application/pdf"}), "Transporters.pdf"); };
+  var pdfC = document.getElementById("trPdfCity");
+  if(pdfC) pdfC.onclick = function(){ trPdfSave(trCityModel(), "Transporters-city-wise.pdf"); };
+  var pdfP = document.getElementById("trPdfPlain");
+  if(pdfP) pdfP.onclick = function(){ trPdfSave(trListModel(), "Transporters.pdf"); };
+  var xlsC = document.getElementById("trXlsCity");
+  if(xlsC) xlsC.onclick = function(){ trCsvOf(trCityModel(), "Transporters-city-wise.csv"); };
+  var xlsP = document.getElementById("trXlsPlain");
+  if(xlsP) xlsP.onclick = function(){ trCsvOf(trListModel(), "Transporters.csv"); };
   var pdfV = document.getElementById("trPdfV");
   if(pdfV) pdfV.onclick = function(){ var m = trVchModel(); lmSave(new Blob([lmPdfBytes(m)], {type:"application/pdf"}), "Transport-on-vouchers.pdf"); };
   var xls = document.getElementById("trXls");
@@ -17016,7 +17077,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.451</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.452</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.

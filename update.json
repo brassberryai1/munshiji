@@ -1,8 +1,8 @@
 {
- "version": "1.451",
+ "version": "1.452",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.451/Munshi-1.451.exe",
- "sha256": "0eb5d351796590f854133b4f55232a4cb7477f7964680cef880beaafc486dbb5",
- "size": 15081984,
- "notes": "1.451: the Drive helper no longer hands out its insides. It used to expose its internal state and API on the page, which meant any script on the page could reach the Google token and the folder id. Now only the calls the page actually uses are public (sign in, status, upload, read the snapshot, forget), and a new forget() clears the token and the folder id from the phone. The Drive permission itself is unchanged in this build - which scope to use is the owner's call, because reading the PC's snapshot needs more than the file-only permission while that file is put there by Drive for Desktop."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.452/Munshi-1.452.exe",
+ "sha256": "30d8d58242e4a41352f25abfee30a1416453aa1a777c30cc090c24cae8b59bec",
+ "size": 15085568,
+ "notes": "1.452: the transport report now comes in two versions, as he asked. The export menu on the phone Transporters screen offers: PDF and Excel of the transport list city-wise (grouped by the destination city the transporter already carries, each city with its count and its transporters, and a total - transporters with no city are grouped under \"No city\" at the end, never dropped), and PDF and Excel of the same list plain, one flat list. The transport-details-on-vouchers PDF and the combined Excel are unchanged. The counts in the files are the same counts the city chips on the screen show."
 }
