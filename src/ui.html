@@ -2703,12 +2703,13 @@ html[data-mode="light"][data-theme="K"],html[data-mode="light"][data-theme="K"] 
    Ye hissa PC aur phone par hubehu ek jaisa hai. Asli rok server par hai: lock
    on hai to /api/* bina unlock 423 deta hai. Ye sirf woh darwaza hai jahan se
    sahi PIN/pattern daal kar andar jaate hain. ---- */
-var LOCK = {on:false, hasPin:false, hasPattern:false, onPc:false, tok:"", kind:"pin", buf:"", msg:"", tries:5, wait:0, busy:false};
+var LOCK = {on:false, hasPin:false, hasPattern:false, hasBio:false, onPc:false, tok:"", kind:"pin", buf:"", msg:"", tries:5, wait:0, busy:false};
 function lockEsc(v){ return String(v==null?"":v).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];}); }
 function lockStateOf(j){
   LOCK.on = !!(j && j.enabled);
   LOCK.hasPin = !!(j && j.has_pin);
   LOCK.hasPattern = !!(j && j.has_pattern);
+  LOCK.hasBio = !!(j && j.has_bio);
   LOCK.onPc = !!(j && j.on_pc);
   LOCK.tries = (j && j.tries) || 5;
   LOCK.wait = (j && j.retry_after) || 0;
@@ -2812,6 +2813,8 @@ function lockRedraw(){
   if(LOCK.wait > 0) h += '<div class="lockmsg">' + lockEsc(lockWaitText()) + '</div>';
   h += '<div class="lockrow"><button type="button" class="lockgo" id="lockGo"' + ((LOCK.wait > 0 || LOCK.busy) ? " disabled" : "") + '>'
     + (LOCK.busy ? "Checking..." : "Unlock") + '</button>';
+  if(typeof lockBioUnlock === "function" && LOCK.hasBio && lockBioSupported())
+    h += '<button type="button" class="lockalt" id="lockBio">Use Face ID / fingerprint</button>';
   if(LOCK.hasPattern && LOCK.kind === "pin") h += '<button type="button" class="lockalt" id="lockAlt">Use the pattern</button>';
   if(LOCK.hasPin && LOCK.kind === "pattern") h += '<button type="button" class="lockalt" id="lockAlt">Use the PIN</button>';
   h += '</div>';
@@ -2825,6 +2828,8 @@ function lockRedraw(){
     LOCK.buf += d; LOCK.msg = ""; lockRedraw();
   }; });
   var go = document.getElementById("lockGo"); if(go) go.onclick = lockDoUnlock;
+  var bio = document.getElementById("lockBio");
+  if(bio) bio.onclick = function(){ lockBioUnlock(); };
   var alt = document.getElementById("lockAlt");
   if(alt) alt.onclick = function(){ LOCK.kind = LOCK.kind === "pin" ? "pattern" : "pin"; LOCK.buf = ""; LOCK.msg = ""; lockRedraw(); };
   var fg = document.getElementById("lockForgot");
@@ -2853,6 +2858,73 @@ function lockCheck(){
 function LOCK_URL(p){ return p; }
 function LOCK_HEAD(){ return {"Content-Type":"application/json"}; }
 function lockUnlocked(){ location.reload(); }
+
+/* ---- 1.433: Face ID / fingerprint (WebAuthn) - sirf PC par, aur sirf tab jab
+   app http://localhost par khula ho (WebAuthn IP address ko RP ID nahi leta). ---- */
+function lockBioSupported(){
+  try{
+    return !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create
+      && navigator.credentials.get && location.hostname === "localhost");
+  }catch(e){ return false; }
+}
+function lockB64u(buf){
+  var b = new Uint8Array(buf), s = "";
+  for(var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function lockUnB64u(str){
+  var s = String(str || "").replace(/-/g, "+").replace(/_/g, "/");
+  while(s.length % 4) s += "=";
+  var raw = atob(s), b = new Uint8Array(raw.length);
+  for(var i = 0; i < raw.length; i++) b[i] = raw.charCodeAt(i);
+  return b;
+}
+function lockBioRegister(){
+  if(!lockBioSupported()){
+    lockPaintSettings("Face ID / fingerprint needs the app opened at http://localhost:" + (location.port || "8090") + " (not 127.0.0.1). Open that address once and try again.");
+    return;
+  }
+  lockSend("/api/lock/bio/begin", {kind:"register"}).then(function(j){
+    if(!j.ok){ lockPaintSettings(j.error || "Could not start."); return; }
+    var pk = {
+      challenge: lockUnB64u(j.challenge),
+      rp: {id: j.rp_id, name: j.rp_name},
+      user: {id: lockUnB64u(j.user_id), name: j.user_name, displayName: j.user_display},
+      pubKeyCredParams: [{type:"public-key", alg:-7}],
+      authenticatorSelection: {authenticatorAttachment:"platform", userVerification:"required", residentKey:"preferred"},
+      timeout: j.timeout || 60000, attestation: "none"
+    };
+    return navigator.credentials.create({publicKey: pk}).then(function(cred){
+      var res = cred.response;
+      return lockSend("/api/lock/bio/finish", {kind:"register", label:"This PC",
+        client_data: lockB64u(res.clientDataJSON), attestation: lockB64u(res.attestationObject)}).then(function(k){
+        if(k.ok){ LOCK.on = true; LOCK.hasBio = true; lockPaintSettings("Face ID / fingerprint is set up. The lock will offer it next time."); }
+        else lockPaintSettings(k.error || "That did not work.");
+      });
+    });
+  }).catch(function(e){
+    lockPaintSettings("Face ID / fingerprint was not set up: " + ((e && e.message) || "cancelled"));
+  });
+}
+function lockBioUnlock(){
+  if(!lockBioSupported()){ LOCK.msg = "Open the app at http://localhost:" + (location.port || "8090") + " to use Face ID / fingerprint."; lockRedraw(); return; }
+  lockSend("/api/lock/bio/begin", {kind:"assert"}).then(function(j){
+    if(!j.ok){ LOCK.msg = j.error || "Could not start."; lockRedraw(); return; }
+    var pk = {challenge: lockUnB64u(j.challenge), rpId: j.rp_id, timeout: j.timeout || 60000,
+      userVerification: "required", allowCredentials: [{type:"public-key", id: lockUnB64u(j.id)}]};
+    return navigator.credentials.get({publicKey: pk}).then(function(a){
+      return lockSend("/api/lock/bio/finish", {kind:"assert", id: j.id,
+        client_data: lockB64u(a.response.clientDataJSON), auth_data: lockB64u(a.response.authenticatorData),
+        signature: lockB64u(a.response.signature)}).then(function(k){
+        if(k.ok){ LOCK.tok = k.token || ""; lockUnlocked(k); }
+        else { LOCK.msg = k.error || "That did not work."; lockRedraw(); }
+      });
+    });
+  }).catch(function(e){
+    LOCK.msg = "Face ID / fingerprint was not used: " + ((e && e.message) || "cancelled"); lockRedraw();
+  });
+}
+
 /* Settings ka "App lock" card. */
 function lockPaintSettings(msg){
   var el = document.getElementById("lockCardBody");
@@ -2869,6 +2941,7 @@ function lockPaintSettings(msg){
   h += '<button class="btn ghost" id="lockPatSet">' + (LOCK.hasPattern ? "Change the pattern" : "Set a pattern") + '</button>';
   if(LOCK.on) h += '<button class="btn ghost" id="lockNowBtn">Lock now</button>';
   if(LOCK.on) h += '<button class="btn ghost" id="lockOffBtn">Turn the lock off</button>';
+  h += '<button class="btn ghost" id="lockBioSet">' + (LOCK.hasBio ? "Set up Face ID / fingerprint again" : "Set up Face ID / fingerprint") + '</button>';
   h += '</div>';
   h += '<div id="lockPatBox" style="display:none;margin-top:10px">' + lockGridHTML()
     + '<div class="row" style="gap:10px;margin-top:8px"><button class="btn" id="lockPatSave">Save this pattern</button>'
@@ -2908,6 +2981,8 @@ function lockPaintSettings(msg){
       lockPaintSettings("The pattern is set. The app will ask for it the next time it opens.");
     });
   };
+  var bs = document.getElementById("lockBioSet");
+  if(bs) bs.onclick = lockBioRegister;
   var ln = document.getElementById("lockNowBtn");
   if(ln) ln.onclick = function(){
     lockSend("/api/lock/lock", {}).then(function(){ location.reload(); });

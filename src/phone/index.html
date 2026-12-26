@@ -1063,12 +1063,13 @@ html body #mdDetail#mdDetail:has(.lmslip) button#mdDetail_x,html body #mdDetail#
    Ye hissa PC aur phone par hubehu ek jaisa hai. Asli rok server par hai: lock
    on hai to /api/* bina unlock 423 deta hai. Ye sirf woh darwaza hai jahan se
    sahi PIN/pattern daal kar andar jaate hain. ---- */
-var LOCK = {on:false, hasPin:false, hasPattern:false, onPc:false, tok:"", kind:"pin", buf:"", msg:"", tries:5, wait:0, busy:false};
+var LOCK = {on:false, hasPin:false, hasPattern:false, hasBio:false, onPc:false, tok:"", kind:"pin", buf:"", msg:"", tries:5, wait:0, busy:false};
 function lockEsc(v){ return String(v==null?"":v).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];}); }
 function lockStateOf(j){
   LOCK.on = !!(j && j.enabled);
   LOCK.hasPin = !!(j && j.has_pin);
   LOCK.hasPattern = !!(j && j.has_pattern);
+  LOCK.hasBio = !!(j && j.has_bio);
   LOCK.onPc = !!(j && j.on_pc);
   LOCK.tries = (j && j.tries) || 5;
   LOCK.wait = (j && j.retry_after) || 0;
@@ -1172,6 +1173,8 @@ function lockRedraw(){
   if(LOCK.wait > 0) h += '<div class="lockmsg">' + lockEsc(lockWaitText()) + '</div>';
   h += '<div class="lockrow"><button type="button" class="lockgo" id="lockGo"' + ((LOCK.wait > 0 || LOCK.busy) ? " disabled" : "") + '>'
     + (LOCK.busy ? "Checking..." : "Unlock") + '</button>';
+  if(typeof lockBioUnlock === "function" && LOCK.hasBio && lockBioSupported())
+    h += '<button type="button" class="lockalt" id="lockBio">Use Face ID / fingerprint</button>';
   if(LOCK.hasPattern && LOCK.kind === "pin") h += '<button type="button" class="lockalt" id="lockAlt">Use the pattern</button>';
   if(LOCK.hasPin && LOCK.kind === "pattern") h += '<button type="button" class="lockalt" id="lockAlt">Use the PIN</button>';
   h += '</div>';
@@ -1185,6 +1188,8 @@ function lockRedraw(){
     LOCK.buf += d; LOCK.msg = ""; lockRedraw();
   }; });
   var go = document.getElementById("lockGo"); if(go) go.onclick = lockDoUnlock;
+  var bio = document.getElementById("lockBio");
+  if(bio) bio.onclick = function(){ lockBioUnlock(); };
   var alt = document.getElementById("lockAlt");
   if(alt) alt.onclick = function(){ LOCK.kind = LOCK.kind === "pin" ? "pattern" : "pin"; LOCK.buf = ""; LOCK.msg = ""; lockRedraw(); };
   var fg = document.getElementById("lockForgot");
@@ -1299,7 +1304,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.432 -->
+<!-- BUILD:1.433 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1680,7 +1685,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.432";                       // is page ka apna build
+var BUILD = "1.433";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -16156,7 +16161,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.432</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.433</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.

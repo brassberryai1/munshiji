@@ -1,8 +1,8 @@
 {
- "version": "1.432",
+ "version": "1.433",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.432/Munshi-1.432.exe",
- "sha256": "ce81c930ba2f8faf7de71152f99b8a36204273f99b206fd94ba38848c072a2be",
- "size": 14892032,
- "notes": "1.432: app lock (card F, piece 1a) - a phone-style lock on the PC app and on the phone page. A 4-6 digit PIN and/or a 3x3 pattern, stored salted and hashed (PBKDF2-SHA256) in the app's private folder, never in plain. The lock is enforced by the app itself, not only by the screen: while locked, every data route answers 'locked', so typing a screen address or calling the app by hand gets nothing. Five wrong tries lock it for five minutes, and that survives a restart. Forgot the PIN: reset the lock on the PC (it is written in the lock file's log); the phone cannot reset or change it, only unlock. Unlock lasts 12 hours or until 'Lock now'. Set it in Settings > App lock. Face ID / fingerprint comes next (1.433)."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.433/Munshi-1.433.exe",
+ "sha256": "ddf530b3375a331846c5811e86639e9bb9dc6af57b8604a2f799dddf37deace8",
+ "size": 14935552,
+ "notes": "1.433: Face ID / fingerprint (card F, piece 1b) on the PC. Settings > App lock has 'Set up Face ID / fingerprint'; after that the lock screen offers it, with the PIN and pattern always there as the fallback. The check is real: the app reads the public key from the registration answer, then on every unlock it verifies the signature itself (ECDSA-P256 over the authenticator data and the hashed page answer), plus the address hash and the user-verified flag. Wrong attempts count towards the same 5-try, 5-minute lockout. Needs the app opened at http://localhost:<port> - browsers do not accept an IP address for this - and says so plainly at 127.0.0.1. PIN and pattern are unchanged. Nothing is written to Tally."
 }

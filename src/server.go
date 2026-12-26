@@ -2001,6 +2001,8 @@ func startServer() (string, error) {
 	mux.HandleFunc("/api/lock/remove", lockRemoveHandler)
 	mux.HandleFunc("/api/lock/lock", lockNowHandler)
 	mux.HandleFunc("/api/lock/reset", lockResetHandler)
+	mux.HandleFunc("/api/lock/bio/begin", lockBioBeginHandler)
+	mux.HandleFunc("/api/lock/bio/finish", lockBioFinishHandler)
 	mux.HandleFunc("/api/phone/brs", phoneBrsHandler)
 	// Phone -> PC entries (wahi WiFi). Inbox sirf is PC se padhi jaati hai.
 	mux.HandleFunc("/api/phone/key", phoneKeyHandler)
