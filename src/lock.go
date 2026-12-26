@@ -333,11 +333,16 @@ func lockGate(next http.Handler) http.Handler {
 			return
 		}
 		p := r.URL.Path
-		if strings.HasPrefix(p, "/api/lock/") || !strings.HasPrefix(p, "/api/") {
+		/* 1.434: lock screen ko roles ki list aur role sign-in chahiye - ye do
+		   raaste bina session khule rehte hain (roleGate phir permissions dekhta hai). */
+		if strings.HasPrefix(p, "/api/lock/") || strings.HasPrefix(p, "/api/roles/state") ||
+			strings.HasPrefix(p, "/api/roles/signin") || !strings.HasPrefix(p, "/api/") {
 			next.ServeHTTP(w, r)
 			return
 		}
-		if lockTokenOK(r) {
+		/* 1.434: staff role ka apna session bhi darwaza kholta hai - par uske
+		   permissions roleGate lagata hai, jo iske baad chalta hai. */
+		if lockTokenOK(r) || roleTokenOK(r) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -363,7 +368,7 @@ func lockStateHandler(w http.ResponseWriter, r *http.Request) {
 	lockJSON(w, 200, map[string]interface{}{
 		"ok": true, "enabled": lf.Enabled,
 		"has_pin": lf.PIN != nil, "has_pattern": lf.Pattern != nil, "has_bio": len(lf.Bio) > 0,
-		"bio": bio, "unlocked": lockTokenOK(r), "on_pc": lockIsPC(r),
+		"bio": bio, "unlocked": lockTokenOK(r) || roleTokenOK(r), "on_pc": lockIsPC(r),
 		"retry_after": lockRetryAfter(lf), "attempts_left": lockAttemptsLeft(lf),
 		"tries": lockMaxFail, "penalty_minutes": int(lockPenalty / time.Minute),
 		"session_hours": int(lockSessionID / time.Hour),
@@ -508,7 +513,13 @@ func lockSetupHandler(w http.ResponseWriter, r *http.Request) {
 		lockJSON(w, 500, map[string]interface{}{"ok": false, "error": "The lock could not be saved."})
 		return
 	}
-	lockJSON(w, 200, map[string]interface{}{"ok": true, "enabled": true})
+	/* 1.434: jo abhi PC par baitha hai wahi lock laga raha hai - use apne hi
+	   lock se bahar nahi karna. Isliye setup apne aap ek session de deta hai. */
+	tok, until := lockIssue()
+	if lockIsPC(r) {
+		lockCookieSet(w, tok)
+	}
+	lockJSON(w, 200, map[string]interface{}{"ok": true, "enabled": true, "token": tok, "expires": until.Format(time.RFC3339)})
 }
 
 // lockRemoveHandler: ek tareeka hatao (pin / pattern / bio), ya poora lock band.

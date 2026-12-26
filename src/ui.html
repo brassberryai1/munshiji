@@ -2695,6 +2695,8 @@ html[data-mode="light"][data-theme="K"],html[data-mode="light"][data-theme="K"] 
 .lockalt{appearance:none;border:1px solid #3b4757;background:transparent;color:#c9d5e3;border-radius:12px;
   font:600 13px/1 system-ui,sans-serif;padding:12px 16px;cursor:pointer}
 .lockmsg{color:#ffb4a8;font:500 13px/1.4 system-ui,sans-serif;margin-top:12px;min-height:18px}
+.lockroles{margin-top:18px}
+.lockrolehead{font:500 12px/1 system-ui,sans-serif;color:#8fa3bb;margin-bottom:8px;letter-spacing:.06em;text-transform:uppercase}
 .lockforgot{appearance:none;border:0;background:transparent;color:#8fa3bb;font:500 12.5px/1.4 system-ui,sans-serif;
   margin-top:16px;text-decoration:underline;cursor:pointer}
 </style>
@@ -2806,8 +2808,9 @@ function lockRedraw(){
   if(!el || el.style.display === "none") return;
   var h = '<div class="lockcard">';
   h += '<div class="lockbrand">Munimji</div>';
-  h += '<div class="locktitle">' + (LOCK.wait > 0 ? "Locked for now" : "Munimji is locked") + '</div>';
-  h += '<div class="locksub">' + (LOCK.kind === "pin" ? "Enter your PIN to open the books." : "Draw your pattern to open the books.") + '</div>';
+  var roleMode = !!LOCK.roleId;
+  h += '<div class="locktitle">' + (LOCK.wait > 0 ? "Locked for now" : (roleMode ? "Sign in as " + lockEsc(lockRoleName(LOCK.roleId)) : "Munimji is locked")) + '</div>';
+  h += '<div class="locksub">' + (roleMode ? "Type this person's PIN." : (LOCK.kind === "pin" ? "Enter your PIN to open the books." : "Draw your pattern to open the books.")) + '</div>';
   h += LOCK.kind === "pin" ? lockPadHTML() : lockGridHTML();
   if(LOCK.msg) h += '<div class="lockmsg">' + lockEsc(LOCK.msg) + '</div>';
   if(LOCK.wait > 0) h += '<div class="lockmsg">' + lockEsc(lockWaitText()) + '</div>';
@@ -2818,8 +2821,14 @@ function lockRedraw(){
   if(LOCK.hasPattern && LOCK.kind === "pin") h += '<button type="button" class="lockalt" id="lockAlt">Use the pattern</button>';
   if(LOCK.hasPin && LOCK.kind === "pattern") h += '<button type="button" class="lockalt" id="lockAlt">Use the PIN</button>';
   h += '</div>';
-  if(LOCK.onPc) h += '<button type="button" class="lockforgot" id="lockForgot">Forgot the PIN? Reset the lock on this PC</button>';
+  if(LOCK.onPc && !roleMode) h += '<button type="button" class="lockforgot" id="lockForgot">Forgot the PIN? Reset the lock on this PC</button>';
   h += '</div>';
+  if(!roleMode && LOCK.roles.length){
+    h += '<div class="lockroles"><div class="lockrolehead">or sign in as</div><div class="lockrow">';
+    LOCK.roles.forEach(function(x){ h += '<button type="button" class="lockalt" data-role="' + lockEsc(x.id) + '">' + lockEsc(x.name) + '</button>'; });
+    h += '</div></div>';
+  }
+  if(roleMode) h += '<div class="lockrow"><button type="button" class="lockforgot" id="lockBack">Back to the owner PIN</button></div>';
   el.innerHTML = h;
   el.querySelectorAll("[data-lk]").forEach(function(b){ b.onclick = function(){ lockKey(b.getAttribute("data-lk")); }; });
   el.querySelectorAll("[data-ln]").forEach(function(b){ b.onclick = function(){
@@ -2827,7 +2836,12 @@ function lockRedraw(){
     if(LOCK.buf.indexOf(d) >= 0){ LOCK.msg = "That dot is already joined."; lockRedraw(); return; }
     LOCK.buf += d; LOCK.msg = ""; lockRedraw();
   }; });
-  var go = document.getElementById("lockGo"); if(go) go.onclick = lockDoUnlock;
+  var go = document.getElementById("lockGo"); if(go) go.onclick = roleMode ? lockRoleSignin : lockDoUnlock;
+  el.querySelectorAll("[data-role]").forEach(function(b){
+    b.onclick = function(){ LOCK.roleId = b.getAttribute("data-role"); LOCK.buf = ""; LOCK.msg = ""; lockRedraw(); };
+  });
+  var back = document.getElementById("lockBack");
+  if(back) back.onclick = function(){ LOCK.roleId = ""; LOCK.buf = ""; LOCK.msg = ""; lockRedraw(); };
   var bio = document.getElementById("lockBio");
   if(bio) bio.onclick = function(){ lockBioUnlock(); };
   var alt = document.getElementById("lockAlt");
@@ -2841,10 +2855,51 @@ function lockRedraw(){
     });
   };
 }
+
+/* ---- 1.434: staff roles. Lock screen par "Sign in as" - har role ka apna PIN.
+   Permission server par lagti hai (roleGate), yahan sirf darwaza hai. ---- */
+LOCK.roles = [];
+LOCK.roleId = "";
+LOCK.me = null;
+LOCK.roleTok = "";
+function lockFetchRoles(){
+  return fetch(LOCK_URL("/api/roles/state"), {cache:"no-store"}).then(function(r){ return r.json(); })
+    .then(function(j){
+      LOCK.roles = (j && j.roles) || [];
+      LOCK.me = (j && j.me && j.me.id) ? j.me : null;
+      return j;
+    }).catch(function(){ return null; });
+}
+function lockRoleSignin(){
+  if(LOCK.busy || LOCK.wait > 0) return;
+  if(!LOCK.buf){ LOCK.msg = "Type the PIN first."; lockRedraw(); return; }
+  LOCK.busy = true; LOCK.msg = "";
+  lockRedraw();
+  lockSend("/api/roles/signin", {id: LOCK.roleId, pin: LOCK.buf}).then(function(j){
+    LOCK.busy = false;
+    if(j.ok){
+      LOCK.buf = ""; LOCK.wait = 0;
+      LOCK.roleTok = j.token || "";
+      try{ lockSaveRole(j.token || ""); }catch(e){}
+      location.reload();
+      return;
+    }
+    LOCK.buf = "";
+    LOCK.wait = j.retry_after || 0;
+    LOCK.msg = j.error || "That did not work.";
+    lockRedraw();
+    if(LOCK.wait > 0) lockTick();
+  });
+}
+function lockRoleName(id){
+  for(var i = 0; i < LOCK.roles.length; i++) if(LOCK.roles[i].id === id) return LOCK.roles[i].name;
+  return "";
+}
+
 /* lockCheck: lock on hai aur khula nahi to lock screen dikhao. true = andar
    jaane do. */
 function lockCheck(){
-  return lockFetchState().then(function(j){
+  return lockFetchRoles().then(function(){ return lockFetchState(); }).then(function(j){
     if(!j || !j.enabled) return true;
     if(j.unlocked) return true;
     LOCK.kind = j.hasPin ? "pin" : (j.hasPattern ? "pattern" : "pin");
@@ -2858,6 +2913,7 @@ function lockCheck(){
 function LOCK_URL(p){ return p; }
 function LOCK_HEAD(){ return {"Content-Type":"application/json"}; }
 function lockUnlocked(){ location.reload(); }
+function lockSaveRole(t){}   /* PC par cookie khud chali jaati hai */
 
 /* ---- 1.433: Face ID / fingerprint (WebAuthn) - sirf PC par, aur sirf tab jab
    app http://localhost par khula ho (WebAuthn IP address ko RP ID nahi leta). ---- */
@@ -2923,6 +2979,97 @@ function lockBioUnlock(){
   }).catch(function(e){
     LOCK.msg = "Face ID / fingerprint was not used: " + ((e && e.message) || "cancelled"); lockRedraw();
   });
+}
+
+/* ---- 1.434: Settings > Staff. Sirf owner (server bhi yahi kehta hai). ---- */
+function staffPaint(msg){
+  var el = document.getElementById("staffCardBody");
+  if(!el) return;
+  el.innerHTML = '<div class="muted" style="font-size:12.5px">Loading the staff list...</div>';
+  fetch("/api/roles", {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(j){
+    var h = "";
+    var roles = (j && j.roles) || [];
+    h += '<div class="muted" style="font-size:12.5px;margin-bottom:10px">You are the owner: everything stays open to you. '
+      + 'Everyone below signs in with their own PIN, and the app itself refuses the screens they are not allowed - not just the buttons.</div>';
+    if(roles.length){
+      h += '<table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:12px">'
+        + '<tr style="text-align:left;color:#666"><th style="padding:6px 8px">Name</th><th style="padding:6px 8px">Role</th>'
+        + '<th style="padding:6px 8px">Can see P&amp;L</th><th style="padding:6px 8px">Can see bank</th>'
+        + '<th style="padding:6px 8px">Can approve the queue</th><th style="padding:6px 8px">Parties</th><th></th></tr>';
+      roles.forEach(function(x){
+        var p = x.perms || {};
+        h += '<tr style="border-top:1px solid #eee">'
+          + '<td style="padding:6px 8px">' + lockEsc(x.name) + '</td>'
+          + '<td style="padding:6px 8px">' + lockEsc(x.kind) + '</td>'
+          + '<td style="padding:6px 8px">' + (p.canViewPnL ? "yes" : "-") + '</td>'
+          + '<td style="padding:6px 8px">' + (p.canViewBank ? "yes" : "-") + '</td>'
+          + '<td style="padding:6px 8px">' + (p.canApproveQueue ? "yes" : "-") + '</td>'
+          + '<td style="padding:6px 8px">' + lockEsc((p.parties && p.parties.length) ? p.parties.join(", ") : "all") + '</td>'
+          + '<td style="padding:6px 8px;text-align:right"><button class="btn ghost small" data-rm="' + lockEsc(x.id) + '">Remove</button></td></tr>';
+      });
+      h += '</table>';
+    } else {
+      h += '<div class="muted" style="font-size:12.5px;margin-bottom:10px">Nobody else is on this app yet.</div>';
+    }
+    h += '<div class="row" style="gap:10px;flex-wrap:wrap;align-items:center">'
+      + '<input class="input" id="stName" placeholder="Name" style="max-width:170px;padding:8px 10px">'
+      + '<select class="input" id="stKind" style="max-width:150px;padding:8px 10px">'
+      + '<option value="accountant">Accountant</option><option value="salesman">Salesman</option><option value="ca">CA</option></select>'
+      + '<input class="input" id="stPin" type="password" inputmode="numeric" maxlength="6" placeholder="4 to 6 digit PIN" style="max-width:170px;padding:8px 10px">'
+      + '</div>'
+      + '<div class="row" style="gap:16px;flex-wrap:wrap;margin-top:10px;font-size:13px">'
+      + '<label><input type="checkbox" id="stPnl"> Can see P&amp;L</label>'
+      + '<label><input type="checkbox" id="stBank"> Can see bank</label>'
+      + '<label><input type="checkbox" id="stQueue"> Can approve the queue</label>'
+      + '</div>'
+      + '<div class="row" style="gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px">'
+      + '<input class="input" id="stParties" placeholder="Parties (comma separated, blank = all)" style="max-width:360px;padding:8px 10px">'
+      + '<button class="btn" id="stAdd">Add this person</button></div>'
+      + '<div class="muted" id="stMsg" style="font-size:12.5px;margin-top:8px"></div>';
+    el.innerHTML = h;
+    var m = document.getElementById("stMsg"); if(m && msg) m.textContent = msg;
+    el.querySelectorAll("[data-rm]").forEach(function(b){
+      b.onclick = function(){
+        var id = b.getAttribute("data-rm");
+        if(!confirm("Remove this person? Their PIN stops working straight away.")) return;
+        fetch("/api/roles/remove", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({id:id})})
+          .then(function(r){ return r.json(); }).then(function(k){
+            staffPaint(k.ok ? "Removed." : (k.error || "Could not remove."));
+          });
+      };
+    });
+    var add = document.getElementById("stAdd");
+    if(add) add.onclick = function(){
+      var name = (document.getElementById("stName") || {}).value || "";
+      var kind = (document.getElementById("stKind") || {}).value || "accountant";
+      var pin = (document.getElementById("stPin") || {}).value || "";
+      var parties = ((document.getElementById("stParties") || {}).value || "").split(",").map(function(x){ return x.trim(); }).filter(Boolean);
+      var body = {name:name, kind:kind, pin:pin, perms:{
+        canViewPnL: !!(document.getElementById("stPnl") || {}).checked,
+        canViewBank: !!(document.getElementById("stBank") || {}).checked,
+        canApproveQueue: !!(document.getElementById("stQueue") || {}).checked,
+        parties: parties}};
+      fetch("/api/roles/add", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)})
+        .then(function(r){ return r.json(); }).then(function(k){
+          staffPaint(k.ok ? (name + " can now sign in with that PIN.") : (k.error || "Could not add."));
+        });
+    };
+  }).catch(function(){ el.innerHTML = '<div class="muted">The staff list could not be read.</div>'; });
+}
+/* role session dikhne wali patti */
+function roleStrip(){
+  fetch("/api/roles/state", {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(j){
+    if(!j || !j.me || !j.me.id) return;
+    var d = document.createElement("div");
+    d.id = "roleStrip";
+    d.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:9000;background:#1a212b;color:#eef2f7;"
+      + "font:600 13px/1.4 system-ui,sans-serif;padding:10px 16px;display:flex;gap:14px;align-items:center;justify-content:center";
+    d.innerHTML = '<span>Signed in as ' + lockEsc(j.me.name) + ' (' + lockEsc(j.me.kind) + ') - only what the owner allowed is open.</span>'
+      + '<button class="btn ghost small" id="roleOut" style="color:#eef2f7;border-color:#3b4757">Sign out</button>';
+    document.body.appendChild(d);
+    var b = document.getElementById("roleOut");
+    if(b) b.onclick = function(){ fetch("/api/roles/signout", {method:"POST"}).then(function(){ location.reload(); }); };
+  }).catch(function(){});
 }
 
 /* Settings ka "App lock" card. */
@@ -3691,6 +3838,12 @@ function lockPaintSettings(msg){
       <div style="font-weight:600">App lock</div>
       <div class="muted" style="font-size:12.5px;margin-top:2px">A PIN or a pattern that Munimji asks for before it shows the books, on this PC and on the phone page.</div>
       <div id="lockCardBody" style="margin-top:12px"></div>
+    </div>
+    <!-- 1.434: staff roles - Owner / Accountant / Salesman / CA -->
+    <div class="card" id="staffCard" style="margin-bottom:14px">
+      <div style="font-weight:600">Staff</div>
+      <div class="muted" style="font-size:12.5px;margin-top:2px">Who else can open Munimji, and what each of them is allowed to see. The app refuses the screens they are not allowed, even if an address is typed by hand.</div>
+      <div id="staffCardBody" style="margin-top:12px"></div>
     </div>
   <div class="acc" id="acc">
     <div class="accrow">
@@ -16081,6 +16234,8 @@ if($("#scanRead")) $("#scanRead").onclick = function(){
   })();
   paintVoucherFields(st.voucher_fields);
   lockPaintSettings();
+  staffPaint();
+  roleStrip();
   applyTheme(urlTheme() || st.theme || "K");
   applyMode(urlMode() || st.mode || "light");
   document.querySelectorAll("#themePick button").forEach(b=>{

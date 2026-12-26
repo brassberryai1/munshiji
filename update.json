@@ -1,8 +1,8 @@
 {
- "version": "1.437",
+ "version": "1.438",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.437/Munshi-1.437.exe",
- "sha256": "5ce7ef8627951f583481f32daec3fc437421c9f632ff0d86d8676b121b2afebc",
- "size": 14959616,
- "notes": "1.437: phone Transporters (owner, 26 Dec 2026, screenshot). Suggestions are now short: one chip per city (a destination like Rajkot, Surat, Mumbai gives Rajkot, Surat, Mumbai separately), at most 6 chips in 2-3 lines, and they go away once the box holds a whole city or name, so the list is right under the search. PC unchanged. Nothing is written to Tally."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.438/Munshi-1.438.exe",
+ "sha256": "0551b3517024b91a103a549034cfff66d7075b5b5e99fc6bf3f97592c2977077",
+ "size": 15010304,
+ "notes": "1.438: staff roles (card F, piece 2) - Owner / Accountant / Salesman / CA. Settings > Staff adds a person with their own 4-6 digit PIN, what they may see (P&L, bank, approve the queue) and which parties. They sign in on the lock screen ('or sign in as'), and the app itself refuses the screens they are not allowed - a Salesman typing a screen address gets nothing, not just a hidden button. A role session lasts 4 hours; a wrong PIN counts towards the same five-try lockout. The whole-book answers (phone data, snapshot, Excel export) are refused to role sessions until the payload can be filtered per role - that is the next piece."
 }

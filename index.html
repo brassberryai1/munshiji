@@ -1055,6 +1055,8 @@ html body #mdDetail#mdDetail:has(.lmslip) button#mdDetail_x,html body #mdDetail#
 .lockalt{appearance:none;border:1px solid #3b4757;background:transparent;color:#c9d5e3;border-radius:12px;
   font:600 13px/1 system-ui,sans-serif;padding:12px 16px;cursor:pointer}
 .lockmsg{color:#ffb4a8;font:500 13px/1.4 system-ui,sans-serif;margin-top:12px;min-height:18px}
+.lockroles{margin-top:18px}
+.lockrolehead{font:500 12px/1 system-ui,sans-serif;color:#8fa3bb;margin-bottom:8px;letter-spacing:.06em;text-transform:uppercase}
 .lockforgot{appearance:none;border:0;background:transparent;color:#8fa3bb;font:500 12.5px/1.4 system-ui,sans-serif;
   margin-top:16px;text-decoration:underline;cursor:pointer}
 </style>
@@ -1166,8 +1168,9 @@ function lockRedraw(){
   if(!el || el.style.display === "none") return;
   var h = '<div class="lockcard">';
   h += '<div class="lockbrand">Munimji</div>';
-  h += '<div class="locktitle">' + (LOCK.wait > 0 ? "Locked for now" : "Munimji is locked") + '</div>';
-  h += '<div class="locksub">' + (LOCK.kind === "pin" ? "Enter your PIN to open the books." : "Draw your pattern to open the books.") + '</div>';
+  var roleMode = !!LOCK.roleId;
+  h += '<div class="locktitle">' + (LOCK.wait > 0 ? "Locked for now" : (roleMode ? "Sign in as " + lockEsc(lockRoleName(LOCK.roleId)) : "Munimji is locked")) + '</div>';
+  h += '<div class="locksub">' + (roleMode ? "Type this person's PIN." : (LOCK.kind === "pin" ? "Enter your PIN to open the books." : "Draw your pattern to open the books.")) + '</div>';
   h += LOCK.kind === "pin" ? lockPadHTML() : lockGridHTML();
   if(LOCK.msg) h += '<div class="lockmsg">' + lockEsc(LOCK.msg) + '</div>';
   if(LOCK.wait > 0) h += '<div class="lockmsg">' + lockEsc(lockWaitText()) + '</div>';
@@ -1178,8 +1181,14 @@ function lockRedraw(){
   if(LOCK.hasPattern && LOCK.kind === "pin") h += '<button type="button" class="lockalt" id="lockAlt">Use the pattern</button>';
   if(LOCK.hasPin && LOCK.kind === "pattern") h += '<button type="button" class="lockalt" id="lockAlt">Use the PIN</button>';
   h += '</div>';
-  if(LOCK.onPc) h += '<button type="button" class="lockforgot" id="lockForgot">Forgot the PIN? Reset the lock on this PC</button>';
+  if(LOCK.onPc && !roleMode) h += '<button type="button" class="lockforgot" id="lockForgot">Forgot the PIN? Reset the lock on this PC</button>';
   h += '</div>';
+  if(!roleMode && LOCK.roles.length){
+    h += '<div class="lockroles"><div class="lockrolehead">or sign in as</div><div class="lockrow">';
+    LOCK.roles.forEach(function(x){ h += '<button type="button" class="lockalt" data-role="' + lockEsc(x.id) + '">' + lockEsc(x.name) + '</button>'; });
+    h += '</div></div>';
+  }
+  if(roleMode) h += '<div class="lockrow"><button type="button" class="lockforgot" id="lockBack">Back to the owner PIN</button></div>';
   el.innerHTML = h;
   el.querySelectorAll("[data-lk]").forEach(function(b){ b.onclick = function(){ lockKey(b.getAttribute("data-lk")); }; });
   el.querySelectorAll("[data-ln]").forEach(function(b){ b.onclick = function(){
@@ -1187,7 +1196,12 @@ function lockRedraw(){
     if(LOCK.buf.indexOf(d) >= 0){ LOCK.msg = "That dot is already joined."; lockRedraw(); return; }
     LOCK.buf += d; LOCK.msg = ""; lockRedraw();
   }; });
-  var go = document.getElementById("lockGo"); if(go) go.onclick = lockDoUnlock;
+  var go = document.getElementById("lockGo"); if(go) go.onclick = roleMode ? lockRoleSignin : lockDoUnlock;
+  el.querySelectorAll("[data-role]").forEach(function(b){
+    b.onclick = function(){ LOCK.roleId = b.getAttribute("data-role"); LOCK.buf = ""; LOCK.msg = ""; lockRedraw(); };
+  });
+  var back = document.getElementById("lockBack");
+  if(back) back.onclick = function(){ LOCK.roleId = ""; LOCK.buf = ""; LOCK.msg = ""; lockRedraw(); };
   var bio = document.getElementById("lockBio");
   if(bio) bio.onclick = function(){ lockBioUnlock(); };
   var alt = document.getElementById("lockAlt");
@@ -1201,10 +1215,51 @@ function lockRedraw(){
     });
   };
 }
+
+/* ---- 1.434: staff roles. Lock screen par "Sign in as" - har role ka apna PIN.
+   Permission server par lagti hai (roleGate), yahan sirf darwaza hai. ---- */
+LOCK.roles = [];
+LOCK.roleId = "";
+LOCK.me = null;
+LOCK.roleTok = "";
+function lockFetchRoles(){
+  return fetch(LOCK_URL("/api/roles/state"), {cache:"no-store"}).then(function(r){ return r.json(); })
+    .then(function(j){
+      LOCK.roles = (j && j.roles) || [];
+      LOCK.me = (j && j.me && j.me.id) ? j.me : null;
+      return j;
+    }).catch(function(){ return null; });
+}
+function lockRoleSignin(){
+  if(LOCK.busy || LOCK.wait > 0) return;
+  if(!LOCK.buf){ LOCK.msg = "Type the PIN first."; lockRedraw(); return; }
+  LOCK.busy = true; LOCK.msg = "";
+  lockRedraw();
+  lockSend("/api/roles/signin", {id: LOCK.roleId, pin: LOCK.buf}).then(function(j){
+    LOCK.busy = false;
+    if(j.ok){
+      LOCK.buf = ""; LOCK.wait = 0;
+      LOCK.roleTok = j.token || "";
+      try{ lockSaveRole(j.token || ""); }catch(e){}
+      location.reload();
+      return;
+    }
+    LOCK.buf = "";
+    LOCK.wait = j.retry_after || 0;
+    LOCK.msg = j.error || "That did not work.";
+    lockRedraw();
+    if(LOCK.wait > 0) lockTick();
+  });
+}
+function lockRoleName(id){
+  for(var i = 0; i < LOCK.roles.length; i++) if(LOCK.roles[i].id === id) return LOCK.roles[i].name;
+  return "";
+}
+
 /* lockCheck: lock on hai aur khula nahi to lock screen dikhao. true = andar
    jaane do. */
 function lockCheck(){
-  return lockFetchState().then(function(j){
+  return lockFetchRoles().then(function(){ return lockFetchState(); }).then(function(j){
     if(!j || !j.enabled) return true;
     if(j.unlocked) return true;
     LOCK.kind = j.hasPin ? "pin" : (j.hasPattern ? "pattern" : "pin");
@@ -1231,6 +1286,8 @@ function LOCK_HEAD(){
   return h;
 }
 function lockUnlocked(){ location.reload(); }
+function lockSaveRole(t){ try{ localStorage.setItem("hisab_role_tok", t || ""); }catch(e){} }
+try{ LOCK.roleTok = localStorage.getItem("hisab_role_tok") || ""; }catch(e){}
 try{ LOCK.tok = localStorage.getItem("hisab_lock_tok") || ""; }catch(e){}
 (function(){
   var inner = lockUnlocked;
@@ -1243,17 +1300,22 @@ try{ LOCK.tok = localStorage.getItem("hisab_lock_tok") || ""; }catch(e){}
   var orig = window.fetch;
   window.fetch = function(u, o){
     try{
-      if(LOCK.tok && typeof u === "string" && u.indexOf("/api/") >= 0 && u.indexOf("/api/lock/") < 0){
+      if((LOCK.tok || LOCK.roleTok) && typeof u === "string" && u.indexOf("/api/") >= 0 && u.indexOf("/api/lock/") < 0 && u.indexOf("/api/roles/signin") < 0){
         var base = (SERVED || !PC || !PC.host) ? "" : ("http://" + PC.host + ":" + (PC.port || 8090));
         var abs = u.indexOf("http") === 0 ? u : (base + u);
         if(abs.indexOf(base + "/api/") === 0){
           o = o || {};
           var h = {};
           for(var k in (o.headers || {})) h[k] = o.headers[k];
+          if(LOCK.tok) h["X-Munji-Lock"] = LOCK.tok;
+          if(LOCK.roleTok) h["X-Munji-Role"] = LOCK.roleTok;
           if(o.method && o.method !== "GET" && o.method !== "HEAD"){
-            h["X-Munji-Lock"] = LOCK.tok; u = abs;
+            u = abs;
           } else {
-            u = abs + (abs.indexOf("?") >= 0 ? "&" : "?") + "k=" + encodeURIComponent(LOCK.tok);
+            var q = [];
+            if(LOCK.tok) q.push("k=" + encodeURIComponent(LOCK.tok));
+            if(LOCK.roleTok) q.push("role=" + encodeURIComponent(LOCK.roleTok));
+            if(q.length) u = abs + (abs.indexOf("?") >= 0 ? "&" : "?") + q.join("&");
           }
           o.headers = h;
         }
@@ -1304,7 +1366,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.437 -->
+<!-- BUILD:1.438 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1699,7 +1761,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.437";                       // is page ka apna build
+var BUILD = "1.438";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -16503,7 +16565,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.437</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.438</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.

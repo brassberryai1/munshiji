@@ -2003,6 +2003,14 @@ func startServer() (string, error) {
 	mux.HandleFunc("/api/lock/reset", lockResetHandler)
 	mux.HandleFunc("/api/lock/bio/begin", lockBioBeginHandler)
 	mux.HandleFunc("/api/lock/bio/finish", lockBioFinishHandler)
+	// 1.434: staff roles - Owner / Accountant / Salesman / CA
+	mux.HandleFunc("/api/roles", roleListHandler)
+	mux.HandleFunc("/api/roles/state", roleStateHandler)
+	mux.HandleFunc("/api/roles/add", roleAddHandler)
+	mux.HandleFunc("/api/roles/remove", roleRemoveHandler)
+	mux.HandleFunc("/api/roles/perms", rolePermsHandler)
+	mux.HandleFunc("/api/roles/signin", roleSigninHandler)
+	mux.HandleFunc("/api/roles/signout", roleSignoutHandler)
 	mux.HandleFunc("/api/phone/brs", phoneBrsHandler)
 	// Phone -> PC entries (wahi WiFi). Inbox sirf is PC se padhi jaati hai.
 	mux.HandleFunc("/api/phone/key", phoneKeyHandler)
@@ -2052,7 +2060,7 @@ func startServer() (string, error) {
 	if ln == nil {
 		return "", fmt.Errorf("no free port between %d and %d: %v", appPortBase, appPortBase+9, err)
 	}
-	go http.Serve(ln, lanGuard(lockGate(mux)))
+	go http.Serve(ln, lanGuard(lockGate(roleGate(mux))))
 	go cloudRetryLoop()
 	// 1.204: phone ki band entries PC par apne aap aati rahein - koi file
 	// uthane ki zaroorat nahi, koi button nahi. Sirf jab cloud chal raha ho.
@@ -2094,7 +2102,9 @@ func lanGuard(next http.Handler) http.Handler {
 			"/api/phone/format", "/api/phone/paircode",
 			// 1.432: phone lock screen se unlock karta hai; setup / remove / reset
 			// sirf PC se (handler bhi wahi kehta hai).
-			"/api/lock/state", "/api/lock/unlock", "/api/lock/lock":
+			"/api/lock/state", "/api/lock/unlock", "/api/lock/lock",
+			// 1.434: phone se role sign-in (permissions roleGate lagata hai)
+			"/api/roles/state", "/api/roles/signin":
 			next.ServeHTTP(w, r)
 		default:
 			http.Error(w, "This address only answers the Munimji phone page.", http.StatusForbidden)
