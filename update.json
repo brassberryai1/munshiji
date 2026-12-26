@@ -1,8 +1,8 @@
 {
- "version": "1.461",
+ "version": "1.462",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.461/Munshi-1.461.exe",
- "sha256": "d86aac77fe837b25c58a3409c08c0e75510e68aaeeef23c0b7c36f23ef506bfa",
- "size": 15150592,
- "notes": "1.461: transport report bold aur bada, aur plain report me ek transporter ki ek hi line. (1) Dono reports ka text bold aur 16 se 18 - layout wahi jo aapne pasand kiya: city-wise me naam shehar ke neeche thoda andar, GST aur phone sirf apne sabse lambe text jitne, naam ko baaki jagah. Ek bhi GSTIN do line me nahi tootta, ek bhi naam kata nahi. (2) Plain report me ab ek transporter ki ek hi line aur uske saare number usi line me - koi naam do baar nahi. Header par dono ginti: 167 transporters, 202 numbers. (3) Page: city-wise 6, plain 4. Bold aur bade font ke saath ye hi ginti banti hai. Koi figure, total ya voucher nahi badla."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.462/Munshi-1.462.exe",
+ "sha256": "f8e00fc97c4a869eb4e568aefc8eab3e1c77859f9658b8d27ac221946e93b247",
+ "size": 15151616,
+ "notes": "1.462: transport report me koi cell kata nahi. (1) Pehle plain report me Destination ka column text cut kar raha tha (\"Modasi\" - Modasa aadha) kyunki report index 1 ko GST samajh kar usse kabhi na tootne wala column maan rahi thi. Ab har report apne columns ke naam se jaanti hai: sirf GST apne content jitna fix hai, aur naam/destination/phone poore size par apni hi row me agli line par jaate hain - row oonchi hoti hai, value katti nahi, chhoti nahi hoti, \"...\" bhi nahi lagta. (2) City-wise report me jis cell me teen-se-zyada number hain wo agli line par jaate hain, number beech se nahi tootta. (3) Check: dono reports ke 2377 cells padh kar dekhe - 0 clipped, 0 adhoore. Page: plain 6, city-wise 6. Koi figure, total ya voucher nahi badla."
 }

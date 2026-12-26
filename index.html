@@ -1531,7 +1531,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.461 -->
+<!-- BUILD:1.462 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1937,7 +1937,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.461";                       // is page ka apna build
+var BUILD = "1.462";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -4091,7 +4091,7 @@ try{ if(/[?&]debug=1\b/.test(location.search)) window.__munshiSync = {pushQueue:
   /* 1.455: live check ke liye - phone ka lifafa aur "kya PC naya padh sakta hai". */
   lockEntry: lockEntry, lockEntryLegacy: lockEntryLegacy, pcSupportsEntryV2: pcSupportsEntryV2, pcBuildGet: pcBuildGet, pcBuildSet: pcBuildSet,
   /* 1.456: seed load aur transporter screen ko bahar se chalane ke liye (sirf debug=1). */
-  trImport: trImport, trLoad: trLoad, trNormDest: trNormDest, openTransports: openTransports, trCityGroups: trCityGroups, trCityPdfModel: trCityPdfModel, lmPages: lmPages,
+  trImport: trImport, trLoad: trLoad, trNormDest: trNormDest, openTransports: openTransports, trCityGroups: trCityGroups, trCityPdfModel: trCityPdfModel, trListModel: trListModel, lmPages: lmPages,
   // render checks ke liye: data aur haal haath se lagana (sirf debug=1 par)
   rigData: function(d, asof, st){ REAL=d; D=d; if(d) d._cloud=true; FBC.asof=asof||""; FBC.state=st||"ok"; stack.length=0; draw(); },
   rigQueue: function(q, status){ QUEUE.length=0; (q||[]).forEach(function(e){ QUEUE.push(e); }); ENTRY_STATUS=status||{}; saveQueue(); saveEntryStatus(); openEntries(); },
@@ -10343,9 +10343,12 @@ function lmPages(m){
            chaura hota hai, aur report ek hi column me chhapti hai. */
         /* plain report: destination aur phone dono poore content jitne - ek
            bhi naam ya number katta nahi, aur phone ek hi line par rehta hai. */
-        out[1] = Math.min(fullNeed[1], Math.round(w * 0.22));
+        out[2] = fullNeed[2];
         out[3] = fullNeed[3];
-        out[0] = Math.max(200, w - out[1] - out[3] - fullNeed[2]);
+        /* destination ko uska poora content; naam jo bache (aur naam hi wo
+           column hai jo agli line par ja sakta hai). */
+        out[1] = Math.min(fullNeed[1], Math.max(160, w - out[2] - out[3] - 240));
+        out[0] = Math.max(240, w - out[1] - out[2] - out[3]);
       } else {
         out[0] = Math.min(need[0], nameCap);
         var used = out[0] + fixedSum;
@@ -10401,27 +10404,30 @@ function lmPages(m){
       var w = c.w[i]-14-(i===0 && ind ? Math.max(0, ind-7) : 0), base=((bold||denseBold)?"bold ":"")+size+"px Arial";
       if(!nw) return wrap(v==null?"":v, w);
       var t = String(v==null?"":v);
-      /* 1.460: phone cell me number comma se alag hote hain - unke beech jagah
-         daal do, taaki line wahin tootte aur har number poora rahe. */
-      if(i === c.w.length-1) t = t.replace(/,/g, ", ");
+      /* 1.460: phone aur destination cell me number/shehar comma se alag hote
+         hain - unke beech jagah daal do, taaki line wahin tootte aur har value
+         pooree rahe. */
+      if(i === c.w.length-1 || i === 1) t = t.replace(/,/g, ", ");
       g.font = base;
       if(g.measureText(t).width <= w){ fonts[i]=base; return [t]; }
-      /* GST (doosra column) kabhi chhota ya toota nahi - uska column hi poora
-         chaura hai. Contact (teesra) bhi poore size par rehta hai aur zaroorat
-         pade to do line me tootta hai. Sirf naam chhota hota hai, 9px tak,
-         phir wo bhi do line me. */
-      /* GST ka column poora chaura hai - wo kabhi do line me nahi jaata. */
-      if(i === 1){ fonts[i]=base; return [t]; }
-      var keepSize = (i >= 1);
-      if(!keepSize){
-        for(var sz=size-1; sz>=9; sz--){
-          var f=(bold?"bold ":"")+sz+"px Arial"; g.font=f;
-          if(g.measureText(t).width <= w){ fonts[i]=f; return [t]; }
-        }
-      }
+      /* 1.462 (main, 26 Dec 2026: "no cell is ever clipped"): sirf wahi column
+         bina toote chhapta hai jiski chaudai uske content se napi gayi hai
+         (GST aur phone). Baaki - naam aur destination - poore size par rehte
+         hain aur apni hi row me agli line par jaate hain; row oonchi ho jaati
+         hai. Koi value katti nahi, chhoti nahi hoti, "..." bhi nahi lagta.
+         Pehle index 1 ko GST samajh kar kabhi na tootne wala column maan liya
+         gaya tha - plain report me index 1 destination hai, isi liye wahan text
+         cut raha tha. */
+      var fixedCols = (c.p && c.p.fixed) || [];
+      if(fixedCols.indexOf(i) >= 0){ fonts[i]=base; return [t]; }
       g.font = base; fonts[i]=base;
       return wrap(t, w);
     }), h=Math.max.apply(null,L.map(function(a){return a.length;}))*lh+pad, x=c.x;
+    /* 1.462: check karne ke liye ki jo chhapa wahi poora chhapa - har cell ki
+       wahi lines jo fillText ko jaati hain, ek array me. Sirf jab audit on ho. */
+    if(typeof window !== "undefined" && window.__munshiAuditOn){
+      L.forEach(function(lines,i){ window.__munshiAuditLog.push({col:i, w:c.w[i], lines:lines.slice(), src:String(vals[i]==null?"":vals[i])}); });
+    }
     if(c.y+h > H-40) return false;
     L.forEach(function(lines,i){ g.fillStyle=bg; g.fillRect(x,c.y,c.w[i],h); g.strokeStyle="#c5d8f2"; g.strokeRect(x,c.y,c.w[i],h); g.fillStyle=fg;
       if(nw && fonts[i]) g.font = fonts[i];
@@ -15817,7 +15823,7 @@ function trListModel(){
   return {title:"Transporters", sub:"Transport list  |  " + list.length + " transporters, " + nums + " numbers on this phone",
     info:["One line per transporter; all of that transporter's numbers sit in that line, none dropped.",
           "From this phone only - no transporter detail is on the PC or in Tally."],
-    parts:[{name:"Transporters", head:head, rows:rows, foot:null, nowrap:true, dense:true}]};
+    parts:[{name:"Transporters", head:head, rows:rows, foot:null, nowrap:true, dense:true, fixed:[2]}]};
 }
 function trVchModel(){
   return {title:"Transport on vouchers", sub:"Transport details Tally sent  |  " + trToday(),
@@ -15969,8 +15975,8 @@ function trCityPdfModel(){
   var head = ["City / Transport","GST","Contact"];
   return {title:"Transporters - city-wise", sub:"Every city, every transporter  |  " + d.total + " transporters in " + d.cities + " cities" + (d.noCity ? " plus " + d.noCity + " with no city" : ""),
     info:info,
-    parts:[{name:"", head:head, rows:A, nowrap:true, dense:true, foot:null},
-           {name:"", head:head, rows:B, nowrap:true, dense:true, foot:[["Total " + d.total + " transporters", "", ""]]}]};
+    parts:[{name:"", head:head, rows:A, nowrap:true, dense:true, foot:null, fixed:[1]},
+           {name:"", head:head, rows:B, nowrap:true, dense:true, foot:[["Total " + d.total + " transporters", "", ""]], fixed:[1]}]};
 }
 function trCityPdfModelOld(){
   var r = trCityPdfRows(), d = r.d;
@@ -17618,7 +17624,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.461</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.462</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
