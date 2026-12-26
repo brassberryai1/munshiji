@@ -5,6 +5,7 @@ package main
 // Rajiv ka Tally bhejta hai (rajivTB / rajivPL, 1.149 ke test se).
 
 import (
+	"net"
 	"strings"
 	"testing"
 )
@@ -51,6 +52,11 @@ func TestReadReportNowBringsClosingStockWithoutSync(t *testing.T) {
 }
 
 func TestReadReportNowSaysSoWhenTallyIsNotThere(t *testing.T) {
+	if ln, err := net.Listen("tcp", "127.0.0.1:9000"); err != nil {
+		t.Skipf("port 9000 is busy (%v) - mock Tally band karke chalao", err)
+	} else {
+		ln.Close()
+	}
 	oldRaw, oldRep := TB_RAW, TALLY_REPORT
 	defer func() { TB_RAW, TALLY_REPORT = oldRaw, oldRep }()
 	TB_RAW = ""
