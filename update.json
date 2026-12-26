@@ -2,7 +2,7 @@
  "version": "1.467",
  "zip_url": "",
  "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.467/Munshi-1.467.exe",
- "size": 15162880,
+ "size": 15221760,
  "notes": "1.467: Rent Bill (fixed charges, no items) on Phone & PC, Staff Roles Piece 3 UI gating, Daily 9 PM Summary + Auto-Reminder toggle, Salesman Visit Check-in, and indented City-wise Transport PDF.",
- "sha256": "49475efd6a2630feb984a200fd627ce9473416c7de3fd4b252463ef5460088ae"
+ "sha256": "390fe360338859d817498a10dc96ee0e21743dc170ee649d272c1fb64e84028a"
 }
