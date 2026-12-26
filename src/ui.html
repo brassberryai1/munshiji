@@ -2232,6 +2232,10 @@ html,body{height:100%}
 #tab-dashboard .dgrid .three .dhead{margin-bottom:6px}
 #tab-dashboard .dgrid .three .dfig{font-size:24px}
 #tab-dashboard .dgrid .three .dsub{margin-top:4px}
+/* 1.456: small charts in the three-card row */
+#tab-dashboard .dgrid .three .dchart.dmini{margin-top:8px;min-height:56px}
+#tab-dashboard .dgrid .three .dchart.dmini svg{height:56px!important}
+#tab-dashboard .dgrid .three .dchart.dmini .dnone{font-size:11px}
 #tab-dashboard .dcard[data-book],#tab-dashboard .dcard[data-tab]{cursor:pointer}
 #tab-dashboard .dcard[data-book]:hover,#tab-dashboard .dcard[data-tab]:hover{box-shadow:var(--sh-card),var(--edge),0 0 0 2px rgba(95,69,200,.22)}
 @media (max-height:900px){
@@ -17825,7 +17829,22 @@ window.loadQueue = loadQueue; window.paintQueue = paintQueue;
     // 1.396: raw label bhi saath - bar par click usi se mahina pehchanta hai.
     return (list||[]).map(r=>({m: shortMon(r.month||r.ym||r.label), raw: String(r.month||r.ym||r.label||''), v: Math.abs(Number(r.amount||r.value||0))}));
   }
-  function barsSVG(items, selIdx){
+  // 1.456: one horizontal bar split by ageing bucket, for the Outstanding card.
+  function ageBarHTML(segs){
+    const tot = segs.reduce((a,x)=>a+Math.max(0,Number(x.v||0)),0);
+    if(!tot) return '<div class="dnone">Nothing outstanding in this sync.</div>';
+    let h = '<div class="dagebar" style="display:flex;width:100%;height:14px;border-radius:7px;overflow:hidden;background:rgba(127,127,127,.15)">';
+    segs.forEach(function(x){
+      const v = Math.max(0,Number(x.v||0)); if(!v) return;
+      h += '<i data-age="'+x.k+'" title="'+esc(x.l+': '+inr(v))+'" style="display:block;height:100%;width:'+(v/tot*100).toFixed(2)+'%;background:'+x.c+'"></i>';
+    });
+    h += '</div><div style="display:flex;justify-content:space-between;margin-top:6px;font-size:10.5px;color:var(--muted)">'
+      + segs.map(x=>'<span>'+x.l+' '+Math.round(Math.max(0,Number(x.v||0))/tot*100)+'%</span>').join('') + '</div>';
+    return '<div style="width:100%">'+h+'</div>';
+  }
+  // 1.456: label for the tooltip (Sales, Purchases, Receipts); last-year line only for Sales.
+  function barsSVG(items, selIdx, label){
+    label = label || 'Sales';
     if(!items.length) return '';
     const n = items.length, W = 320, H = 96, gap = 8;
     const bw = (W - gap*(n-1)) / n;
@@ -17841,7 +17860,7 @@ window.loadQueue = loadQueue; window.paintQueue = paintQueue;
       const fill = (i===selIdx) ? 'url(#bgr2)' : 'url(#bgr)';
       // 1.396: har bar clickable - hover par rang gehra, title me mahina aur amount.
       // 1.401: native title der se aata tha - ab turant tooltip, amount aur pichhle mahine se badlav.
-      const tip = [it.raw||it.m, 'Sales '+inr(it.v), i ? dtipChange(it.v, items[i-1].v, items[i-1].m) : '', dtipLastYear(items, i, (typeof DASH !== 'undefined' && DASH) ? DASH.sales_monthly_prev : null), '~Click to open'];
+      const tip = [it.raw||it.m, label+' '+inr(it.v), i ? dtipChange(it.v, items[i-1].v, items[i-1].m) : '', dtipLastYear(items, i, (label==='Sales' && typeof DASH !== 'undefined' && DASH) ? DASH.sales_monthly_prev : null), '~Click to open'];
       s += '<rect class="dbar" data-i="'+i+'" data-tip="'+esc(tip.filter(Boolean).join('\n'))+'" x="'+x.toFixed(1)+'" y="'+(H-h).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="3" fill="'+fill+'"></rect>';
     });
     return s+'</svg>';
@@ -18142,12 +18161,18 @@ window.loadQueue = loadQueue; window.paintQueue = paintQueue;
       + '<div class="dchart">'+(oneMonth?'<div class="dnone">One month in this sync, so there is no month-by-month bar yet.</div>':barsSVG(salesS, salesS.length-1))+'</div>');
 
     h += '<div class="three">'
+      // 1.456: owner (26 Dec 2026) "yaha ka bar chart kaha gaya" - each of the
+      // three cards gets its own small chart: month-by-month bars for
+      // Purchases and Receipts, an ageing bar for Outstanding.
       + card('', head('Purchases')+'<div class="dfig">'+inr(t.purchase||0)+'</div>'
-          + '<div class="dsub">'+((c.purchase||0)+((c.purchase||0)===1?' bill':' bills'))+' &middot; incl. GST</div>')
+          + '<div class="dsub">'+((c.purchase||0)+((c.purchase||0)===1?' bill':' bills'))+' &middot; incl. GST</div>'
+          + '<div class="dchart dmini">'+(purchS.length<2?'<div class="dnone">One month in this sync, so there is no month-by-month bar yet.</div>':barsSVG(purchS, purchS.length-1, 'Purchases'))+'</div>')
       + card('', head('Receipts')+'<div class="dfig">'+inr(t.bank_receipt||0)+'</div>'
-          + '<div class="dsub">'+(c.bank_receipt||0)+' receipts &middot; money in</div>')
+          + '<div class="dsub">'+(c.bank_receipt||0)+' receipts &middot; money in</div>'
+          + '<div class="dchart dmini">'+(inS.length<2?'<div class="dnone">One month in this sync, so there is no month-by-month bar yet.</div>':barsSVG(inS, inS.length-1, 'Receipts'))+'</div>')
       + card('', head('Outstanding')+'<div class="dfig">'+inr(debTotal)+'</div>'
-          + '<div class="dsub">'+((deb.parties||[]).length)+' parties &middot; '+(age.b61_90||age.b90p ? 'over 60 days in this book' : 'nothing over 60 days')+'</div>')
+          + '<div class="dsub">'+((deb.parties||[]).length)+' parties &middot; '+(age.b61_90||age.b90p ? 'over 60 days in this book' : 'nothing over 60 days')+'</div>'
+          + '<div class="dchart dmini">'+ageBarHTML(segs)+'</div>')
       + '</div>';
 
     h += card('', head('Outstanding ageing')
