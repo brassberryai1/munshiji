@@ -7965,6 +7965,12 @@ function pcAlertsPaint(){
     + AL_CASH_OPTS.map(function(n){ return '<button type="button" class="dachip'+(n===cat?" on":"")+'" data-alk="cash" data-alv="'+n+'">'+alCashChip(n)+'</button>'; }).join("")
     + '</span></div><div class="dan'+(cn?" bad":"")+'">'+(cn ? cn+(cn===1?" alert":" alerts") : "None")+'</div>'
     + '<div class="dsub">'+esc(cbits.join("; "))+'. Limit '+inr(cat)+'.</div></div>';
+  // 1.425: shaam ka summary wapas, Alerts card par (1.420 me Aaj ka haal card ke saath buttons chale gaye the).
+  h += '<div class="darow"><div class="dahead"><b>Evening summary</b></div>'
+    + '<div class="dsub">Today\'s sales, money in and out, Cash + Bank, and what is due tomorrow.</div>'
+    + '<div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button type="button" class="btn ghost small" id="eveWa">Send on WhatsApp</button>'
+    + '<button type="button" class="btn ghost small" id="eveNotify">'+(eveNotifyOn() ? "Evening reminder at 9 pm: on" : "Remind me at 9 pm")+'</button></div>'
+    + '<div class="dsub" id="eveMsg"></div></div>';
   h += '<div class="dsub">Days counted to the last voucher in this sync'+(d.anchor ? " ("+esc(d.anchor)+")" : "")+'. Tap a party or stock row for the full list.</div></div>';
   box.innerHTML = h;
 }
@@ -9572,19 +9578,20 @@ function mdOutStmtPage(r, pr){
 // 1.404: Roz shaam ka summary. Aaj ki sales, kitna aaya, kitna gaya (DASH.today)
 // aur kal kya due hai (DASH.forecast ki upcoming list, sirf Tally ki due date).
 // Text wahi jo sync me aaya; PC app khula ho to 9 baje notification.
-function eveSummaryText(){
-  const td = (DASH && DASH.today) || null;
+/* 1.425: eveText - roz shaam ka summary ka text, PC aur phone dono me same
+   (eve_drift_test.go). td = sync ka "today", fc = "forecast" (na ho to null).
+   1.404 ka PC eveSummaryText ab isi ko bulata hai. */
+function eveText(td, fc){
   if(!td) return "";
-  const d = td.today || {}, out = [];
+  var d = td.today || {}, out = [];
   out.push("Aaj ka summary, " + (td.date_label || ""));
   out.push("Sales: " + inr(d.sales||0) + " (" + (d.sales_n||0) + ")");
   out.push("Received: " + inr(d.receipts||0) + " (" + (d.receipts_n||0) + ")");
   out.push("Paid: " + inr(d.payments||0) + " (" + (d.payments_n||0) + ")");
   if(typeof td.cash_bank === "number") out.push("Cash + Bank: " + inr(Math.abs(td.cash_bank)) + (td.cash_bank < 0 ? " Cr" : ""));
-  const fc = (DASH && DASH.forecast) || null;
-  const tom = function(side){ return ((fc && fc[side] && fc[side].upcoming) || []).filter(function(b){ return b && b.days === 1; }); };
-  const inB = tom("in"), outB = tom("out");
-  const sum = function(l){ return l.reduce(function(a,b){ return a + (Number(b.amount)||0); }, 0); };
+  function tom(side){ return ((fc && fc[side] && fc[side].upcoming) || []).filter(function(b){ return b && b.days === 1; }); }
+  function sum(l){ return l.reduce(function(a, b){ return a + (Number(b.amount)||0); }, 0); }
+  var inB = tom("in"), outB = tom("out");
   if(!fc){ out.push("Due tomorrow: not known (no due dates in this sync)"); }
   else if(!inB.length && !outB.length){ out.push("Due tomorrow: nothing with a Tally due date"); }
   else {
@@ -9594,6 +9601,7 @@ function eveSummaryText(){
   if(td.last_entry && td.last_entry !== td.date) out.push("(No entry dated today in Tally yet.)");
   return out.join("\n");
 }
+function eveSummaryText(){ return eveText((DASH && DASH.today) || null, (DASH && DASH.forecast) || null); }
 function eveNotifyOn(){ try{ return localStorage.getItem("mj_eve_notify") === "1"; }catch(e){ return false; } }
 document.addEventListener("click", function(e){
   const w = e.target.closest && e.target.closest("#eveWa");
