@@ -1,5 +1,10 @@
 # PENDING.md - the one pending list for Munshiji
 
+## 1.445 - the owner's 20-item list (26 Dec 2026)
+- [x] **Item 2: no entry without a lock** (LAL/P0) - phone only. `fbAddEntry` now refuses at the top when there is neither a sync key nor a pair code: `fbNoSeal()` returns `{ok:false, notSealed:true}` with the message "Pair code nahi hai - entry phone par hi hai, bheji nahi gayi." and nothing is fetched or posted. The plain-text path `fbAddEntryPlain` is deleted (it POSTed party, amount, narration, lines to `entries` in clear text). The lock-builder's "could not lock" fallback now also refuses instead of sending plain. The Phone entries status line shows that message as it is, not prefixed with "The PC did not take them".
+- [x] **Proved:** with no pair code and no sync key, `fbAddEntry` returned `{ok:false,status:0,notSealed:true,error:"Pair code nahi hai - entry phone par hi hai, bheji nahi gayi."}` and no request went to firestore/identitytoolkit at all (CDP network log, empty); with a pair code set the refusal does not fire (`notSealed:false`).
+- [ ] **Check item 2 on a real phone** (clear the pair code, make an entry, see the line on Phone entries and confirm the entry stays in the queue; then pair again and confirm it goes).
+
 ## 1.444 - Transporters search field at the top (26 Dec 2026)
 - [x] **Search bar top per chaye** (owner, 26 Dec 2026, screenshot of his phone with 133 transporters) - phone only. The search field moved out of the Transporters card into its own bar above the heading (`#trQBar` in `openTransports`), so the order is: search field, then "Transporters 133", then the city chips, then + New transporter / Share / Import-Export. It is `position:sticky` and stays pinned while the list scrolls; `trQPaint()` measures the header height into `--trqtop` so it never slides under the header on screens where the header is sticky. The whole card was NOT made sticky (that was 1.435, and 1.439 had to undo it because it covered the list). Nothing else on the screen moved.
 - [ ] **Check 1.444 on a real phone** (typing with the bar pinned, the keyboard not covering the first card, both themes).
