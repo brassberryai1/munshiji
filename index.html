@@ -1531,7 +1531,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.445 -->
+<!-- BUILD:1.446 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1937,7 +1937,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.445";                       // is page ka apna build
+var BUILD = "1.446";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -14309,10 +14309,13 @@ function billItemsGstHTML(v, m){
       var nm = jsReadableText(it.name) ? it.name : "(not readable)";
       var meta = [];
       if(it.bags_count) meta.push(it.bags_count + " bags");
+      /* 1.446: wazan apni jagah, rakam apni jagah. Pehle yahan bhi `nett ||
+         gross` seedha rakam wali jagah chhapta tha. */
+      if(it.nett) meta.push(it.nett);
       if(it.rate) meta.push("Rate " + it.rate);
       if(it.hsn) meta.push("HSN " + it.hsn);
       if(it.gst) meta.push("GST " + it.gst);
-      h += '<div class="bi"><b>' + esc(nm) + '</b><span class="am">' + esc(it.nett || it.gross || "") + '</span>'
+      h += '<div class="bi"><b>' + esc(nm) + '</b><span class="am">' + esc(it.gross || "") + '</span>'
         + (meta.length ? '<span class="mt">' + esc(meta.join(" \u00b7 ")) + '</span>' : '') + '</div>';
     });
     h += '</div>';
@@ -14560,9 +14563,16 @@ function openCompactBill(no){
     var bagsN = it.bags_count || (ws.length ? String(ws.length) : "\u2014");
     var head = '<div><b>' + esc2(String(it.name || "")) + '</b> <span style="color:#666">(' + esc2(bagsN) + ' bags)</span></div>';
     var sub = lines.map(function(t){ return '<div style="font-size:9px;color:#555">' + esc2(t) + '</div>'; }).join("");
-    var cells = [head + sub, it.hsn, it.gst, (it.nett || it.gross)];
+    /* 1.446 (owner, 26 Dec 2026: "Amount ki jaga kgs ha and kg coloum missing
+       hai"): pehle yahan chaar column the aur chautha column `it.nett ||
+       it.gross` chhaap raha tha - isliye 358.50 KGS rakam wali jagah par
+       baith jaata tha. Ab PC ke A4 bill jaisa: wazan apne column me, rakam
+       apne column me, rate apne column me. Jo Tally ne nahi bheja wo khaali. */
+    var cells = [head + sub, it.hsn, it.gst, it.nett, it.rate, it.gross];
     return "<tr>" + cells.map(function(c, i){
-      return '<td'+(i===3?' class="n"':'')+'>'+c+"</td>";
+      /* pehla cell pehle se HTML hai (item ka naam + wazan ki lines) - use
+         escape nahi karte, baaki saada text hai. */
+      return '<td'+(i>=3?' class="n"':'')+'>'+(i===0 ? c : esc2(c))+"</td>";
     }).join("") + "</tr>";
   }).join("");
   var charges = ((m && m.charges) || []).map(function(c){
@@ -14576,6 +14586,16 @@ function openCompactBill(no){
     + 'h1{font-size:14px;margin:0 0 2px}h2{font-size:11px;margin:0 0 10px;font-weight:600;color:#444}'
     + 'table{width:100%;border-collapse:collapse;margin-top:6px}'
     + 'th,td{border-bottom:1px solid #ddd;padding:3px 4px;text-align:left}'
+    /* 1.446: chhah column A5 par - fixed chaudai, warna AMOUNT page se bahar
+       chala jaata tha. */
+    + 'table.items6{table-layout:fixed}'
+    + 'table.items6 th,table.items6 td{font-size:10px;padding:3px 3px;word-break:break-word;vertical-align:top}'
+    + 'table.items6 th:nth-child(1),table.items6 td:nth-child(1){width:30%}'
+    + 'table.items6 th:nth-child(2),table.items6 td:nth-child(2){width:13%}'
+    + 'table.items6 th:nth-child(3),table.items6 td:nth-child(3){width:9%}'
+    + 'table.items6 th:nth-child(4),table.items6 td:nth-child(4){width:17%}'
+    + 'table.items6 th:nth-child(5),table.items6 td:nth-child(5){width:13%}'
+    + 'table.items6 th:nth-child(6),table.items6 td:nth-child(6){width:18%}'
     + 'th{background:#f2f2f2;font-weight:600}.n{text-align:right;white-space:nowrap}'
     + '.tot{margin-top:8px;font-size:12px;font-weight:700;text-align:right}'
     + '.bw{margin-top:8px;width:62%;margin-left:auto}'
@@ -14588,7 +14608,7 @@ function openCompactBill(no){
     // 6:33pm: due date sirf tab jab Tally ne di ho. Khaali label nahi, andaaza nahi.
     + ((m && String(m.due||"").trim()) ? ' &middot; Due '+esc2(m.due) : '')+'</h2>'
     + (m && m.party ? '<div><b>Party:</b> '+esc2(m.party)+'</div>' : (v && v.party ? '<div><b>Party:</b> '+esc2(v.party)+'</div>' : ''))
-    + (rows ? '<table><thead><tr><th>Item</th><th>HSN</th><th>GST</th><th class="n">Amount</th></tr></thead><tbody>'+rows+'</tbody></table>' : '')
+    + (rows ? '<table class="items6"><thead><tr><th>Item</th><th>HSN</th><th>GST %</th><th class="n">Nett Kgs</th><th class="n">Rate</th><th class="n">Amount</th></tr></thead><tbody>'+rows+'</tbody></table>' : '')
     + (charges ? '<table><tbody>'+charges+'</tbody></table>' : '')
     + '<div class="tot">'+(m && m.total ? 'Total '+esc2(m.total) : (v ? 'Amount '+esc2(inr(v.amount)) : ''))+'</div>'
     // 6:40pm: bill-wise allocation mila ho to teen line. Warna sirf bill
@@ -16921,7 +16941,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.445</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.446</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.

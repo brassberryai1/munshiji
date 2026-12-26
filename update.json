@@ -1,8 +1,8 @@
 {
- "version": "1.445",
+ "version": "1.446",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.445/Munshi-1.445.exe",
- "sha256": "bf4bedac46be81ec861e71e83076de1f70225e2052a0ef84df6f454a5dd91d33",
- "size": 15069184,
- "notes": "1.445: no entry can leave the phone without a lock. Before this build, if the phone had no pair code and no sync key, the entry was still sent to the cloud in plain text - party, amount and narration readable. That path (fbAddEntryPlain) is gone. Now the phone refuses: nothing is sent, the entry stays on the phone, and the Phone entries screen says \"Pair code nahi hai - entry phone par hi hai, bheji nahi gayi.\" Everything else about sending is unchanged: with a pair code or sync key the entry is sealed exactly as before. Phone only. Nothing is written to Tally."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.446/Munshi-1.446.exe",
+ "sha256": "a0a3e30b10e1f52d64c366e97987b7d2d4f0a980ead0cd96ad01ebe6a93bc27f",
+ "size": 15070208,
+ "notes": "1.446: the phone's compact bill printed the weight where the money goes. Its item table had four columns - Item, HSN, GST, Amount - and the amount cell was filled with the nett weight, so a line read \"358.50 KGS\" under Amount and there was no weight column at all. The table is now the same as the PC's A4 bill: Item, HSN, GST %, Nett Kgs, Rate, Amount, with the kilos in their own column and the money in Amount. The bill screen's item list had the same fault (weight shown in the amount position) and is fixed the same way. The full bill, the share bill and the reminder text were checked and did not have it - the full and share bills already print Nett, Rate and Amount as separate columns, and the reminder text has no item line. Nothing is recalculated: the amount printed is Tally's own item amount. Phone only."
 }
