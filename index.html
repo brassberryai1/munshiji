@@ -8129,6 +8129,10 @@ function reportsIndexRows(){
   var ageR = recvAgeOf(D.debtors);
   add("Outstanding & Receivables", "purple", "&#9200;", "Ageing Analysis", "0-30, 31-60, 61-90, 90+ days",
     ageR.ok ? "0-30 " + fmtShort(ageR.b0) + " \u00b7 90+ " + fmtShort(ageR.b3) : "\u2014", (recOk || payOk) ? openOutstanding : null);
+  /* 1.429: bank match (BRS). Nateeja PC par banti chhoti file brs-last.json se aata hai;
+     file na ho to screen saaf-saaf kehti hai ki PC par abhi koi statement match nahi hua.
+     Ye row usi list me hai jo asal me chhapti hai (neeche wala reportsIndexRows). */
+  add("Outstanding & Receivables", "blue", "&#127974;", "Bank match (BRS)", "Statement vs the bank book, from the PC", "", openBrs);
 
   // Inventory Reports
   add("Inventory Reports", "purple", "&#9636;", "Stock Summary", "Item wise quantity and value",
@@ -11508,6 +11512,57 @@ function openAgeBills(band){
     }, 0);
     return h;
   });
+}
+/* 1.429: bank match (BRS) ka phone screen. Matching PC par hoti hai (statement
+   wahin padha jaata hai) aur uska nateeja PC ki ek alag chhoti file
+   brs-last.json me likha jaata hai - jo book wo sync karta hai uski shakal
+   nahi badalti. File na ho, ya kharaab ho, ya PC na jude ho to screen saaf
+   kehti hai; andaza nahi lagata. */
+var BRS_LAST = null, BRS_TRY = 0;
+function brsUrl(){
+  if(!PC || !PC.code) return "";
+  return SERVED ? ("/api/phone/brs?code=" + encodeURIComponent(PC.code))
+                : ("http://" + PC.host + ":" + (PC.port || 8090) + "/api/phone/brs?code=" + encodeURIComponent(PC.code));
+}
+function openBrs(){
+  push("Bank match", function(){
+    var u = brsUrl();
+    if(!u) return '<div class="glass"><div class="note">Pair with the PC first. The statement is read on the PC, and this screen shows the last match it did.</div></div>';
+    if(!BRS_LAST || (BRS_LAST.try === BRS_TRY - 1)) return '<div class="glass"><div class="note">Reading the last statement match from the PC\u2026</div></div>';
+    var j = BRS_LAST;
+    if(!j.ok) return '<div class="glass"><div class="note">' + esc(j.error || "The PC did not answer.") + '</div>'
+      + '<div class="note">Open Munimji on the PC, read a bank statement on the Sync Process page, and match it. Then come back here.</div></div>';
+    var n = j.n || {};
+    var h = '<div class="blk"><h3>Bank match</h3><div class="sub">' + esc(j.bank || "") + (j.saved ? " &middot; matched on the PC " + esc(j.saved) : "") + '</div>'
+      + '<div class="note">' + esc(j.text || "") + '</div></div>';
+    h += '<div class="section-h">Statement lines</div><div class="glass tbl-card"><table>'
+      + '<tr><th>Date</th><th>Narration</th><th class="num">Amount</th><th>Status</th></tr>';
+    (j.lines || []).forEach(function(l){
+      h += '<tr><td>' + esc(l.date || "\u2014") + '</td><td>' + esc(l.narration || "") + (l.why ? '<div style="font-size:.72rem;color:var(--muted)">' + esc(l.why) + '</div>' : '') + '</td>'
+        + '<td class="num">' + esc(lmAmt(l.amt || 0)) + (l.dir === "out" ? " Dr" : (l.dir === "in" ? " Cr" : "")) + '</td>'
+        + '<td>' + esc(brsStatusText(l.status)) + (l.vch ? ' <span style="color:var(--muted)">' + esc(l.vch) + '</span>' : '') + '</td></tr>';
+    });
+    h += '</table></div>';
+    if((j.noBank || []).length){
+      h += '<div class="section-h">In Tally but not in the statement (' + j.noBank.length + ')</div><div class="glass tbl-card"><table>'
+        + '<tr><th>Voucher</th><th>Party</th><th class="num">Amount</th></tr>';
+      j.noBank.forEach(function(v){
+        h += '<tr><td>' + esc(v.no) + '<div style="font-size:.72rem;color:var(--muted)">' + esc(v.date || "") + '</div></td>'
+          + '<td>' + esc(v.party || "") + '</td>'
+          + '<td class="num">' + esc(lmAmt(v.amt || 0)) + (v.dir === "out" ? " Dr" : " Cr") + '</td></tr>';
+      });
+      h += '</table></div>';
+    }
+    h += '<div class="note">Nothing here changes a total and nothing is written to Tally. It only says which line and which voucher look like the same money. Read and match a statement on the PC to refresh this.</div>';
+    return h;
+  });
+  var u = brsUrl();
+  if(u){
+    BRS_TRY++;
+    var mine = BRS_TRY;
+    fetchJSON(u, 6000).then(function(j){ if(mine === BRS_TRY){ BRS_LAST = (j && typeof j === "object") ? j : {ok:false, error:"The PC sent nothing readable."}; draw(true); } })
+      .catch(function(e){ if(mine === BRS_TRY){ BRS_LAST = {ok:false, error:"The PC did not answer. It must be on and on the same WiFi."}; draw(true); } });
+  }
 }
 function openDebtors(){ openAgeing("debtors"); }
 function openCreditors(){ openAgeing("creditors"); }

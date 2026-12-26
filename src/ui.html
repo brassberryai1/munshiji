@@ -3328,6 +3328,8 @@ html[data-mode="light"][data-theme="K"],html[data-mode="light"][data-theme="K"] 
       <div class="muted" id="scanNote">No statement read yet.</div>
       <div id="scanTotals" style="margin-top:8px;font-size:12.5px"></div>
       <div id="scanTable" style="margin-top:10px;overflow:auto;max-height:55vh"></div>
+      <!-- 1.429: bank match (BRS) - card G. Statement ki har line aur Tally ke har bank voucher ka status. -->
+      <div id="brsCard"></div>
       <div class="row scanfoot" style="margin-top:14px;gap:10px;align-items:center;flex-wrap:wrap">
         <label class="muted" style="font-size:13px">Bank ledger, exactly as in Tally
           <input class="input" id="scanBank" style="width:240px;margin-left:8px" placeholder="e.g. Kotak Mahindra Bank">
@@ -17634,6 +17636,81 @@ html[data-mode="dark"] #scanTable tr.intally td *{color:#2b2118!important}
     if(p&&p.then) p.then(function(){ var was=inp.value; fill(); if(inp.value!==was){ paintScan(); match(); } });
     return p;
   };
+})();
+</script>
+<script id="brs-js">
+/* 1.429: BRS card - statement ki har line aur Tally ke har bank voucher ka ek
+   status (matched / amount differs / not in Tally / not in bank). Hisaab shared
+   brsMatch karta hai (phone par wahi code). Yahan se kuch Tally me nahi likha
+   jaata aur kisi total ko haath nahi lagta; nateeja PC par ek alag chhoti file
+   brs-last.json me jaata hai taaki phone wahi dikha sake. */
+(function(){
+  function bankName(){ var el = document.getElementById("scanBank"); return el ? String(el.value || "").trim() : ""; }
+  /* 1.429: vouchers server se - PC ke DASH me poora voucher list nahi hota.
+     Ek baar maangte hain aur yaad rakhte hain; na mile to saaf batate hain. */
+  var BRS_V = null, BRS_LOADING = false;
+  function vchList(cb){
+    if(BRS_V){ cb(BRS_V); return; }
+    if(BRS_LOADING) return;
+    BRS_LOADING = true;
+    api("/api/vouchers?lines=1").then(function(r){ BRS_LOADING = false; BRS_V = (r && r.vouchers) || []; cb(BRS_V); })
+      .catch(function(){ BRS_LOADING = false; BRS_V = []; cb([]); });
+  }
+  function paint(){
+    var box = document.getElementById("brsCard");
+    if(!box) return;
+    var rows = (typeof SCAN_ROWS !== "undefined" && SCAN_ROWS) ? SCAN_ROWS : [];
+    var bank = bankName();
+    if(!rows.length || !bank){ box.innerHTML = ""; return; }
+    vchList(function(vs){ render(vs); });
+  }
+  function render(vs){
+    var box = document.getElementById("brsCard");
+    if(!box) return;
+    var rows = (typeof SCAN_ROWS !== "undefined" && SCAN_ROWS) ? SCAN_ROWS : [];
+    var bank = bankName();
+    if(!rows.length || !bank){ box.innerHTML = ""; return; }
+    var r;
+    try{ r = brsMatch(brsRows(rows), brsVouchers(vs, bank), {bank:bank}); }
+    catch(e){ box.innerHTML = '<div class="card" style="margin-top:12px"><b>Bank reconciliation (BRS)</b><div class="muted">The match did not run: '+esc((e && e.message) || "unknown error")+'. Nothing was changed.</div></div>'; return; }
+    var h = '<div class="card" style="margin-top:12px"><b style="font-size:14px">Bank reconciliation (BRS)</b>'
+      + '<div class="muted" style="font-size:12.5px;margin-top:2px">'+esc(brsText(r))+'</div>'
+      + '<table class="rxrep" style="width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px"><thead><tr>'
+      + '<th>Line</th><th>Date</th><th>Narration</th><th style="text-align:right">Amount</th><th>Status</th><th>Why</th></tr></thead><tbody>';
+    r.lines.forEach(function(l){
+      h += '<tr><td>'+esc(String(l.x.line))+'</td><td>'+esc(l.x.date || "\u2014")+'</td><td>'+esc(l.x.narration || "")+'</td>'
+        + '<td style="text-align:right">'+esc(lmAmt(l.x.amt || 0))+' '+(l.x.dir === "out" ? "Dr" : (l.x.dir === "in" ? "Cr" : ""))+'</td>'
+        + '<td>'+esc(brsStatusText(l.status))+(l.v ? ' <span class="muted">'+esc(l.v.x.no)+'</span>' : '')+'</td>'
+        + '<td class="muted">'+esc(l.why)+'</td></tr>';
+    });
+    h += '</tbody></table>';
+    var nb = r.vch.filter(function(v){ return v.status === "noBank"; });
+    if(nb.length){
+      h += '<div style="margin-top:10px"><b>In Tally but not in the statement ('+nb.length+')</b>'
+        + '<table class="rxrep" style="width:100%;border-collapse:collapse;font-size:12.5px;margin-top:4px"><thead><tr>'
+        + '<th>Voucher</th><th>Date</th><th>Party</th><th style="text-align:right">Amount</th><th>Why</th></tr></thead><tbody>';
+      nb.forEach(function(v){
+        h += '<tr><td>'+esc(v.x.no)+'</td><td>'+esc(v.x.date)+'</td><td>'+esc(v.x.party)+'</td>'
+          + '<td style="text-align:right">'+esc(lmAmt(v.x.amt))+' '+(v.x.dir === "out" ? "Dr" : "Cr")+'</td>'
+          + '<td class="muted">'+esc(v.why)+'</td></tr>';
+      });
+      h += '</tbody></table></div>';
+    }
+    h += '<div class="muted" style="font-size:12px;margin-top:8px">Nothing here changes a total and nothing is written to Tally. It only says which line and which voucher look like the same money.</div></div>';
+    box.innerHTML = h;
+    try{
+      fetch("/api/scan/last", {method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({
+          bank: bank, at: new Date().toISOString(), n: r.n, text: brsText(r), days: r.days,
+          lines: r.lines.map(function(l){ return {line:l.x.line, date:l.x.date, narration:l.x.narration, amt:l.x.amt, dir:l.x.dir, status:l.status, why:l.why, vch:(l.v && l.v.x.no) || ""}; }),
+          noBank: nb.map(function(v){ return {no:v.x.no, date:v.x.date, party:v.x.party, amt:v.x.amt, dir:v.x.dir, why:v.why}; })
+        })});
+    }catch(e){}
+  }
+  var oldPaint = window.paintScan;
+  if(oldPaint) window.paintScan = function(){ oldPaint.apply(this, arguments); paint(); };
+  document.addEventListener("change", function(e){ if(e.target && e.target.id === "scanBank") setTimeout(paint, 0); }, true);
+  setTimeout(paint, 1500);
 })();
 </script>
 <style id="cmd-css">

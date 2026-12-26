@@ -1892,6 +1892,8 @@ func startServer() (string, error) {
 	mux.HandleFunc("/api/write/edit", editEntryHandler)
 	mux.HandleFunc("/api/write/remove", removeEntryHandler)
 	mux.HandleFunc("/api/scan/statement", scanStatementHandler)
+	// 1.429: bank match (BRS) ka nateeja - alag chhoti file (brs.go).
+	mux.HandleFunc("/api/scan/last", scanLastHandler)
 	mux.HandleFunc("/api/scan/match", scanMatchHandler)
 	// 1.362: command box ka ledger jawab (sirf padhta hai).
 	mux.HandleFunc("/api/cmd/ledger", cmdLedgerHandler)
@@ -1991,6 +1993,7 @@ func startServer() (string, error) {
 	mux.HandleFunc("/api/phone/info", phoneInfoHandler)
 	mux.HandleFunc("/api/phone/ping", phonePingHandler)
 	mux.HandleFunc("/api/phone/data", phoneDataHandler)
+	mux.HandleFunc("/api/phone/brs", phoneBrsHandler)
 	// Phone -> PC entries (wahi WiFi). Inbox sirf is PC se padhi jaati hai.
 	mux.HandleFunc("/api/phone/key", phoneKeyHandler)
 	mux.HandleFunc("/api/phone/entry", phoneEntryHandler)
@@ -2074,7 +2077,7 @@ func lanGuard(next http.Handler) http.Handler {
 			return
 		}
 		switch r.URL.Path {
-		case "/api/phone/ping", "/api/phone/data", "/api/phone/key", "/api/phone/entry",
+		case "/api/phone/ping", "/api/phone/data", "/api/phone/brs", "/api/phone/key", "/api/phone/entry",
 			// 1.351: phone ke apne signed routes - har ek phoneAuthOK/phoneSigned
 			// se guzarta hai, isliye WiFi par khulne se darwaza khula nahi hota.
 			"/api/phone/edit", "/api/phone/remove", "/api/phone/mine",
