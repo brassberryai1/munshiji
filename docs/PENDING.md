@@ -116,11 +116,23 @@ Show the owner the "Next up" items and ask which one to do before changing any c
 At the end of a session, update this file in the same push: tick what you finished (with commit + version),
 move new work in, and write "Where the last session stopped".
 
-Last updated: 26 Dec 2026, after 1.439. Older handoff issues: #2 to #9.
+Last updated: 27 Dec 2026, after 1.468. Older handoff issues: #2 to #9.
 
 ## Where the last session stopped
-After 1.439 (Hark, 26 Dec 2026, ~14:20 IST). Released v1.439 (GitHub Release + update.json): phone bottom bar with + in the middle in the theme colour, Transporters search not sticky + chips 2 lines, sync line only on Dashboard, previous year from Tally. go vet + both test builds pass.
-Next up: check 1.439 on a real phone (bottom bar on every theme, + opens New entry, Transporters scroll, inner-screen company line), then the items above in list order.
+After 1.468 (Hark, 27 Dec 2026, ~02:00 IST). Review of 1.464-1.467 and a fix release. go vet + both test builds + leak-check pass; exe built read-only and attached to Release v1.468.
+Fixed in 1.468:
+- [x] Rent Bill and Salesman Visit party search threw on the first key press (`partyLedgerList()` returns `{name, group}`, the new code called `.toLowerCase()` on the object). Phone.
+- [x] Rent Bill queue entry now built with `baseEntry()` (typed_at, flags) and `lines` in the `{label, value}` shape the PC reads; before, `entryLines()` dropped every line. GST has its own line so lines add up to the total; TDS 194I is a note line. Phone.
+- [x] Daily 9 PM Summary: chase list read `D.dash.receivables` (a number) so it always said "No receivables due"; now top 5 from `D.debtors.parties`, same order as the Chase list. Today's totals use `allVouchers()` + `date_iso`/`vISO`. Phone.
+- [x] Rent Bill period default was fixed text "Dec 2026"; now this month (PC + phone). PC Rent Bill date used UTC (`toISOString`), a day early before 05:30 IST; now local date.
+Pending from the 1.464-1.467 review (not done, need owner's call or more work):
+- [ ] **PC Rent Bill is a dead end**: it saves only to the PC browser's localStorage (`munimji_rent_bills`), never to the queue, and the PC has no list to see them. Phone and PC lists are separate. Decide: send PC rent bills through the same queue / server file, or drop the PC form.
+- [ ] **PC Rent Bill has no GST / TDS** while the phone has them - PC and phone must match (AGENTS.md section 0).
+- [ ] **Rent Bill ledger names are hard-coded** ("Rent Income", "Maintenance Charges", ...). They should be picked from the owner's own Tally ledgers like every other entry.
+- [ ] **Bill no `RB/<count+1>`** repeats if a bill is ever removed or on a second phone; base it on the highest number used.
+- [ ] **Daily 9 PM Summary and Visit Check-in are phone only** (no PC screen, no reason written) and the "Auto-Reminder" toggle only stores `munimji_rem_sched.on` - nothing sends a reminder yet. Visits live only on that phone.
+- [ ] **Check 1.468 on a real phone**: Rent Bill (type party, save with 18% GST, see it on the PC inbox with its lines), Visit Check-in search, 9 PM Summary chase list.
+- [ ] Performance: phone `index.html` is ~1.35 MB of inline HTML/JS/CSS, parsed in full on every open; candidates are splitting rarely used screens into lazy files and shrinking `cover.jpg` (~188 KB) / splash images.
 
 ## Next up (MunimJi AI feature blueprint)
 

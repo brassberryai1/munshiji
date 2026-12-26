@@ -1,8 +1,8 @@
 {
- "version": "1.467",
+ "version": "1.468",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.467/Munshi-1.467.exe",
- "size": 15221760,
- "notes": "1.467: Rent Bill (fixed charges, no items) on Phone & PC, Staff Roles Piece 3 UI gating, Daily 9 PM Summary + Auto-Reminder toggle, Salesman Visit Check-in, and indented City-wise Transport PDF.",
- "sha256": "390fe360338859d817498a10dc96ee0e21743dc170ee649d272c1fb64e84028a"
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.468/Munshi-1.468.exe",
+ "size": 15219200,
+ "notes": "1.468: fixes for 1.467 - Rent Bill and Visit Check-in party search no longer crash on typing; Rent Bill reaches the PC with its charge lines and GST line; Daily 9 PM Summary shows the real chase list and today's figures; Rent Bill date and period use today's local date and month on PC and phone.",
+ "sha256": "f752b14c9972978164526845289de6251c49e429d467442c5c6fe516d6065dae"
 }

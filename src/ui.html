@@ -19950,7 +19950,11 @@ html[data-munim-theme]:not([data-munim-theme="classic"]) #railNav#railNav button
     var list = [];
     try{ list = JSON.parse(localStorage.getItem("munimji_rent_bills") || "[]"); }catch(e){}
     var nextNo = "RB/" + String(list.length + 1).padStart(3, "0");
-    var today = new Date().toISOString().slice(0, 10);
+    /* 1.468: local date, not UTC - before 05:30 IST toISOString() is still yesterday
+       (the same bug the phone fixed in 1.301). Period defaults to this month. */
+    var nowD = new Date();
+    var today = nowD.getFullYear() + "-" + String(nowD.getMonth() + 1).padStart(2, "0") + "-" + String(nowD.getDate()).padStart(2, "0");
+    var rbMon = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][nowD.getMonth()] + " " + nowD.getFullYear();
     b.innerHTML =
       '<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px">' +
         '<div style="font-weight:700;font-size:16px">Rent Bill (Fixed Charges, No Items)</div>' +
@@ -19962,7 +19966,7 @@ html[data-munim-theme]:not([data-munim-theme="classic"]) #railNav#railNav button
       '</div>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">' +
         '<label style="font-size:11.5px">Tenant / Party<input id="pcRbParty" placeholder="Tenant name" style="width:100%;margin-top:3px;padding:6px 8px;border:1px solid var(--border);border-radius:8px"></label>' +
-        '<label style="font-size:11.5px">Rent Period<input id="pcRbPeriod" value="Dec 2026" style="width:100%;margin-top:3px;padding:6px 8px;border:1px solid var(--border);border-radius:8px"></label>' +
+        '<label style="font-size:11.5px">Rent Period<input id="pcRbPeriod" value="' + esc(rbMon) + '" style="width:100%;margin-top:3px;padding:6px 8px;border:1px solid var(--border);border-radius:8px"></label>' +
       '</div>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">' +
         '<label style="font-size:11.5px">Monthly Rent (Rs)<input id="pcRbRent" type="number" class="pcRbAmt" placeholder="0" style="width:100%;margin-top:3px;padding:6px 8px;border:1px solid var(--border);border-radius:8px"></label>' +

@@ -1531,7 +1531,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.467 -->
+<!-- BUILD:1.468 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1937,7 +1937,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.467";                       // is page ka apna build
+var BUILD = "1.468";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -6891,7 +6891,9 @@ function openRentBillEntry(){
     h += '<label class="f">Tenant / Party</label>'
       + '<input class="input" id="rbParty" autocomplete="off" spellcheck="false" placeholder="' + (pl.length ? 'Type tenant ledger name' : 'Enter tenant name') + '">'
       + '<div id="rbPartyPick" class="picklist"></div>';
-    h += '<label class="f">Rent Period / Month</label><input class="input" id="rbPeriod" value="Dec 2026" placeholder="e.g. Dec 2026">';
+    /* 1.468: default period is this month (was fixed text "Dec 2026"). */
+    var rbMon = (function(d){ return ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()] + " " + d.getFullYear(); })(new Date());
+    h += '<label class="f">Rent Period / Month</label><input class="input" id="rbPeriod" value="' + esc(rbMon) + '" placeholder="e.g. ' + esc(rbMon) + '">';
     h += '<div class="section-h" style="margin-top:12px">Fixed Charges (No Stock Items)</div>';
     h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
       + '<div><label class="f">Monthly Rent (Rs)</label><input class="input rb-amt" type="number" inputmode="decimal" id="rbRent" min="0" step="any" placeholder="0"></div>'
@@ -6914,7 +6916,8 @@ function openRentBillEntry(){
         pIn.oninput = function(){
           var q = String(pIn.value || "").trim().toLowerCase();
           if(!q){ pPick.innerHTML = ""; return; }
-          var hits = pl.filter(function(n){ return n.toLowerCase().indexOf(q) >= 0; }).slice(0, 8);
+          /* 1.468: partyLedgerList() gives {name, group} objects, not strings - n.toLowerCase() threw on the first key press. */
+          var hits = pl.map(function(l){ return String((l && l.name) || l || ""); }).filter(function(n){ return n && n.toLowerCase().indexOf(q) >= 0; }).slice(0, 8);
           pPick.innerHTML = hits.map(function(n){ return '<div class="pickrow" data-p="' + esc(n) + '">' + esc(n) + '</div>'; }).join("");
           pPick.querySelectorAll(".pickrow").forEach(function(r){
             r.onclick = function(){ pIn.value = r.getAttribute("data-p"); pPick.innerHTML = ""; };
@@ -6946,27 +6949,30 @@ function openRentBillEntry(){
         var err = document.getElementById("rbErr");
         if(!party){ if(err) err.textContent = "Please enter Tenant / Party name."; return; }
         if(c.tot <= 0){ if(err) err.textContent = "Please enter at least one fixed charge amount."; return; }
+        /* 1.468: lines use the {label, value} shape the PC reads (phoneLine in
+           src/phonesync.go). The old {ledger, dr, amount} lines were dropped by
+           entryLines() and the PC saw only party + total. GST now has its own
+           line, so the lines add up to the bill total; TDS stays a note. */
         var lines = [];
-        if(c.r > 0) lines.push({ ledger: "Rent Income", dr: false, amount: c.r });
-        if(c.m > 0) lines.push({ ledger: "Maintenance Charges", dr: false, amount: c.m });
-        if(c.el > 0) lines.push({ ledger: "Electricity / Water Charges", dr: false, amount: c.el });
-        if(c.o > 0) lines.push({ ledger: "Other Fixed Charges", dr: false, amount: c.o });
+        if(c.r > 0) lines.push({ label: "Rent Income (Cr)", value: amt2(c.r) });
+        if(c.m > 0) lines.push({ label: "Maintenance Charges (Cr)", value: amt2(c.m) });
+        if(c.el > 0) lines.push({ label: "Electricity / Water Charges (Cr)", value: amt2(c.el) });
+        if(c.o > 0) lines.push({ label: "Other Fixed Charges (Cr)", value: amt2(c.o) });
+        var gstAmt = n2(c.tot - c.sub);
+        if(gstAmt > 0) lines.push({ label: "Output GST " + c.gst + "% (Cr)", value: amt2(gstAmt) });
+        var tdsPct = Number((document.getElementById("rbTds")||{}).value || 0);
+        if(tdsPct > 0) lines.push({ label: "TDS 194I note", value: tdsPct + "% = " + amt2(c.sub * tdsPct / 100) + " (tenant deducts; not in the total)" });
+        if(period) lines.push({ label: "Period", value: period });
         var fullNarr = (no ? (no + " ") : "") + (period ? ("[" + period + "] ") : "") + (narr || "Fixed rent charges (no items)");
+        var e = baseEntry("sales", date, party, c.tot, fullNarr);
+        e.voucher_type = "Rent Bill";
+        e.no_items = true;
+        e.bill_no = no;
+        e.lines = lines;
         var list = rentBillsLoad();
-        list.push({ id: "rb" + Date.now().toString(36), no: no, date: date, party: party, period: period, rent: c.r, maint: c.m, elec: c.el, other: c.o, gst: c.gst, total: c.tot, narration: fullNarr });
+        list.push({ id: e.id, no: no, date: date, party: party, period: period, rent: c.r, maint: c.m, elec: c.el, other: c.o, gst: c.gst, total: c.tot, narration: fullNarr });
         rentBillsSave(list);
-        QUEUE.push({
-          id: "rb" + Date.now().toString(36),
-          sync_id: newSyncId(),
-          type: "sales",
-          voucher_type: "Rent Bill",
-          no_items: true,
-          date: date,
-          party: party,
-          amount: c.tot,
-          narration: fullNarr,
-          lines: lines
-        });
+        QUEUE.push(e);
         saveQueue();
         LAST_SAVED = "Rent Bill " + no + " saved (" + inr(c.tot) + ")";
         stack.pop();
@@ -9364,11 +9370,13 @@ function visitsSave(list){
 function openDailySummary(){
   NAV_ACTIVE = "reports";
   push("Daily 9 PM Summary", function(){
-    var vs = (D && D.vouchers) || [];
+    /* 1.468: allVouchers() (D.vouchers is often empty - the phone gets
+       recent_vouchers) and date_iso/vISO, which read every date shape Tally sends. */
+    var vs = D ? allVouchers() : [];
     var today = todayLocal();
     var tSales = 0, tRcpt = 0, tPay = 0;
     vs.forEach(function(v){
-      var d = dmyToISO(v.date) || String(v.date || "");
+      var d = v.date_iso || vISO(v) || dmyToISO(v.date) || String(v.date || "");
       if(d === today){
         var k = vKind(v);
         if(k === "sales") tSales += nOf(v.amount);
@@ -9377,7 +9385,13 @@ function openDailySummary(){
       }
     });
     var cashTot = sum((D && D.cash_bank) || []);
-    var recList = ((D && D.dash && D.dash.receivables) || []).slice(0, 5);
+    /* 1.468: D.dash.receivables is a number, not a list, so this always said
+       "No receivables due". Same order as the Chase list: oldest money, then biggest. */
+    var recList = (((D && D.debtors && D.debtors.parties) || []).map(function(p){
+      return {name: p.name, amount: nOf(p.total), old: nOf(p.b61_90) + nOf(p.b90p)};
+    }).filter(function(r){ return r.amount > 0; }).sort(function(a, b){
+      return (b.old - a.old) || (b.amount - a.amount);
+    })).slice(0, 5);
     var sched = {};
     try{ sched = JSON.parse(localStorage.getItem("munimji_rem_sched") || "{}"); }catch(e){}
     var h = '<div class="blk"><div class="ref-co">Daily 9 PM Business Summary</div>'
@@ -9442,7 +9456,8 @@ function openVisitCheckIn(){
         pIn.oninput = function(){
           var q = String(pIn.value || "").trim().toLowerCase();
           if(!q){ pPick.innerHTML = ""; return; }
-          var hits = pl.filter(function(n){ return n.toLowerCase().indexOf(q) >= 0; }).slice(0, 6);
+          /* 1.468: partyLedgerList() gives {name, group} objects, not strings - n.toLowerCase() threw on the first key press. */
+          var hits = pl.map(function(l){ return String((l && l.name) || l || ""); }).filter(function(n){ return n && n.toLowerCase().indexOf(q) >= 0; }).slice(0, 6);
           pPick.innerHTML = hits.map(function(n){ return '<div class="pickrow" data-p="' + esc(n) + '">' + esc(n) + '</div>'; }).join("");
           pPick.querySelectorAll(".pickrow").forEach(function(r){
             r.onclick = function(){ pIn.value = r.getAttribute("data-p"); pPick.innerHTML = ""; };
@@ -18346,7 +18361,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.467</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.468</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
