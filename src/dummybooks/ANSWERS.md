@@ -65,6 +65,8 @@ PUR/001 24-04 Purchase Accounts Dr 1,21,000 / Creditor One Cr 1,21,000
 | Alerts, overdue interest (rate 18% a year, credit days 30) | 2 bills late, total 3,418.03. PUR-70 100,000.00, 56 days late (01-Oct-26 + 30 = 31-Oct-26) = 2,761.64; PUR-77 121,000.00, 11 days late (15-Nov-26 + 30 = 15-Dec-26) = 656.38. Tally sends no due date for these bills, so both use the credit days. Shown only, added to no total |
 | Alerts, stock reorder (level 150 on Sample Item A, 50 on Sample Item B) | 2 items at or below their level: Sample Item A 100.00 BAG (level 150) and Sample Item B 40.00 BAG (level 50), 37,000.00 on the shelf |
 
+| Bank match (BRS) on `statement-sample-traders.csv` against Sample Bank | 5 matched (4,00,000 02-04; 2,00,000 05-04; 60,000 08-04; 15,00,000 12-04; 4,80,000 15-04), 1 line in the statement only (bank charges 250.00 on 20-04), 0 in Tally only, 0 with a different amount. All five match on the amount and the same date; no demo voucher carries a cheque/UTR number, so none matches on a reference. Nothing is written to Tally and no total changes |
+
 The last row counts an item at or below its level: 100.00 <= 150 and 40.00 <= 50, so both are in.
 Setting Sample Item A's level to 50 leaves it above (100 > 50) and the row must say 1 item. The
 quantities come from Tally's stock summary; a quantity the app cannot read as a number must be

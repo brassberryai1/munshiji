@@ -81,6 +81,13 @@ Low - cleanup
 - [ ] **Check 1.427 on a real PC and phone** (the browser check above was headless Chrome at 360px and 1366px, not his devices).
 - [x] **1.427 exe on GitHub Releases** - done 26 Dec 2026: release v1.427 carries `Munshi-1.427.exe` (sha256 9fd4651e2606b5599a69fdc230ec9109bf2ab362045d72a9437dc56f2056a8ed, 14,766,080 bytes); `update.json` points at it and the exe was downloaded again from its URL with a matching size and sha256.
 
+## Card G from the handoff guide (26 Dec 2026) - bank auto-match (BRS)
+- [x] **Shared matcher `brsRows` / `brsVouchers` / `brsMatch` / `brsText`** - added to both pages identically (not yet wired to a screen): amount equal, date within 3 days, cheque/UTR first; statuses matched / amount differs / not in Tally / not in bank, plus "could not read" for a line with no amount or no readable date. Two lines with the same amount on the same date are matched to the nearest and marked "check by hand", never silently. Nothing is written to Tally and no total is touched.
+- [x] `src/brs_drift_test.go` - both copies in node: cheque match, UTR match, amount+same-date match, a second identical line with no voucher, a line with an unreadable date, a voucher with no cheque/UTR, an empty statement, and the four date/reference formats.
+- [x] Demo statement `src/dummybooks/statement-sample-traders.csv` (five real demo-bank lines + one bank-charges line) with its expected answer written into `ANSWERS.md` first.
+- [ ] **Wire it to a screen**: PC card on the existing bank-scan screen (replacing the `/api/scan/match` "already in Tally" cell with the four statuses) and a phone screen that shows the last statement the PC matched (needs the scan rows carried in the sync payload - a Go change).
+- [ ] **1.428 release** with the version bump once the screens are in.
+
 ## Hark app review, 25 Dec 2026 (owner said add to the list)
 Gaps found by reading the code after 1.421. "(same as ...)" means it is already listed above; do it from there.
 
