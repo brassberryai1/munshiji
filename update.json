@@ -1,8 +1,8 @@
 {
- "version": "1.436",
+ "version": "1.437",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.436/Munshi-1.436.exe",
- "sha256": "eca09558200efbd482a7550e3c89c3ade937d8986114ba4abffc0e3832b7b6c5",
- "size": 14959104,
- "notes": "1.436: phone Transporters (owner, 26 Dec 2026). Search works like a city picker: type b for Bhavnagar, Bhuj; a for Ahmedabad, Anjar; ah for Ahmedabad only. Suggestions appear under the box from your own list on the phone, and the typed letters are highlighted. Import, Export and Share are in one Import / Export button. Cards use the theme colour. PC unchanged. Nothing is written to Tally."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.437/Munshi-1.437.exe",
+ "sha256": "5ce7ef8627951f583481f32daec3fc437421c9f632ff0d86d8676b121b2afebc",
+ "size": 14959616,
+ "notes": "1.437: phone Transporters (owner, 26 Dec 2026, screenshot). Suggestions are now short: one chip per city (a destination like Rajkot, Surat, Mumbai gives Rajkot, Surat, Mumbai separately), at most 6 chips in 2-3 lines, and they go away once the box holds a whole city or name, so the list is right under the search. PC unchanged. Nothing is written to Tally."
 }

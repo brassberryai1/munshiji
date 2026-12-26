@@ -1304,7 +1304,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.436 -->
+<!-- BUILD:1.437 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1619,8 +1619,8 @@ html.ts-l main#view,html.ts-l .ph-sheet .sh-body{zoom:1.18}
 .tr-dest{display:inline-block;background:var(--accent-soft,#E8EEFF);color:var(--accent,#1D4ED8);font-weight:800;border-radius:999px;padding:2px 10px;font-size:.8rem}
 .tr-count{display:inline-block;background:var(--accent,#1D4ED8);color:#fff;border-radius:999px;padding:1px 9px;font-size:.75rem;font-weight:800;margin-left:6px;vertical-align:middle}
 mark.tr-hl{background:var(--accent-soft,#E8EEFF);color:var(--accent,#1D4ED8);font-weight:800;border-radius:4px;padding:0 1px}
-.tr-sugs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.tr-sug{min-height:36px;border-radius:999px;border:1.5px solid var(--accent,#1D4ED8);background:transparent;color:inherit;font:600 13px -apple-system,Segoe UI,Roboto,sans-serif;padding:4px 12px;cursor:pointer}
+.tr-sugs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;max-height:7.6em;overflow:hidden}
+.tr-sug{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:34px;border-radius:999px;border:1.5px solid var(--accent,#1D4ED8);background:transparent;color:inherit;font:600 13px -apple-system,Segoe UI,Roboto,sans-serif;padding:4px 12px;cursor:pointer}
 .tr-sug .k{opacity:.6;font-weight:500;margin-left:4px;font-size:11px}
 .tr-sug:active,.tr-sug:hover{background:var(--accent-soft,#E8EEFF)}
 .tr-menu{display:none;margin-top:8px;border:1px solid var(--card-brd,rgba(127,127,127,.3));border-radius:12px;overflow:hidden}
@@ -1699,7 +1699,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.436";                       // is page ka apna build
+var BUILD = "1.437";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -14829,24 +14829,36 @@ function trRank(x, q){
   return starts(x.destination) ? 0 : starts(x.name) ? 1 : 2;
 }
 /* Suggestions under the box: cities first, then transporter names, from the
-   phone's own list. Empty box: the cities with most transporters. */
+   phone's own list. Empty box: the cities with most transporters.
+   1.437 (owner, 26 Dec 2026, screenshot): a destination like "Rajkot, Surat,
+   Mumbai" made one long chip each and the chips filled the screen. Now each
+   city is its own short chip (split on , ; / |), at most 6 chips, and none at
+   all once the box already holds a whole city or name. */
+function trCities(x){
+  return String((x && x.destination) || "").split(/[,;\/|]+/)
+    .map(function(c){ return c.trim(); }).filter(Boolean);
+}
 function trSuggest(list, q){
-  var ql = String(q || "").trim().toLowerCase(), seen = {}, out = [];
-  if(!ql){
-    var cnt = {};
-    list.forEach(function(x){ var d = String(x.destination || "").trim(); if(d) cnt[d] = (cnt[d] || 0) + 1; });
-    return Object.keys(cnt).sort(function(a, b){ return cnt[b] - cnt[a] || a.localeCompare(b); })
-      .slice(0, 8).map(function(d){ return {v:d, k:"city", n:cnt[d]}; });
-  }
-  function hit(v){
-    var lv = String(v || "").trim().toLowerCase();
-    return lv && lv !== ql && (lv.indexOf(ql) === 0 || trWords(lv).some(function(t){ return t.indexOf(ql) === 0; }));
-  }
-  ["destination", "name"].forEach(function(f){
-    list.forEach(function(x){
-      var v = String(x[f] || "").trim(), key = v.toLowerCase();
-      if(out.length < 8 && hit(v) && !seen[key]){ seen[key] = 1; out.push({v:v, k:f === "destination" ? "city" : "transport"}); }
+  var ql = String(q || "").trim().toLowerCase(), MAX = 6, cnt = {}, name = {}, out = [];
+  list.forEach(function(x){
+    trCities(x).forEach(function(c){
+      var k = c.toLowerCase(); cnt[k] = (cnt[k] || 0) + 1; if(!name[k]) name[k] = c;
     });
+  });
+  if(!ql){
+    return Object.keys(cnt).sort(function(a, b){ return cnt[b] - cnt[a] || a.localeCompare(b); })
+      .slice(0, MAX).map(function(k){ return {v:name[k], k:"city", n:cnt[k]}; });
+  }
+  var whole = !!cnt[ql] || list.some(function(x){ return String(x.name || "").trim().toLowerCase() === ql; });
+  if(whole) return [];
+  function hit(lv){ return lv.indexOf(ql) === 0 || trWords(lv).some(function(t){ return t.indexOf(ql) === 0; }); }
+  Object.keys(cnt).filter(hit).sort(function(a, b){
+    return (b.indexOf(ql) === 0) - (a.indexOf(ql) === 0) || cnt[b] - cnt[a] || a.localeCompare(b);
+  }).slice(0, MAX).forEach(function(k){ out.push({v:name[k], k:"city", n:cnt[k]}); });
+  var seen = {};
+  list.forEach(function(x){
+    var v = String(x.name || "").trim(), k = v.toLowerCase();
+    if(out.length < MAX && v && !seen[k] && hit(k)){ seen[k] = 1; out.push({v:v, k:"transport"}); }
   });
   return out;
 }
@@ -14885,7 +14897,7 @@ function openTransports(){
       + '<input class="input" id="trQ" type="search" style="width:100%;margin-top:10px" placeholder="Type a city or name - b, ah, bhav..." autocomplete="off" value="' + esc(TR_Q) + '">'
       + (sugs.length ? '<div class="tr-sugs">' + sugs.map(function(g){
           return '<button type="button" class="tr-sug" data-v="' + esc(g.v) + '">' + (TR_Q ? trHl(g.v, TR_Q) : esc(g.v))
-            + '<span class="k">' + (g.k === "city" ? (g.n ? g.n : "city") : "transport") + '</span></button>';
+            + '<span class="k">' + (g.k === "city" ? g.n : "transport") + '</span></button>';
         }).join("") + '</div>' : '')
       + '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'
       + '<button type="button" class="btn primary" id="trNew">+ New transporter</button>'
@@ -16491,7 +16503,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.436</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.437</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
