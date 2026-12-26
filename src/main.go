@@ -2148,7 +2148,10 @@ func exportData(encrypted bool, password string) error {
 		// 1.439: pichhla saal Tally se - sales, purchase, cash+bank aur (groups
 		// mile to) profit, mahine-war. Jo mahina Tally ne nahi bheja wo list me
 		// hi nahi, aur Note wajah batata hai.
-		"prev_year":         PREV_YEAR,
+		"prev_year": PREV_YEAR,
+		// 1.442: har party ki local credit limit (naam saaf karke key). Phone ko
+		// yahi se milti hai; purane build ise ignore karte hain.
+		"credit_limits":     loadCreditLimits().Limits,
 		"sales_by_ledger":   salesLed,
 		"purchases_monthly": purchMonthly,
 		"debtors":           debtors,

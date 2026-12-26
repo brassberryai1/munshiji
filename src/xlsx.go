@@ -18,9 +18,33 @@ type xlsxBook struct {
 	Period    string
 	Title     string
 	Rows      []searchRow
+	/* 1.442: har voucher ke transport fields - LR, e-way bill, vehicle,
+	   freight, transporter. Jo Tally ne nahi bheja, wo "not sent" padhta
+	   hai; khaali column chhodna hi woh bug tha jo owner ne pakda. */
+	Transport map[string]map[string]string
 	Count     int
 	Total     float64
 	Generated string
+}
+
+// trCols: Excel me transport ke chhah column, isi order me.
+var trCols = []string{"Transport", "L.R no", "E-way bill", "Vehicle no", "Freight", "Transporter ID"}
+
+// trKey: ek voucher ko uske transport fields se jodne ki chaabi.
+func trKey(typ, no string) string {
+	return strings.ToLower(strings.TrimSpace(typ)) + "|" + strings.TrimSpace(no)
+}
+
+// transportFields: sync me aaye vouchers ke transport fields, chaabi ke saath.
+func transportFields() map[string]map[string]string {
+	out := map[string]map[string]string{}
+	for _, v := range loadVouchers() {
+		if len(v.Fields) == 0 {
+			continue
+		}
+		out[trKey(v.Type, v.No)] = v.Fields
+	}
+	return out
 }
 
 func xmlEsc(s string) string {
@@ -110,6 +134,12 @@ func buildXLSX(b xlsxBook) ([]byte, error) {
 <col min="4" max="4" width="34" customWidth="1"/>
 <col min="5" max="5" width="15" customWidth="1"/>
 <col min="6" max="6" width="15" customWidth="1"/>
+<col min="7" max="7" width="22" customWidth="1"/>
+<col min="8" max="8" width="13" customWidth="1"/>
+<col min="9" max="9" width="15" customWidth="1"/>
+<col min="10" max="10" width="14" customWidth="1"/>
+<col min="11" max="11" width="12" customWidth="1"/>
+<col min="12" max="12" width="15" customWidth="1"/>
 </cols>
 <sheetData>`)
 
@@ -140,7 +170,8 @@ func buildXLSX(b xlsxBook) ([]byte, error) {
 	writeRow([]string{"Made", b.Generated}, 0, "", 0)
 	writeRow([]string{"Vouchers", strconv.Itoa(b.Count), "Total"}, 1, fmtAmount(b.Total), 2)
 	rowNum++ // blank row
-	writeRow([]string{"Date", "Voucher type", "Number", "Party", "Amount", "Money in / out"}, 1, "", 0)
+	writeRow([]string{"Date", "Voucher type", "Number", "Party", "Amount", "Money in / out",
+		"Transport", "L.R no", "E-way bill", "Vehicle no", "Freight", "Transporter ID"}, 1, "", 0)
 
 	for _, r := range b.Rows {
 		rowNum++
@@ -158,6 +189,21 @@ func buildXLSX(b xlsxBook) ([]byte, error) {
 		sh.WriteString(fmt.Sprintf(`<c r="D%d" t="inlineStr"><is><t xml:space="preserve">%s</t></is></c>`, rowNum, xmlEsc(r.Party)))
 		sh.WriteString(fmt.Sprintf(`<c r="E%d" s="2"><v>%s</v></c>`, rowNum, fmtAmount(r.Amount)))
 		sh.WriteString(fmt.Sprintf(`<c r="F%d" t="inlineStr"><is><t xml:space="preserve">%s</t></is></c>`, rowNum, xmlEsc(dir)))
+		tr := b.Transport[trKey(r.Type, r.No)]
+		anyTr := false
+		for _, k := range trCols {
+			if strings.TrimSpace(tr[k]) != "" {
+				anyTr = true
+			}
+		}
+		for i, k := range trCols {
+			val := strings.TrimSpace(tr[k])
+			if val == "" && !anyTr && i == 0 {
+				val = "no transport details sent"
+			}
+			ref := colName(6+i) + strconv.Itoa(rowNum)
+			sh.WriteString(fmt.Sprintf(`<c r="%s" t="inlineStr"><is><t xml:space="preserve">%s</t></is></c>`, ref, xmlEsc(val)))
+		}
 		sh.WriteString(`</row>`)
 	}
 	sh.WriteString(`</sheetData></worksheet>`)

@@ -10299,6 +10299,65 @@ function pcPartyMonthChart(rows){
     + '<div class="dchart" style="overflow-x:auto">'+svg+'</div>'
     + '<div class="muted" style="font-size:12px">Hover or tap a bar for the month\u2019s figures. From this party\u2019s vouchers in this sync, added up by Munimji.</div></div>';
 }
+/* 1.442: card D - party ki apni credit limit. Ye yahan set hoti hai, Tally se
+   nahi aati (Tally ki CREDITLIMIT field ka tag abhi dekha nahi gaya). */
+function pcCreditLimitBox(name){
+  var lim = (DASH && DASH.credit_limits) ? DASH.credit_limits[String(name||"").trim().toLowerCase().split(/\s+/).join(" ")] : undefined;
+  var has = (lim !== undefined && lim !== null);
+  var h = '<div class="card" id="pcCreditBox" style="margin:10px 0;padding:10px 12px">'
+    + '<div style="font-weight:600;font-size:13px">Credit limit</div>'
+    + '<div class="muted" style="font-size:12px;margin-top:2px">'
+    + (has ? ("Set here: <b>" + esc(inr(Number(lim))) + "</b>") : "No credit limit is set for this party.")
+    + ' These limits are set in Munimji, not read from Tally - Tally\'s own credit limit field is not read yet.</div>'
+    + '<div class="row" style="gap:8px;align-items:center;margin-top:8px">'
+    + '<input class="input" id="pcCreditIn" inputmode="decimal" placeholder="Limit, e.g. 100000" style="max-width:200px;padding:7px 9px" value="' + (has ? String(lim) : "") + '">'
+    + '<button class="btn small" id="pcCreditSave">Save the limit</button>'
+    + (has ? '<button class="btn ghost small" id="pcCreditClear">Remove</button>' : '')
+    + '</div><div class="muted" id="pcCreditMsg" style="font-size:12px;margin-top:6px"></div></div>';
+  return h;
+}
+function pcCreditLimitBind(name){
+  var msg = function(t){ var m = document.getElementById("pcCreditMsg"); if(m) m.textContent = t || ""; };
+  /* 1.442: DASH me limit tabhi aati hai jab sync chala ho. Isliye box khulte
+     hi server se seedha poochh lete hain - warna abhi set ki hui limit purani
+     screen par nahi dikhti. */
+  var key = String(name||"").trim().toLowerCase().split(/\s+/).join(" ");
+  var shown = (DASH && DASH.credit_limits) ? DASH.credit_limits[key] : undefined;
+  fetch("/api/credit-limits", {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(j){
+    if(!j || !j.limits) return;
+    var now = j.limits[key];
+    if(DASH) DASH.credit_limits = j.limits;
+    if(String(now) === String(shown)) return;
+    var box = document.getElementById("pcCreditBox");
+    if(!box) return;
+    var holder = document.createElement("div");
+    holder.innerHTML = pcCreditLimitBox(name);
+    box.parentNode.replaceChild(holder.firstChild, box);
+    pcCreditLimitBind(name);
+  }).catch(function(){});
+  var sv = document.getElementById("pcCreditSave");
+  if(sv) sv.onclick = function(){
+    var v = (document.getElementById("pcCreditIn") || {}).value || "";
+    var n = Number(String(v).replace(/[^0-9.]/g, ""));
+    if(!isFinite(n) || n < 0){ msg("Type the limit as a number."); return; }
+    fetch("/api/credit-limits", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({party:name, limit:n})})
+      .then(function(r){ return r.json(); }).then(function(j){
+        if(!j.ok){ msg(j.error || "The limit could not be saved."); return; }
+        if(DASH) DASH.credit_limits = j.limits;
+        msg("Saved. The phone gets it on the next sync.");
+        mdShowParty(name);
+      }).catch(function(){ msg("The app did not answer."); });
+  };
+  var cl = document.getElementById("pcCreditClear");
+  if(cl) cl.onclick = function(){
+    fetch("/api/credit-limits", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({party:name})})
+      .then(function(r){ return r.json(); }).then(function(j){
+        if(!j.ok){ msg(j.error || "The limit could not be removed."); return; }
+        if(DASH) DASH.credit_limits = j.limits;
+        mdShowParty(name);
+      }).catch(function(){ msg("The app did not answer."); });
+  };
+}
 async function mdShowParty(name){
   const b = bookData();
   const ps = mdPartyRows();
@@ -10409,8 +10468,9 @@ async function mdShowParty(name){
       + '</div>';
   }
   // 1.415: party ka mahine-wise graph (phone jaisa) - Sales vs Received ya Purchase vs Payment.
-  box.innerHTML = head + info + pcPartyMonthChart(rows) + table + note + foot;
+  box.innerHTML = head + info + pcPartyMonthChart(rows) + pcCreditLimitBox(name) + table + note + foot;
   if(rows.length){ const t = box.querySelector(".lmslip"); if(t){ t.lmModel = slip; t.lmModels = models; } }
+  pcCreditLimitBind(name);
   lmBar();
 }
 
@@ -14709,6 +14769,12 @@ function shBill(v){
   T(467, 187, "L.R No    :", 8.3);  T(511, 187, F["L.R no"] || "", 8.3, {b:true, w:52});
   T(360.7, 212, "Transport    :", 8.3);  T(411, 212, F["Transport"] || "", 8.3, {b:true, w:53});
   T(467, 212, "Destination:", 7.8);  T(511, 212, F["Destination"] || "", 8.3, {b:true, w:52});
+  /* 1.442: vehicle, freight aur transporter ID bhi bill par - pehle sirf
+     screen par the, PDF par nahi. Jo Tally ne nahi bheja wo khaali rehta hai,
+     banaya nahi jaata. */
+  T(360.7, 200.5, "Vehicle No  :", 8.3);  T(411, 200.5, F["Vehicle no"] || "", 8.3, {b:true, w:53});
+  T(467, 200.5, "Freight      :", 8.3);  T(511, 200.5, F["Freight"] || "", 8.3, {b:true, w:52});
+  T(360.7, 224, "Transporter ID:", 7.8);  T(411, 224, F["Transporter ID"] || "", 8.3, {b:true, w:53});
 
   [["No. Of","Bags",78.6],["Item","Description",218],["HSN","Code",357.8],["GST","%",389],["Nett","Kgs.",420.3],["Rate","",465],["Gross","Amount",528]]
     .forEach(function(h){ T(h[2], h[1] ? 233.5 : 233.5, h[0], 8.3, BC); T(h[2], 245, h[1], 8.3, BC); });

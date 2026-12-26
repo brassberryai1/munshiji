@@ -2011,6 +2011,9 @@ func startServer() (string, error) {
 	mux.HandleFunc("/api/roles/perms", rolePermsHandler)
 	mux.HandleFunc("/api/roles/signin", roleSigninHandler)
 	mux.HandleFunc("/api/roles/signout", roleSignoutHandler)
+	// 1.442: card D - har party ki apni credit limit (local; Tally ka apna
+	// CREDITLIMIT field abhi nahi padha jaata)
+	mux.HandleFunc("/api/credit-limits", creditLimitsHandler)
 	mux.HandleFunc("/api/phone/brs", phoneBrsHandler)
 	// Phone -> PC entries (wahi WiFi). Inbox sirf is PC se padhi jaati hai.
 	mux.HandleFunc("/api/phone/key", phoneKeyHandler)

@@ -274,6 +274,12 @@ def voucher_xml(no, date, vtype, lines, items, party=""):
         body.append("<UDF:TDLFREIGHT>740.00</UDF:TDLFREIGHT>")
         body.append("<BASICSHIPPEDBY>Bombay Transport</BASICSHIPPEDBY>")
         body.append("<BASICFINALDESTINATION>Surat</BASICFINALDESTINATION>")
+        # 1.442: transport ke baaki chaar field bhi - LR, e-way bill, gaadi,
+        # transporter ID. Demo data, asli kitaab nahi.
+        body.append("<LRNO>LR-4471</LRNO>")
+        body.append("<EWAYBILLNO>731104982211</EWAYBILLNO>")
+        body.append("<VEHICLENUMBER>DL01AB1234</VEHICLENUMBER>")
+        body.append("<TRANSPORTERID>07AAACB1234C1Z5</TRANSPORTERID>")
     if MOCK_ROW_AMT == "balance":
         # 1.172: Rajiv ke Tally me register ki row me voucher ka amount nahi,
         # party ka chalta balance aata hai (51 receipts = 41,48,52,536 jab

@@ -290,6 +290,7 @@ func xlsxHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	b, err := buildXLSX(xlsxBook{
 		Company: company, Period: period, Title: title, Rows: rows,
+		Transport: transportFields(),
 		Count: count, Total: total, Generated: nowText(),
 	})
 	if err != nil {

@@ -1,8 +1,8 @@
 {
- "version": "1.441",
+ "version": "1.442",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.441/Munshi-1.441.exe",
- "sha256": "35a0f2069a7ed279b925ef7a3e4d5d1c65e5674ec30f655e95f21a703d8e07e1",
- "size": 15064064,
- "notes": "1.441: Cash flow and Ratios on the PC. Dashboard gets two new cards. Cash flow: money in and out month by month from your receipts and payments, with a total, cash and bank now, and last year's same months from the previous-year reply. Ratios: current and quick ratio, debtors and creditors days, gross and net margin, stock turnover - worked out from the figures Tally sent, with cash and bank split per account so an overdrawn bank counts as money owed, and a blank plus a reason wherever Tally did not send an input. The phone gets the same Ratios screen under Reports > Financial Statements. Nothing is written to Tally."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.442/Munshi-1.442.exe",
+ "sha256": "84cb9bcdc896a29313a07c40a195f7ad458b1fd33a801bf301827ab82a2f64a7",
+ "size": 15069184,
+ "notes": "1.442: two things. Card D - a credit limit per party, set on the PC party screen and shown on the phone's sales entry as \"Credit limit Rs X - outstanding Rs Y - over by Rs Z\". These limits live in Munimji, not Tally; Tally's own credit limit field is not read yet. Transport exports - the phone Transporters screen now has Share at the top, and PDF and Excel downloads in its Import / Export menu: the transporter list as a headed, dated PDF, and a second PDF plus a combined Excel of every voucher's transport details (transport name, L.R no, e-way bill, vehicle no, freight, transporter ID) with the party and amount. The old .json export is untouched. The PC bill's PDF now also prints vehicle no, freight and transporter ID, and the PC Excel export has those six transport columns, with \"no transport details sent\" when Tally sent none instead of a blank column. Nothing is written to Tally."
 }
