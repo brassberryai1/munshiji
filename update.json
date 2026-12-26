@@ -1,8 +1,7 @@
 {
- "version": "1.462",
+ "version": "1.463",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.462/Munshi-1.462.exe",
- "sha256": "f8e00fc97c4a869eb4e568aefc8eab3e1c77859f9658b8d27ac221946e93b247",
- "size": 15151616,
- "notes": "1.462: transport report me koi cell kata nahi. (1) Pehle plain report me Destination ka column text cut kar raha tha (\"Modasi\" - Modasa aadha) kyunki report index 1 ko GST samajh kar usse kabhi na tootne wala column maan rahi thi. Ab har report apne columns ke naam se jaanti hai: sirf GST apne content jitna fix hai, aur naam/destination/phone poore size par apni hi row me agli line par jaate hain - row oonchi hoti hai, value katti nahi, chhoti nahi hoti, \"...\" bhi nahi lagta. (2) City-wise report me jis cell me teen-se-zyada number hain wo agli line par jaate hain, number beech se nahi tootta. (3) Check: dono reports ke 2377 cells padh kar dekhe - 0 clipped, 0 adhoore. Page: plain 6, city-wise 6. Koi figure, total ya voucher nahi badla."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.463/Munshi-1.463.exe",
+ "size": null,
+ "notes": "1.463: Books > Ledger opens Tally Ledger Groups (Sundry Debtors, Sundry Creditors, Bank Accounts, Stock-in-Hand, Fixed Assets, Direct/Indirect Expenses) on both PC and phone, with group-to-ledger-to-statement drill-down."
 }
