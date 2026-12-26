@@ -120,7 +120,7 @@ func TestPairCodeIsOnlyForThePC(t *testing.T) {
 func TestPairCodeIsLongAndRandom(t *testing.T) {
 	harkSetup(t)
 	a, b := genPairCode(), genPairCode()
-	if len(a) < 8 || len(b) < 8 {
+	if len(a) < 10 || len(b) < 10 {
 		t.Fatalf("code too short: %q %q", a, b)
 	}
 	if a == b {

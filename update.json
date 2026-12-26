@@ -1,8 +1,8 @@
 {
- "version": "1.448",
+ "version": "1.449",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.448/Munshi-1.448.exe",
- "sha256": "5893e0391ea43e453ba43192feb036e4a7425edaa6e93df2d59f7bb9bd6ff8c0",
- "size": 15073280,
- "notes": "1.448: the Transporters screen's Share and Export are now two small round icons in the header, right next to the search icon, and the wide Share and Import / Export text buttons are gone from the card. Share shares the transport list as a PDF through the phone's share sheet, exactly as the old Share button did. Export opens the same menu as before - Import file (.json), Export (.json), Share list, PDF - transport list, PDF - transport details on vouchers, Excel - list + transport details - so nothing is lost, it just sits behind the icon. The bell stays where it was and nothing else on the screen changed. Phone only."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.449/Munshi-1.449.exe",
+ "sha256": "ae67512d9f7c9cb70123457b614e0c9481f8ab6930c9964f325a0354d2be15f2",
+ "size": 15073792,
+ "notes": "1.449: the pair code is stronger and no longer travels in the address bar. It is now 12 characters instead of 8 (31 letters and digits, no look-alikes), and the phone sends it in a request header (X-Munji-Pair) instead of the URL, so it stops landing in the PC's logs and the phone's history. The PC still accepts the old URL form for a phone page that has not refreshed yet, so nobody gets locked out mid-update. The five-tries-then-ten-minutes lockout on wrong codes was already there and still applies. Not done yet, and it needs his call: handing the key out only on the first pairing. That would break the phone's recovery when the PC rotates the key, unless there is a 'new code' button to re-pair with - so I have left it for him to decide rather than guessing."
 }

@@ -586,7 +586,7 @@ func corsPost(w http.ResponseWriter, r *http.Request) {
 	setCORS(w, r)
 	// 1.351: khula CORS hata diya - sirf apna page (guard.go).
 	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Munshi-Auth, X-Munji-Lock")
+	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Munshi-Auth, X-Munji-Lock, X-Munji-Pair")
 	w.Header().Set("Access-Control-Max-Age", "600")
 }
 
@@ -603,7 +603,13 @@ func phoneKeyHandler(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]interface{}{"error": "Too many wrong codes. Wait ten minutes."})
 		return
 	}
-	code := strings.TrimSpace(r.URL.Query().Get("code"))
+	/* 1.449 (owner's list, item 5): code URL me nahi - header me aata hai,
+	   taaki wo server ke logs aur browser history me na baithe. Purane
+	   cached phone page ke liye query wala raasta abhi bhi chalta hai. */
+	code := strings.TrimSpace(r.Header.Get("X-Munji-Pair"))
+	if code == "" {
+		code = strings.TrimSpace(r.URL.Query().Get("code"))
+	}
 	st.mu.Lock()
 	want := st.settings.PairCode
 	st.mu.Unlock()

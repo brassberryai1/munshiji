@@ -52,10 +52,11 @@ func setCORS(w http.ResponseWriter, r *http.Request) {
 // pairCodeAlphabet: jo akshar phone par type karne me ulajhte nahi.
 const pairCodeAlphabet = "23456789abcdefghjkmnpqrstuvwxyz"
 
-// genPairCode: 8 akshar crypto/rand se. Pehle 4 ank the - 9,000 koshishon me
-// poora book khul jaata tha.
+// genPairCode: 12 akshar crypto/rand se. Pehle 4 ank the - 9,000 koshishon me
+// poora book khul jaata tha, phir 8. 1.449 (owner's list, item 5) me 12:
+// 31 akshar ke alphabet par 12 akshar = 31^12, type karna abhi bhi aasan.
 func genPairCode() string {
-	b := make([]byte, 8)
+	b := make([]byte, 12)
 	if _, err := rand.Read(b); err != nil {
 		return ""
 	}
