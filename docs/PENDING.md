@@ -2,7 +2,8 @@
 
 ## Reported by the owner - do first
 - [x] **Transport-Go list inside the phone app** (owner, 26 Dec 2026: "add karo without data seed.json", "theme same as munimji and only in mobile") - done in 1.434, **phone only on the owner's word** (`src/phone/index.html` `openTransports` / `openTransportForm`, Books sheet > Transporters). Uses the phone page's own theme classes, so every theme applies. Stored in localStorage `munimji_transports`, starts empty; Import file (.json array: name, destination, phone, gst, address, note; same name+destination updates) and Export. The old seed.json (real phones/GSTINs) is NOT in the repo. No PC side: owner asked for mobile only.
-- [ ] **Check 1.434 Transporters on a real phone** (both themes; import the owner's own seed.json once; Call opens the dialer; search keeps the keyboard open).
+- [x] **Transporters: two numbers in one, GST bold, search** (owner, 26 Dec 2026, screenshot) - done in 1.435, phone only: `trPhones` splits on , ; / | "or" and cuts 20-digit runs into 10-digit mobiles (rows saved by 1.434 fixed on read), one Call button per number; GST in bold; search card sticky under the header; header search (`openSearch`) lists matching transporters, tap opens the list filtered.
+- [ ] **Check 1.435 Transporters on a real phone** (both themes; import the owner's own seed.json once; Call opens the dialer; search keeps the keyboard open).
 - [ ] **leak-check.sh fails on made-up GSTINs** in `src/dummybooks/gstr2b-sample-cdnra.json` (07AAAAA0000A1Z5, 07BBBBB1111B1Z1) - already failing before 1.434; add them to `scripts/leak-allow.txt` with the owner's OK.
 - [x] **Empty space under the last card on every phone screen** (owner, 26 Dec 2026, screenshots) - done in 1.428, phone only (`src/phone/index.html`, style v1291): `main#view` bottom padding 12px, empty `#foot` hidden. PC has no such gap.
 - [ ] **Check 1.428 on a real phone** (both themes; nothing hidden under the bottom bar, + and Theme buttons).
@@ -32,10 +33,10 @@ Show the owner the "Next up" items and ask which one to do before changing any c
 At the end of a session, update this file in the same push: tick what you finished (with commit + version),
 move new work in, and write "Where the last session stopped".
 
-Last updated: 26 Dec 2026, after 1.434. Older handoff issues: #2 to #9.
+Last updated: 26 Dec 2026, after 1.435. Older handoff issues: #2 to #9.
 
 ## Where the last session stopped
-After 1.434 (Hark, 26 Dec 2026, ~11:50 IST). 1.434: phone-only Transporters screen (Books > Transporters) from the owner's Transport-Go app, with no seed data. go vet + both test builds pass; release v1.434 and update.json point at the new exe. leak-check fails only on the pre-existing made-up GSTINs in dummybooks (see above).
+After 1.435 (Hark, 26 Dec 2026, ~13:10 IST). 1.435: Transporters phone fixes (two numbers, GST bold, sticky + header search). 1.434: phone-only Transporters screen (Books > Transporters) from the owner's Transport-Go app, with no seed data. go vet + both test builds pass; release v1.434 and update.json point at the new exe. leak-check fails only on the pre-existing made-up GSTINs in dummybooks (see above).
 Next up, in list order: check 1.434 Transporters on a real phone, then the 1.428/1.429 device checks, add leak-check to ci.yml (token lacks Workflows write), card F piece 2 (roles), credit limit sync, GSTR-2B CDNRA.
 
 ## Next up (MunimJi AI feature blueprint)

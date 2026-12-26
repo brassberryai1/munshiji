@@ -1304,7 +1304,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.434 -->
+<!-- BUILD:1.435 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1685,7 +1685,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.434";                       // is page ka apna build
+var BUILD = "1.435";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -14390,19 +14390,36 @@ function openSearch(){
       function paint(){
         var term = box.value || "";
         if(!term.trim()){ meta.textContent = "Type to search. Works on the data already on this phone."; out.innerHTML = ""; return; }
+        var trs = trLoad().filter(function(x){ return trMatch(x, term.trim()); });
         var rows = phoneSearch(term), total = 0;
         rows.forEach(function(r){ total += Number(r.amount)||0; });
         meta.textContent = rows.length
           ? (rows.length + (rows.length===1 ? " voucher" : " vouchers") + " · " + inr(total))
           : "Nothing in this period matches that.";
-        if(!rows.length){ out.innerHTML = ""; return; }
-        var html = '<div class="glass tbl-card"><table><tr><th>Date</th><th>Type</th><th>Party</th><th class="num">Amount</th></tr>';
+        /* 1.435: transporters (Books > Transporters) are found here too. */
+        var trh = "";
+        if(trs.length){
+          trh = '<div class="glass tbl-card" style="margin-bottom:10px"><table><tr><th>Transporter</th><th>Destination</th><th>GST</th></tr>';
+          trs.slice(0, 50).forEach(function(x){
+            trh += "<tr class='sqtr' data-q=\"" + esc(x.name) + "\"><td>" + esc(x.name) + "</td><td>" + esc(x.destination || "") + "</td><td><b>" + esc(x.gst || "-") + "</b></td></tr>";
+          });
+          trh += "</table></div>";
+          meta.textContent = trs.length + (trs.length === 1 ? " transporter" : " transporters") + " · " + meta.textContent;
+        }
+        function trWire(){
+          [].slice.call(out.querySelectorAll('tr.sqtr')).forEach(function(tr){
+            tr.onclick = function(){ TR_Q = tr.getAttribute('data-q') || ""; openTransports(); };
+          });
+        }
+        if(!rows.length){ out.innerHTML = trh; trWire(); return; }
+        var html = trh + '<div class="glass tbl-card"><table><tr><th>Date</th><th>Type</th><th>Party</th><th class="num">Amount</th></tr>';
         rows.slice(0, 200).forEach(function(v, vi){
           html += "<tr class='sqrow' data-sq='"+vi+"'><td>"+esc(v.date)+"</td><td><span class='vch-type'>"+esc(v.type)+"</span></td><td>"+esc(v.party||"-")+"</td><td class='num'>"+esc(inr(v.amount))+"</td></tr>";
         });
         html += "</table></div>";
         if(rows.length > 200) html += '<div class="sqmeta" style="margin-top:8px">Showing the first 200 of ' + rows.length + '. Type more to narrow it.</div>';
         out.innerHTML = html;
+        trWire();
         [].slice.call(out.querySelectorAll('tr.sqrow')).forEach(function(tr){
           tr.onclick = function(){ var v = rows[Number(tr.getAttribute('data-sq'))]; if(v) openBill(v); };
         });
@@ -14719,18 +14736,39 @@ var TR_FIELDS = ["name","destination","phone","gst","address","note"];
 function trLoad(){
   try{
     var a = JSON.parse(localStorage.getItem(TR_KEY) || "[]");
-    return Array.isArray(a) ? a.filter(function(x){ return x && typeof x === "object" && x.name; }) : [];
+    if(!Array.isArray(a)) return [];
+    /* 1.435: rows saved by 1.434 had both numbers glued together; fix on read. */
+    return a.filter(function(x){ return x && typeof x === "object" && x.name; })
+      .map(function(x){ x.phone = trPhones(x.phone).join(", "); return x; });
   }catch(e){ return []; }
 }
 function trSave(list){
   try{ localStorage.setItem(TR_KEY, JSON.stringify(list)); return true; }
   catch(e){ alert("Transporters: could not save on this phone (" + (e && e.message || e) + ")."); return false; }
 }
+/* 1.435 (owner, 26 Dec 2026, screenshot): one row can carry two numbers
+   ("98xxxxxxxx, 93xxxxxxxx"). 1.434 squeezed them into one 20-digit "number".
+   Now each piece split on , ; / | or "or" is its own number; a run of digits
+   that is a whole multiple of 10 (the 1.434 joined ones, or two numbers with
+   only a space between) is cut into 10-digit mobiles. +91 / 0 prefix dropped. */
+function trPhones(raw){
+  var out = [];
+  String(raw == null ? "" : raw).split(/[,;\/|]|\bor\b/i).forEach(function(part){
+    var d = part.replace(/\D/g, "");
+    if(!d) return;
+    if(d.length === 12 && d.slice(0, 2) === "91") d = d.slice(2);
+    else if(d.length === 11 && d.charAt(0) === "0" && /[6-9]/.test(d.charAt(1))) d = d.slice(1);
+    if(d.length > 10 && d.length % 10 === 0){
+      for(var i = 0; i < d.length; i += 10) out.push(d.slice(i, i + 10));
+    } else out.push(d);
+  });
+  return out.filter(function(n, i){ return out.indexOf(n) === i; });
+}
 function trClean(o){
   var t = {};
   TR_FIELDS.forEach(function(k){ t[k] = String((o && o[k]) == null ? "" : o[k]).trim(); });
   t.gst = t.gst.toUpperCase();
-  t.phone = t.phone.replace(/[^\d+]/g, "");
+  t.phone = trPhones(t.phone).join(", ");
   return t;
 }
 function trNextId(list){ var m = 0; list.forEach(function(x){ if(+x.id > m) m = +x.id; }); return m + 1; }
@@ -14763,7 +14801,7 @@ function openTransports(){
   push("Transporters", function(){
     var list = trLoad().sort(function(a, b){ return String(a.name).localeCompare(String(b.name)); });
     var rows = list.filter(function(x){ return trMatch(x, TR_Q); });
-    var h = '<div class="glass cf-card"><div class="cf-h">Transporters <span style="opacity:.6;font-weight:500">' + list.length + '</span></div>'
+    var h = '<div class="glass cf-card" id="trTop" style="position:sticky;z-index:6"><div class="cf-h">Transporters <span style="opacity:.6;font-weight:500">' + list.length + '</span></div>'
       + '<div class="cf-p">Your transporter list. It stays on this phone only.</div>'
       + '<input class="input" id="trQ" type="search" style="width:100%;margin-top:10px" placeholder="Name, city, GST or phone" value="' + esc(TR_Q) + '">'
       + '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'
@@ -14777,15 +14815,15 @@ function openTransports(){
       h += '<div class="glass cf-card"><div class="cf-p">Nothing matches "' + esc(TR_Q) + '".</div></div>';
     }
     rows.forEach(function(x){
-      var tel = String(x.phone || "").replace(/[^\d+]/g, "");
+      var tels = trPhones(x.phone);
       h += '<div class="glass cf-card tr-card" data-id="' + esc(String(x.id)) + '">'
         + '<div class="cf-h">' + esc(x.name) + '</div>'
         + '<div class="cf-p"><b>' + esc(x.destination || "") + '</b>'
         + (x.address ? ' &middot; ' + esc(x.address) : '') + '</div>'
-        + (x.gst ? '<div class="cf-p">GST: ' + esc(x.gst) + '</div>' : '')
+        + (x.gst ? '<div class="cf-p tr-gst">GST: <b style="font-weight:800">' + esc(x.gst) + '</b></div>' : '')
         + (x.note ? '<div class="cf-p">' + esc(x.note) + '</div>' : '')
         + '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">'
-        + (tel ? '<a class="btn primary" href="tel:' + esc(tel) + '" style="text-decoration:none">Call ' + esc(x.phone) + '</a>' : '')
+        + tels.map(function(t){ return '<a class="btn primary" href="tel:' + esc(t) + '" style="text-decoration:none">Call ' + esc(t) + '</a>'; }).join("")
         + (x.gst ? '<button type="button" class="btn" data-tr="gst">Copy GST</button>' : '')
         + '<button type="button" class="btn" data-tr="edit">Edit</button>'
         + '<button type="button" class="btn" data-tr="del">Delete</button></div></div>';
@@ -14794,6 +14832,9 @@ function openTransports(){
   }, null, trBind);
 }
 function trBind(){
+  /* 1.435 (owner: "add search"): the search box stays on screen while the list scrolls. */
+  var tp = document.getElementById("trTop"), hd = document.querySelector("header");
+  if(tp) tp.style.top = ((hd && hd.offsetHeight) || 0) + "px";
   var q = document.getElementById("trQ");
   if(q){
     q.oninput = function(){
@@ -16343,7 +16384,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.434</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.435</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.

@@ -1,8 +1,8 @@
 {
- "version": "1.434",
+ "version": "1.435",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.434/Munshi-1.434.exe",
- "sha256": "928fe169ec960283e99eb3b6f29a941481480db6ba33fdf1abde3f8c719c4ce2",
- "size": 14941184,
- "notes": "1.434: Transporters list on the phone (Books > Transporters), phone only. Search by name, city, GST or phone; call, copy GST, add, edit, delete; import your own .json list and export it. The list stays on the phone only and starts empty - no transporter data is in the app or the repo. PC is unchanged. Nothing is written to Tally."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.435/Munshi-1.435.exe",
+ "sha256": "2dd6e1f1c3e3dce1c54e786111fc9fddab3da2d15b42c1074fb4b387ad8a4872",
+ "size": 14957568,
+ "notes": "1.435: phone Transporters fixes (owner, 26 Dec 2026). A row with two mobile numbers now shows two Call buttons (1.434 joined them into one long number; old rows are fixed on read). GST number in bold. Search box stays at the top while the list scrolls, and the top search (magnifier) also finds transporters. PC unchanged. Nothing is written to Tally."
 }
