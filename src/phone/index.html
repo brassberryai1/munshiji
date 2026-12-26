@@ -1054,7 +1054,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.423 -->
+<!-- BUILD:1.424 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1430,7 +1430,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.423";                       // is page ka apna build
+var BUILD = "1.424";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -8302,68 +8302,123 @@ function g2bTaxOf(v){
   t.total = g2bR2(t.c + t.s + t.i + t.cs);
   return t;
 }
-/* g2bRead: portal ki 2B JSON - "data" wrapper ke saath ya bina. */
+/* g2bRead: portal ki 2B JSON - "data" wrapper ke saath ya bina.
+   1.424: B2B ke saath CDNR (credit/debit notes) aur B2BA (amended bills) bhi;
+   teeno me se kuch bhi ho to file chalti hai. */
 function g2bRead(text){
   var j;
   try{ j = JSON.parse(text); }catch(e){ return {error: "This is not a GSTR-2B JSON file."}; }
   var d = (j && j.data) ? j.data : (j || {});
   var dd = d.docdata || {};
-  var b2b = dd.b2b || [];
-  if(!b2b.length) return {error: "The file has no B2B invoices in it. Download the GSTR-2B JSON for the month from the GST portal."};
-  return {fp: String(d.rtnprd || d.fp || "").trim(), gstin: String(d.gstin || "").trim(), b2b: b2b,
-          cdnr: (dd.cdnr || []).length, b2ba: (dd.b2ba || []).length};
+  var b2b = dd.b2b || [], cdnr = dd.cdnr || [], b2ba = dd.b2ba || [];
+  function count(list, key){ var n = 0; (list || []).forEach(function(s){ n += ((s && s[key]) || []).length; }); return n; }
+  if(!count(b2b, "inv") && !count(cdnr, "nt") && !count(b2ba, "inv"))
+    return {error: "The file has no B2B bills, credit/debit notes or amended bills in it. Download the GSTR-2B JSON for the month from the GST portal."};
+  return {fp: String(d.rtnprd || d.fp || "").trim(), gstin: String(d.gstin || "").trim(), b2b: b2b, cdnr: cdnr, b2ba: b2ba,
+          cdnra: count(dd.cdnra, "nt")};
 }
 function g2bInr(n){
   var neg = n < 0, v = Math.abs(Number(n) || 0), s = v.toFixed(2).split("."), w = s[0], l3 = w.slice(-3), r = w.slice(0, -3);
   if(r) l3 = r.replace(/\B(?=(\d{2})+(?!\d))/g, ",") + "," + l3;
   return (neg ? "-" : "") + "\u20b9" + l3 + "." + s[1];
 }
+/* 1.424: kitaab ke note voucher. Supplier ka credit note (2B CDNR typ C) hamari
+   kitaab me Debit Note / Purchase Return hota hai. Sales return bhi Tally me
+   Credit Note hota hai, isliye "kitaab me, 2B me nahi" sirf purchase-side
+   (debit note / purchase return) ke liye; credit note sirf milaan ke liye. */
+function g2bNoteKind(t){
+  var l = String(t || "").toLowerCase();
+  if(l.indexOf("sales") >= 0) return "";
+  if(/debit note|purchase return/.test(l)) return "purchase-return";
+  if(l.indexOf("credit note") >= 0) return "credit-note";
+  return "";
+}
+function g2bDocLabel(d){
+  return {"invoice": "Bill", "amended": "Amended bill", "credit-note": "Credit note", "debit-note": "Debit note",
+          "purchase-return": "Debit note / purchase return"}[d] || "";
+}
+/* g2bFind: ek 2B document ke liye kitaab me voucher - pehle bill no. (+GSTIN),
+   phir aakhri number + rakam, phir GSTIN + taareekh + rakam ("fallback"). */
+function g2bFind(pool, used, ctin, num, val, date){
+  var key = g2bNorm(num), tail = g2bTail(num);
+  function free(b){ return !used[b.k] && (!b.gstin || b.gstin === ctin); }
+  var c = pool.filter(function(b){ return free(b) && b.norm === key && key !== ""; });
+  c.sort(function(a, b){
+    var ga = a.gstin === ctin ? 0 : 1, gb = b.gstin === ctin ? 0 : 1;
+    if(ga !== gb) return ga - gb;
+    return Math.abs(a.amount - val) - Math.abs(b.amount - val);
+  });
+  if(c[0]) return {pick: c[0], how: "number"};
+  if(tail){
+    var t = pool.filter(function(b){ return free(b) && g2bTail(b.no) === tail && Math.abs(b.amount - val) <= 1; })
+      .sort(function(a, b){ return (a.gstin === ctin ? 0 : 1) - (b.gstin === ctin ? 0 : 1); })[0];
+    if(t) return {pick: t, how: "tail"};
+  }
+  var f = pool.filter(function(b){ return !used[b.k] && b.gstin && b.gstin === ctin && b.date === date && Math.abs(b.amount - val) <= 1; })[0];
+  return f ? {pick: f, how: "fallback"} : {pick: null, how: ""};
+}
 /* g2bMatch: 2B + kitaab -> report. Pure function, isliye test hota hai.
-   Milaan: bill no. (normalise karke) + GSTIN (jab kitaab me ho); phir bill
-   ka aakhri number + rakam; phir GSTIN + taareekh + rakam se - us row ko "bill no. differs" kehte hain.
-   Purchase kisi bhi mahine me book hui ho, mil jaati hai; "kitaab me, 2B me
-   nahi" sirf 2B ke mahine ki purchase ke liye. */
+   Milaan g2bFind se. Purchase kisi bhi mahine me book hui ho, mil jaati hai;
+   "kitaab me, 2B me nahi" sirf 2B ke mahine ke voucher ke liye.
+   1.424: B2B ke baad amended bills (B2BA: naye bill no. se, na mile to purane
+   oinum se) aur credit/debit notes (CDNR) bhi. */
 function g2bMatch(doc, vouchers, places){
   places = places || {};
   var rg = g2bRange(doc.fp);
-  var rep = {period: rg.label, from: rg.from, to: rg.to, gstin: doc.gstin || "", return_invoices: 0, books_invoices: 0,
-             matched: 0, problems: 0, itc_at_risk: 0, itc_not_booked: 0, rows: [], notes: []};
-  var books = [];
+  var rep = {period: rg.label, from: rg.from, to: rg.to, gstin: doc.gstin || "", return_invoices: 0, return_amended: 0, return_notes: 0,
+             books_invoices: 0, books_notes: 0, matched: 0, problems: 0, itc_at_risk: 0, itc_not_booked: 0, itc_to_reverse: 0, rows: [], notes: []};
+  var books = [], notes = [];
   (vouchers || []).forEach(function(v, k){
-    if(!v || !g2bIsPurchase(v.type)) return;
+    if(!v) return;
+    var nk = g2bNoteKind(v.type);
+    if(!nk && !g2bIsPurchase(v.type)) return;
     var b = g2bBillNo(v), tx = g2bTaxOf(v), pl = places[v.party] || {};
-    books.push({k: k, no: b.no, from: b.from, norm: g2bNorm(b.no), date: String(v.date_iso || ""), party: String(v.party || ""),
+    (nk ? notes : books).push({k: k, kind: nk, no: b.no, from: b.from, norm: g2bNorm(b.no), date: String(v.date_iso || ""), party: String(v.party || ""),
                 gstin: String(pl.gstin || "").trim().toUpperCase(), amount: Math.abs(g2bNum(v.amount)), tax: tx});
   });
   function inPeriod(d){ return !rg.from || (d >= rg.from && d <= rg.to); }
   books.forEach(function(b){ if(inPeriod(b.date)) rep.books_invoices++; });
+  notes.forEach(function(b){ if(b.kind === "purchase-return" && inPeriod(b.date)) rep.books_notes++; });
   var used = {};
-  doc.b2b.forEach(function(sup){
+  function newRow(sup, ctin, d, num, dt){
+    var val = g2bNum(d.val), tax2b = g2bR2(g2bNum(d.igst) + g2bNum(d.cgst) + g2bNum(d.sgst) + g2bNum(d.cess));
+    return {status: "", doc: "invoice", gstin: ctin, supplier: String(sup.trdnm || ""), invoice: String(num || ""), date: g2bDate(dt),
+            party: "", books_bill: "", books_date: "", books_amount: 0, return_value: val, tax_books: 0, tax_return: tax2b,
+            tax_in_books: false, itc: String(d.itcavl || "").toUpperCase(), why: ""};
+  }
+  /* judge: mila hua voucher -> status aur why (B2B ke 1.423 wale shabd hi). */
+  function judge(row, pick, how, pre){
+    used[pick.k] = true;
+    var val = row.return_value, tax2b = row.tax_return;
+    row.party = pick.party; row.books_bill = pick.no; row.books_date = pick.date; row.books_amount = pick.amount;
+    row.tax_books = pick.tax.total; row.tax_in_books = pick.tax.seen;
+    var later = inPeriod(pick.date) ? "" : ". Booked on " + pick.date + ", outside " + rep.period;
+    if(how === "fallback"){
+      row.status = "number-differs";
+      row.why = "same GSTIN, date and total, but the bill number in the books is " + pick.no + ", in 2B " + row.invoice;
+    } else if(Math.abs(pick.amount - val) > 1){
+      row.status = "value-differs";
+      row.why = "bill total in the books is " + g2bInr(pick.amount) + ", in 2B " + g2bInr(val);
+    } else if(pick.tax.seen && Math.abs(pick.tax.total - tax2b) > 1){
+      row.status = "tax-differs";
+      row.why = "GST in the books is " + g2bInr(pick.tax.total) + ", in 2B " + g2bInr(tax2b);
+    } else {
+      row.status = "matched";
+      row.why = pick.tax.seen ? "total and GST both match" : "total matches; no GST ledger line on the purchase, so the tax split is 2B's";
+    }
+    if(how === "tail") row.why += "; bill number written as " + pick.no + " in the books";
+    if(row.itc === "N") row.why += "; 2B marks it not eligible for ITC";
+    row.why = (pre || "") + row.why + later;
+    if(row.status === "matched") rep.matched++;
+    rep.rows.push(row);
+  }
+  (doc.b2b || []).forEach(function(sup){
     var ctin = String(sup.ctin || "").trim().toUpperCase();
     (sup.inv || []).forEach(function(inv){
       rep.return_invoices++;
-      var val = g2bNum(inv.val), tax2b = g2bR2(g2bNum(inv.igst) + g2bNum(inv.cgst) + g2bNum(inv.sgst) + g2bNum(inv.cess));
-      var row = {status: "", gstin: ctin, supplier: String(sup.trdnm || ""), invoice: String(inv.inum || ""), date: g2bDate(inv.dt),
-                 party: "", books_bill: "", books_date: "", books_amount: 0, return_value: val, tax_books: 0, tax_return: tax2b,
-                 tax_in_books: false, itc: String(inv.itcavl || "").toUpperCase(), why: ""};
-      var key = g2bNorm(inv.inum), pick = null, how = "number";
-      var cands = books.filter(function(b){ return !used[b.k] && b.norm === key && key !== "" && (!b.gstin || b.gstin === ctin); });
-      cands.sort(function(a, b){
-        var ga = a.gstin === ctin ? 0 : 1, gb = b.gstin === ctin ? 0 : 1;
-        if(ga !== gb) return ga - gb;
-        return Math.abs(a.amount - val) - Math.abs(b.amount - val);
-      });
-      pick = cands[0] || null;
-      if(!pick && g2bTail(inv.inum)){
-        how = "tail";
-        pick = books.filter(function(b){ return !used[b.k] && (!b.gstin || b.gstin === ctin) && g2bTail(b.no) === g2bTail(inv.inum) && Math.abs(b.amount - val) <= 1; })
-          .sort(function(a, b){ return (a.gstin === ctin ? 0 : 1) - (b.gstin === ctin ? 0 : 1); })[0] || null;
-      }
-      if(!pick){
-        how = "fallback";
-        pick = books.filter(function(b){ return !used[b.k] && b.gstin && b.gstin === ctin && b.date === row.date && Math.abs(b.amount - val) <= 1; })[0] || null;
-      }
-      if(!pick){
+      var row = newRow(sup, ctin, inv, inv.inum, inv.dt), tax2b = row.tax_return;
+      var hit = g2bFind(books, used, ctin, inv.inum, row.return_value, row.date);
+      if(!hit.pick){
         row.status = "only-2b";
         row.why = "the supplier filed this bill, but no purchase with this bill number is in the synced books" + (tax2b ? "; ITC of " + g2bInr(tax2b) + " is waiting to be booked" : "");
         if(row.itc === "N") row.why += " (2B marks it not eligible for ITC)";
@@ -8371,39 +8426,74 @@ function g2bMatch(doc, vouchers, places){
         rep.rows.push(row);
         return;
       }
-      used[pick.k] = true;
-      row.party = pick.party; row.books_bill = pick.no; row.books_date = pick.date; row.books_amount = pick.amount;
-      row.tax_books = pick.tax.total; row.tax_in_books = pick.tax.seen;
-      var later = inPeriod(pick.date) ? "" : ". Booked on " + pick.date + ", outside " + rep.period;
-      if(how === "fallback"){
-        row.status = "number-differs";
-        row.why = "same GSTIN, date and total, but the bill number in the books is " + pick.no + ", in 2B " + row.invoice;
-      } else if(Math.abs(pick.amount - val) > 1){
-        row.status = "value-differs";
-        row.why = "bill total in the books is " + g2bInr(pick.amount) + ", in 2B " + g2bInr(val);
-      } else if(pick.tax.seen && Math.abs(pick.tax.total - tax2b) > 1){
-        row.status = "tax-differs";
-        row.why = "GST in the books is " + g2bInr(pick.tax.total) + ", in 2B " + g2bInr(tax2b);
-      } else {
-        row.status = "matched";
-        row.why = pick.tax.seen ? "total and GST both match" : "total matches; no GST ledger line on the purchase, so the tax split is 2B's";
+      judge(row, hit.pick, hit.how, "");
+    });
+  });
+  (doc.b2ba || []).forEach(function(sup){
+    var ctin = String(sup.ctin || "").trim().toUpperCase();
+    (sup.inv || []).forEach(function(inv){
+      rep.return_amended++;
+      var row = newRow(sup, ctin, inv, inv.inum, inv.dt), tax2b = row.tax_return, old = String(inv.oinum || "").trim();
+      row.doc = "amended";
+      var pre = "Amended bill" + (old ? " (was " + old + (inv.oidt ? " of " + g2bDate(inv.oidt) : "") + ")" : "") + ": ";
+      var hit = g2bFind(books, used, ctin, inv.inum, row.return_value, row.date);
+      if(!hit.pick && old){
+        hit = g2bFind(books, used, ctin, old, row.return_value, g2bDate(inv.oidt));
+        if(hit.pick) pre += "the books still carry the original bill number; ";
       }
-      if(how === "tail") row.why += "; bill number written as " + pick.no + " in the books";
-      if(row.itc === "N") row.why += "; 2B marks it not eligible for ITC";
-      row.why += later;
-      if(row.status === "matched") rep.matched++;
-      rep.rows.push(row);
+      if(!hit.pick){
+        row.status = "only-2b";
+        row.why = pre + "no purchase with the new or the original bill number is in the synced books" + (tax2b ? "; ITC of " + g2bInr(tax2b) + " is waiting to be booked" : "");
+        if(row.itc === "N") row.why += " (2B marks it not eligible for ITC)";
+        rep.itc_not_booked += tax2b;
+        rep.rows.push(row);
+        return;
+      }
+      judge(row, hit.pick, hit.how, pre);
+    });
+  });
+  (doc.cdnr || []).forEach(function(sup){
+    var ctin = String(sup.ctin || "").trim().toUpperCase();
+    (sup.nt || []).forEach(function(nt){
+      rep.return_notes++;
+      var cr = String(nt.typ || "C").toUpperCase() !== "D";
+      var row = newRow(sup, ctin, nt, nt.ntnum, nt.dt), tax2b = row.tax_return;
+      row.doc = cr ? "credit-note" : "debit-note";
+      var pre = (cr ? "Credit note" : "Debit note") + " from the supplier: ";
+      var pool = cr ? notes.filter(function(b){ return b.kind === "purchase-return"; }) : notes.concat(books);
+      var hit = g2bFind(pool, used, ctin, nt.ntnum, row.return_value, row.date);
+      if(!hit.pick){
+        row.status = "only-2b";
+        if(cr){
+          row.why = pre + "no Debit Note / Purchase Return with this number is in the synced books" + (tax2b ? "; ITC of " + g2bInr(tax2b) + " has to be reversed" : "");
+          rep.itc_to_reverse += tax2b;
+        } else {
+          row.why = pre + "no voucher with this number is in the synced books" + (tax2b ? "; ITC of " + g2bInr(tax2b) + " is waiting to be booked" : "");
+          if(row.itc === "N") row.why += " (2B marks it not eligible for ITC)";
+          rep.itc_not_booked += tax2b;
+        }
+        rep.rows.push(row);
+        return;
+      }
+      judge(row, hit.pick, hit.how, pre);
     });
   });
   books.forEach(function(b){
     if(used[b.k] || !inPeriod(b.date)) return;
     rep.itc_at_risk += b.tax.total;
-    rep.rows.push({status: "only-books", gstin: b.gstin, supplier: "", invoice: b.no, date: b.date, party: b.party,
+    rep.rows.push({status: "only-books", doc: "invoice", gstin: b.gstin, supplier: "", invoice: b.no, date: b.date, party: b.party,
       books_bill: b.no, books_date: b.date, books_amount: b.amount, return_value: 0, tax_books: b.tax.total, tax_return: 0,
       tax_in_books: b.tax.seen, itc: "",
       why: "a purchase in the books for " + rep.period + " that is not in 2B. The supplier may not have filed it yet" + (b.tax.total ? ", so ITC of " + g2bInr(b.tax.total) + " is at risk" : "") + (b.from === "voucher no" ? ". No supplier bill number (Reference) on this voucher, so the voucher number was used" : "")});
   });
-  rep.itc_at_risk = g2bR2(rep.itc_at_risk); rep.itc_not_booked = g2bR2(rep.itc_not_booked);
+  notes.forEach(function(b){
+    if(used[b.k] || b.kind !== "purchase-return" || !inPeriod(b.date)) return;
+    rep.rows.push({status: "only-books", doc: "purchase-return", gstin: b.gstin, supplier: "", invoice: b.no, date: b.date, party: b.party,
+      books_bill: b.no, books_date: b.date, books_amount: b.amount, return_value: 0, tax_books: b.tax.total, tax_return: 0,
+      tax_in_books: b.tax.seen, itc: "",
+      why: "Debit note / purchase return in the books for " + rep.period + " with no matching credit note from the supplier in 2B. The supplier may not have filed it yet" + (b.from === "voucher no" ? ". No supplier note number (Reference) on this voucher, so the voucher number was used" : "")});
+  });
+  rep.itc_at_risk = g2bR2(rep.itc_at_risk); rep.itc_not_booked = g2bR2(rep.itc_not_booked); rep.itc_to_reverse = g2bR2(rep.itc_to_reverse);
   var order = {"only-books": 0, "only-2b": 1, "value-differs": 2, "tax-differs": 3, "number-differs": 4, "matched": 5};
   rep.rows.forEach(function(r, i){ r._i = i; });
   rep.rows.sort(function(a, b){ return (order[a.status] - order[b.status]) || (a.date < b.date ? -1 : a.date > b.date ? 1 : a._i - b._i); });
@@ -8412,7 +8502,7 @@ function g2bMatch(doc, vouchers, places){
     "The supplier's bill number is read from the purchase voucher's Reference field; where it is blank the voucher number is used.",
     "A party's GSTIN comes from its ledger in Tally when Tally sent it; otherwise the GSTIN shown is the one in 2B.",
     "GST in the books is added up from the purchase's CGST, SGST/UTGST, IGST and Cess lines. Where a purchase has no such line the row says so instead of showing a zero.",
-    "B2B invoices only. Credit/debit notes" + (doc.cdnr ? " (" + doc.cdnr + " suppliers in this file)" : "") + " and amended invoices are not compared in this version.",
+    "B2B bills, amended bills (B2BA) and credit/debit notes (CDNR) are compared. A supplier's credit note is matched to your Debit Note / Purchase Return voucher; a supplier's debit note to a Debit Note, Credit Note or Purchase voucher." + (doc.cdnra ? " Amended credit/debit notes (" + doc.cdnra + " in this file) are not compared in this version." : ""),
     "Nothing is written into Tally, and the file you chose is read on this device only."
   ];
   return rep;
@@ -8422,16 +8512,16 @@ var G2B_LABEL = {"matched": "matches", "value-differs": "total differs", "tax-di
 var G2B_COLOUR = {"matched": "#1f6f43", "value-differs": "#8a5a00", "tax-differs": "#8a5a00", "number-differs": "#8a5a00",
                   "only-2b": "#7a1220", "only-books": "#7a1220"};
 function g2bCsv(rep){
-  var rows = [["status", "supplier_gstin", "supplier", "bill_no_2b", "date_2b", "party_books", "bill_no_books", "date_books", "books_total", "2b_total", "gst_books", "gst_2b", "itc_available", "why"]];
+  var rows = [["status", "document", "supplier_gstin", "supplier", "bill_no_2b", "date_2b", "party_books", "bill_no_books", "date_books", "books_total", "2b_total", "gst_books", "gst_2b", "itc_available", "why"]];
   (rep.rows || []).forEach(function(r){
-    rows.push([G2B_LABEL[r.status] || r.status, r.gstin, r.supplier, r.status === "only-books" ? "" : r.invoice, r.status === "only-books" ? "" : r.date,
+    rows.push([G2B_LABEL[r.status] || r.status, g2bDocLabel(r.doc || "invoice"), r.gstin, r.supplier, r.status === "only-books" ? "" : r.invoice, r.status === "only-books" ? "" : r.date,
                r.party, r.books_bill, r.books_date, r.books_amount || "", r.return_value || "", r.tax_books || "", r.tax_return || "", r.itc, r.why]);
   });
   return rows.map(function(r){ return r.map(function(c){ var s = String(c == null ? "" : c); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(","); }).join("\r\n");
 }
 var G2B_PH = {rep: null, msg: ""};
 function g2bPhoneHTML(){
-  var h = '<div class="blk"><div class="sub">Choose the GSTR-2B JSON you downloaded from the GST portal for one month. Every B2B bill your suppliers filed is put next to the purchase in your books. Nothing is written into Tally and the file is read on this phone only.</div>'
+  var h = '<div class="blk"><div class="sub">Choose the GSTR-2B JSON you downloaded from the GST portal for one month. Every B2B bill, amended bill and credit/debit note your suppliers filed is put next to the voucher in your books. Nothing is written into Tally and the file is read on this phone only.</div>'
     + '<input type="file" id="g2bPhFile" accept=".json,application/json" class="input" style="padding:9px;margin-top:10px">'
     + '<div class="pcf-quick" style="margin-top:10px"><button id="g2bPhRun">Compare</button>' + (G2B_PH.rep ? '<button id="g2bPhCsv">Download the list</button>' : '') + '</div>'
     + (G2B_PH.msg ? '<div class="note" style="margin-top:8px">' + esc(G2B_PH.msg) + '</div>' : '') + '</div>';
@@ -8443,9 +8533,15 @@ function g2bPhoneHTML(){
     + '<div class="plrow"><span>Match</span><b style="color:#1f6f43">' + r.matched + '</b></div>'
     + '<div class="plrow"><span>Need a look</span><b style="color:' + (r.problems ? "#7a1220" : "#1f6f43") + '">' + r.problems + '</b></div>'
     + '<div class="plrow"><span>ITC at risk (booked, not in 2B)</span><b style="color:' + (r.itc_at_risk ? "#7a1220" : "#1f6f43") + '">' + esc(g2bInr(r.itc_at_risk)) + '</b></div>'
-    + '<div class="plrow"><span>ITC in 2B not booked</span><b>' + esc(g2bInr(r.itc_not_booked)) + '</b></div></div>';
+    + '<div class="plrow"><span>ITC in 2B not booked</span><b>' + esc(g2bInr(r.itc_not_booked)) + '</b></div>'
+    + (r.return_amended ? '<div class="plrow"><span>Amended bills in 2B</span><b>' + r.return_amended + '</b></div>' : '')
+    + (r.return_notes ? '<div class="plrow"><span>Credit/debit notes in 2B</span><b>' + r.return_notes + '</b></div>' : '')
+    + (r.itc_to_reverse ? '<div class="plrow"><span>ITC to reverse (supplier credit notes not booked)</span><b style="color:#7a1220">' + esc(g2bInr(r.itc_to_reverse)) + '</b></div>' : '')
+    + '</div>';
   (r.rows || []).forEach(function(x){
-    h += '<div class="blk"><div class="plrow"><span><b>' + esc(x.invoice) + '</b> &middot; ' + esc(x.date) + '</span>'
+    /* 1.424: note / amended bill ho to uska naam bill no. ke saath. */
+    var dl = x.doc && x.doc !== "invoice" ? ' &middot; ' + esc(g2bDocLabel(x.doc)) : '';
+    h += '<div class="blk"><div class="plrow"><span><b>' + esc(x.invoice) + '</b>' + dl + ' &middot; ' + esc(x.date) + '</span>'
       + '<b style="color:' + (G2B_COLOUR[x.status] || "#333") + '">' + esc(G2B_LABEL[x.status] || x.status) + '</b></div>'
       + '<div class="sub">' + esc(x.party || x.supplier || "-") + (x.gstin ? ' &middot; ' + esc(x.gstin) : '') + '</div>'
       + '<div class="plrow"><span>Books</span><b>' + (x.books_amount ? esc(g2bInr(x.books_amount)) : "-") + '</b></div>'
@@ -15017,7 +15113,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.423</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.424</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
