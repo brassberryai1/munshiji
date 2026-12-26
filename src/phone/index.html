@@ -4372,6 +4372,7 @@ function bookHint(def){
 function booksListHTML(){
   var h = '<div class="mod-list">';
   BOOKS.forEach(function(def){
+    if(typeof coProfileAllowBook === "function" && !coProfileAllowBook(def.id)) return;
     var ic = def.id==="day" ? "&#128214;" : def.id==="sales" ? "&#128200;" : def.id==="purch" ? "&#9636;"
            : def.id==="bank" ? "&#8377;" : def.id==="party" ? "&#128101;" : def.id==="ledger" ? "&#128210;" : "&#127991;";
     h += mod(ic, def.name, bookHint(def), bookAmount(def), function(){ if(def.id==="ledger") openLedgerGroups(); else openBook(def.id); });
@@ -8813,9 +8814,11 @@ function openProfile(){
   push("Profile", function(){
     var h = '<div class="blk"><div class="ref-co">'+esc(D.company||"")+'</div>'
       + '<div class="ref-sync">'+esc(lastSyncLine())+'</div></div>';
+    var cp = (typeof coProfileNow === "function") ? coProfileNow() : null;
+    var cpSub = cp ? (cp.typeLabel + " · Est. " + cp.estYear + " · Tap to change") : "Tap to set Business Type & smart menus";
     h += '<div class="section-h">Company</div><div class="ref-list">'
-      + refRow("&#9636;", (D.company||"")+" (current)", "The company open in Tally when the PC last synced", "", null)
-      + '</div><div class="rb-note" style="padding:6px 4px">Other companies are not listed here: the phone only receives the company Tally has open. Open another company in Tally and sync, and it appears here.</div>';
+      + refRow("&#9636;", (D.company||"")+" (current)", cpSub, cp ? cp.typeShort : "Profile", openCompanyProfile)
+      + '</div><div class="rb-note" style="padding:6px 4px">Tap the company row to set Business Type (Wholesale, Rental, Investment, Service) and adapt menus.</div>';
     h += '<div class="section-h">App Theme</div><div class="thumbs">';
     THEMES.forEach(function(t){
       var on = (themeNow() === t.id);
@@ -8836,6 +8839,243 @@ function openProfile(){
       document.querySelectorAll('.thumb[data-th]').forEach(function(el){
         el.onclick = function(){ applyTheme(el.dataset.th); stack.length = 0; NAV_ACTIVE = "dash"; draw(); };
       });
+    }, 0);
+    return h;
+  });
+}
+
+/* ---------- 1.464: Company Profile & Business Type Drill-Down ---------- */
+var CO_BIZ_TYPES = [
+  { id: "wholesale", name: "Wholesale Trading", sub: "Spices, Bulk Goods, Stock, Transport", short: "Wholesale",
+    maintains: "Accounts + Stock",
+    toggles: [
+      { k: "sales", lbl: "Sales & Purchase", sub: "GST Invoices & Registers", on: true },
+      { k: "stock", lbl: "Stock & Godowns", sub: "Item closing bags & KGS", on: true },
+      { k: "transporters", lbl: "Transport & L.R.", sub: "Transporters, L.R. no, Freight", on: true },
+      { k: "brokerage", lbl: "Brokerage (Dalali)", sub: "Broker wise split", on: true }
+    ],
+    hidden: "Rent Roll, Demat / Capital Gains"
+  },
+  { id: "retail", name: "Retail Shop", sub: "Counter Sales, Cash / UPI, Low Stock", short: "Retail",
+    maintains: "Accounts + Stock",
+    toggles: [
+      { k: "sales", lbl: "Sales & Purchase", sub: "Counter bills & supplier bills", on: true },
+      { k: "stock", lbl: "Stock Items", sub: "Low stock & reorder tracking", on: true },
+      { k: "transporters", lbl: "Transport & L.R.", sub: "Usually not needed in retail", on: false }
+    ],
+    hidden: "Transport / L.R., Rent Roll, Demat"
+  },
+  { id: "rental", name: "Rent Income / Property", sub: "Rent Roll, Rent Bills, Receipts, TDS 194I", short: "Rental",
+    maintains: "Accounts Only",
+    toggles: [
+      { k: "rentRoll", lbl: "Rent Roll (Kiska kitna rent)", sub: "Tenant-wise rent & due status", on: true },
+      { k: "rentBills", lbl: "Rent Bills & Receipts", sub: "Monthly rent billing & receipts", on: true },
+      { k: "deposits", lbl: "Security Deposits", sub: "Refundable tenant deposits", on: true },
+      { k: "tds", lbl: "TDS 194I Register", sub: "Tenant TDS deducted", on: true }
+    ],
+    hidden: "Sales, Purchase, Stock, Transport"
+  },
+  { id: "investment", name: "Investment Co.", sub: "Shares, Mutual Funds, Demat, Capital Gains", short: "Investment",
+    maintains: "Accounts + Units",
+    toggles: [
+      { k: "demat", lbl: "Demat & Brokers", sub: "Broker & portfolio ledgers", on: true },
+      { k: "capGains", lbl: "Capital Gains & Dividend", sub: "STCG / LTCG & dividend income", on: true },
+      { k: "tds", lbl: "TDS 194 Register", sub: "TDS on dividend & interest", on: true }
+    ],
+    hidden: "Sales, Purchase, Stock-in-Hand, Transport"
+  },
+  { id: "service", name: "Service / Consulting", sub: "Fees, Retainers, SAC Bills, TDS", short: "Service",
+    maintains: "Accounts Only",
+    toggles: [
+      { k: "sales", lbl: "Service Invoices", sub: "SAC-based fee billing", on: true },
+      { k: "tds", lbl: "TDS 194J / 194H", sub: "Client TDS deducted", on: true }
+    ],
+    hidden: "Stock Items, Godowns, Transport / L.R."
+  },
+  { id: "manufacturer", name: "Manufacturer", sub: "Raw Material, Finished Goods, Dispatch", short: "Mfg",
+    maintains: "Accounts + Stock",
+    toggles: [
+      { k: "sales", lbl: "Sales & Purchase", sub: "Factory billing & raw material", on: true },
+      { k: "stock", lbl: "Stock & Godowns", sub: "Raw & finished stock", on: true },
+      { k: "transporters", lbl: "Transport & L.R.", sub: "Dispatch & freight", on: true }
+    ],
+    hidden: "Rent Roll, Demat / Capital Gains"
+  }
+];
+function coBizDef(id){
+  for(var i=0;i<CO_BIZ_TYPES.length;i++){ if(CO_BIZ_TYPES[i].id===id) return CO_BIZ_TYPES[i]; }
+  return CO_BIZ_TYPES[0];
+}
+function coProfileKey(){
+  var nm = String((typeof D !== "undefined" && D && D.company) || "default").trim().toLowerCase().replace(/\s+/g, " ");
+  return nm || "default";
+}
+function coProfileDetect(){
+  var nm = String((typeof D !== "undefined" && D && D.company) || "").toLowerCase();
+  var tb = (typeof D !== "undefined" && D && D.trial_balance) || [];
+  var vs = (typeof D !== "undefined" && D && D.vouchers) || [];
+  var st = (typeof D !== "undefined" && D && D.stock_items) || [];
+  var hasRent = /rent|propert|huf|estate/i.test(nm) || tb.some(function(l){ return /rent\b/i.test(String(l.name||"")); });
+  var hasInv = /invest|capital|cap\b|holdings|demat/i.test(nm) || tb.some(function(l){ return /zerodha|demat|dividend|mutual\s*fund|capital\s*gain/i.test(String(l.name||"")+" "+String(l.group||"")); });
+  var hasSales = vs.some(function(v){ return /sales|purchase/i.test(String(v.type||"")); });
+  if(!st.length && !hasSales && hasRent) return "rental";
+  if(!st.length && !hasSales && hasInv) return "investment";
+  if(/retail|mart|store/i.test(nm)) return "retail";
+  return "wholesale";
+}
+function coProfileAll(){
+  try{ return JSON.parse(localStorage.getItem("munimji_co_profiles") || "{}"); }catch(e){ return {}; }
+}
+function coProfileNow(){
+  var all = coProfileAll(), k = coProfileKey();
+  var saved = all[k];
+  var det = coProfileDetect();
+  var typeId = (saved && saved.typeId) || det;
+  var def = coBizDef(typeId);
+  var features = {};
+  def.toggles.forEach(function(t){ features[t.k] = t.on; });
+  if(saved && saved.features) Object.keys(saved.features).forEach(function(fk){ features[fk] = !!saved.features[fk]; });
+  return {
+    typeId: typeId,
+    typeLabel: def.name,
+    typeShort: def.short,
+    detected: det,
+    isSaved: !!(saved && saved.typeId),
+    estYear: (saved && saved.estYear) || "2018",
+    maintains: (saved && saved.maintains) || def.maintains,
+    showAll: !!(saved && saved.showAll),
+    features: features
+  };
+}
+function coProfileSave(patch){
+  var all = coProfileAll(), k = coProfileKey();
+  var cur = coProfileNow();
+  var next = Object.assign({}, cur, patch || {});
+  all[k] = { typeId: next.typeId, estYear: next.estYear, maintains: next.maintains, showAll: !!next.showAll, features: next.features };
+  try{ localStorage.setItem("munimji_co_profiles", JSON.stringify(all)); }catch(e){}
+}
+function coProfileAllowBook(id){
+  var cp = coProfileNow();
+  if(cp.showAll) return true;
+  if(id === "sales" || id === "purch"){
+    if(cp.typeId === "rental" || cp.typeId === "investment") return !!cp.features.sales;
+    return cp.features.sales !== false;
+  }
+  if(id === "stock"){
+    if(cp.typeId === "rental" || cp.typeId === "investment" || cp.typeId === "service") return !!cp.features.stock;
+    return cp.features.stock !== false;
+  }
+  if(id === "transporters"){
+    if(cp.typeId === "wholesale" || cp.typeId === "manufacturer") return cp.features.transporters !== false;
+    return !!cp.features.transporters;
+  }
+  return true;
+}
+function openCompanyProfile(){
+  NAV_ACTIVE = "profile";
+  push("Company Profile", function(){
+    var cp = coProfileNow(), detDef = coBizDef(cp.detected);
+    var yrs = Math.max(0, new Date().getFullYear() - (parseInt(cp.estYear, 10) || new Date().getFullYear()));
+    var h = '<div class="blk">'
+      + '<div class="ref-co">' + esc((D && D.company) || "Active Company") + '</div>'
+      + '<div class="ref-sync">' + (cp.isSaved ? 'Profile saved' : ('Auto-detected: ' + esc(detDef.name))) + ' · ' + esc(cp.maintains) + '</div>'
+      + '</div>';
+    h += '<div class="section-h">Company details</div><div class="ref-list">'
+      + '<div class="ref-row" style="cursor:default"><div><b>Started Year</b><div class="sub">' + esc(cp.estYear) + ' (' + yrs + ' yrs)</div></div>'
+      + '<input id="cpYearIn" type="number" min="1950" max="2030" value="' + esc(cp.estYear) + '" style="width:86px;padding:6px 8px;border-radius:10px;border:1px solid var(--card-brd);background:var(--fill);color:var(--txt);text-align:center;font-weight:700"></div>'
+      + refRow("&#9776;", "Maintains", cp.maintains, "Tap", function(){
+          var opts = ["Accounts Only", "Accounts + Stock", "Accounts + Units"];
+          var next = opts[(opts.indexOf(cp.maintains) + 1) % opts.length];
+          coProfileSave({ maintains: next });
+          draw();
+        })
+      + refRow("&#128188;", "Business Type", cp.typeLabel, "Change ›", openBusinessTypes)
+      + '</div>';
+    h += '<div class="section-h">Menu visibility</div><div class="ref-list">'
+      + refRow("&#128065;", "Show all menus", cp.showAll ? "Showing all books (override ON)" : "Showing only menus for " + cp.typeShort, cp.showAll ? "ON" : "OFF", function(){
+          coProfileSave({ showAll: !cp.showAll });
+          draw();
+        })
+      + '</div>';
+    setTimeout(function(){
+      var yi = document.getElementById("cpYearIn");
+      if(yi) yi.onchange = function(){ coProfileSave({ estYear: String(yi.value || "2018") }); draw(); };
+    }, 0);
+    return h;
+  });
+}
+function openBusinessTypes(){
+  NAV_ACTIVE = "profile";
+  push("Select Business Type", function(){
+    var cp = coProfileNow();
+    var h = '<div class="lgbar"><input id="btSearch" class="lgsearch" type="text" autocomplete="off" placeholder="Search business type..." aria-label="Search business type"></div>';
+    h += '<div class="picklist">';
+    CO_BIZ_TYPES.forEach(function(b){
+      var on = (cp.typeId === b.id);
+      var rec = (cp.detected === b.id);
+      h += '<div class="pickrow btrow" data-bt="' + b.id + '" data-q="' + esc((b.name + " " + b.sub).toLowerCase()) + '" style="' + (on ? 'border:1.5px solid var(--accent);' : '') + '">'
+        + '<div><b>' + esc(b.name) + (rec ? ' <span style="font-size:.7rem;color:var(--accent)">(Recommended)</span>' : '') + '</b>'
+        + '<div style="font-size:.74rem;color:var(--muted);margin-top:2px">' + esc(b.sub) + '</div></div>'
+        + '<span style="font-weight:700;color:' + (on ? 'var(--accent)' : 'var(--muted)') + '">' + (on ? '&#10003; ›' : '›') + '</span></div>';
+    });
+    h += '</div>';
+    setTimeout(function(){
+      document.querySelectorAll('.btrow[data-bt]').forEach(function(el){
+        el.onclick = function(){ openBusinessTypeSetup(el.dataset.bt); };
+      });
+      var box = document.getElementById("btSearch");
+      if(box){
+        box.oninput = function(){
+          var q = String(box.value || "").toLowerCase().trim();
+          document.querySelectorAll('.btrow[data-bt]').forEach(function(r){
+            r.style.display = (!q || String(r.getAttribute("data-q")||"").indexOf(q) >= 0) ? "" : "none";
+          });
+        };
+      }
+    }, 0);
+    return h;
+  });
+}
+function openBusinessTypeSetup(typeId){
+  NAV_ACTIVE = "profile";
+  var def = coBizDef(typeId);
+  var cp = coProfileNow();
+  var draft = {};
+  def.toggles.forEach(function(t){ draft[t.k] = (cp.typeId === typeId && cp.features[t.k] !== undefined) ? cp.features[t.k] : t.on; });
+  push(def.name, function(){
+    var h = '<div class="blk"><div class="ref-co">' + esc(def.name) + '</div>'
+      + '<div class="ref-sync">Suggested modules for ' + esc(def.short) + ' · ' + esc(def.maintains) + '</div></div>';
+    h += '<div class="section-h">Recommended Modules</div><div class="ref-list">';
+    def.toggles.forEach(function(t){
+      var isOn = !!draft[t.k];
+      h += '<div class="ref-row bttog" data-k="' + t.k + '" style="cursor:pointer">'
+        + '<div><b>' + esc(t.lbl) + '</b><div class="sub">' + esc(t.sub) + '</div></div>'
+        + '<span class="pill-btn" style="padding:4px 10px;border-radius:999px;font-size:.75rem;font-weight:700;background:' + (isOn ? 'var(--accent)' : 'var(--fill)') + ';color:' + (isOn ? '#fff' : 'var(--muted)') + '">' + (isOn ? 'ON' : 'OFF') + '</span></div>';
+    });
+    h += '</div>';
+    h += '<div class="note"><b>Auto-hidden:</b> ' + esc(def.hidden) + '</div>';
+    h += '<div style="margin-top:12px"><button type="button" id="btApplyBtn" class="btn primary" style="width:100%;padding:12px;border-radius:12px;font-weight:700">Save &amp; Apply</button></div>';
+    setTimeout(function(){
+      document.querySelectorAll('.bttog[data-k]').forEach(function(el){
+        el.onclick = function(){
+          var k = el.dataset.k;
+          draft[k] = !draft[k];
+          var pill = el.querySelector('.pill-btn');
+          if(pill){
+            pill.textContent = draft[k] ? 'ON' : 'OFF';
+            pill.style.background = draft[k] ? 'var(--accent)' : 'var(--fill)';
+            pill.style.color = draft[k] ? '#fff' : 'var(--muted)';
+          }
+        };
+      });
+      var btn = document.getElementById("btApplyBtn");
+      if(btn){
+        btn.onclick = function(){
+          coProfileSave({ typeId: typeId, maintains: def.maintains, showAll: false, features: draft });
+          stack.length = 0;
+          openCompanyProfile();
+        };
+      }
     }, 0);
     return h;
   });
@@ -16281,15 +16521,16 @@ function openTransportForm(x){
 /* ===================== 1.434 end ===================== */
 function phSheet(kind){
   var items = kind === "books" ? [
-    ["Sales","sales",function(){ openSales(); }],
-    ["Purchases","purch",function(){ openPurchases(); }],
-    ["Cash and bank","bank",function(){ openBank(); }],
-    ["Stock items","stock",function(){ openStock(); }],
-    ["Outstanding","out",function(){ openOutstanding(); }],
-    ["Reminders","chase",function(){ openChase(); }],
-    ["Ledger","ledger",function(){ openLedger(); }],
-    ["Transporters","ledger",function(){ openTransports(); }]
-  ] : [
+    ["Sales","sales",function(){ openSales(); },"sales"],
+    ["Purchases","purch",function(){ openPurchases(); },"purch"],
+    ["Cash and bank","bank",function(){ openBank(); },"bank"],
+    ["Stock items","stock",function(){ openStock(); },"stock"],
+    ["Outstanding","out",function(){ openOutstanding(); },"party"],
+    ["Reminders","chase",function(){ openChase(); },"party"],
+    ["Ledger","ledger",function(){ openLedger(); },"ledger"],
+    ["Transporters","ledger",function(){ openTransports(); },"transporters"]
+  ].filter(function(it){ return (typeof coProfileAllowBook !== "function") || coProfileAllowBook(it[3]); }) : [
+    ["Company profile","profile",function(){ openCompanyProfile(); }],
     ["Profile","profile",function(){ openProfile(); }],
     ["Reports","reports",function(){ openReports(); }],
     ["Charts","analytics",function(){ openAnalytics(); }],

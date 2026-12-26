@@ -4048,6 +4048,17 @@ function cfRatioText(r){
         <span class="muted" id="pairStripNote" style="font-size:12px"></span>
       </div>
     </div>
+    <!-- 1.464: Company Profile & Business Type Drill-Down -->
+    <div class="card" id="coProfileCard" style="margin-bottom:14px">
+      <div class="row" style="align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <div style="min-width:0">
+          <div style="font-weight:600">Company profile &amp; smart menus</div>
+          <div class="muted" style="font-size:12.5px;margin-top:2px">Adapts Books &amp; Reports to your business type (Wholesale, Retail, Rent Income, Investment, Service, Manufacturer).</div>
+        </div>
+        <button class="btn primary small" id="coProfileOpenBtn" type="button" onclick="window.coProfileOpenModal && window.coProfileOpenModal()">Business Type &rsaquo;</button>
+      </div>
+      <div id="coProfileCardBody" style="margin-top:12px"></div>
+    </div>
     <!-- 1.432: app lock - PIN / pattern, PC aur phone dono par -->
     <div class="card" id="lockCard" style="margin-bottom:14px">
       <div style="font-weight:600">App lock</div>
@@ -19725,5 +19736,273 @@ html body .billpanel table.billtab thead th,html body .billpanel table.billtab t
 html[data-warm][data-mode] #railNav#railNav button.on,html[data-warm][data-mode] #railNav#railNav button.on *{color:#2B2118!important;-webkit-text-fill-color:#2B2118!important}
 html[data-munim-theme]:not([data-munim-theme="classic"]) #railNav#railNav button.on,html[data-munim-theme]:not([data-munim-theme="classic"]) #railNav#railNav button.on *{color:var(--mj-text)!important;-webkit-text-fill-color:var(--mj-text)!important}
 </style>
+<div id="coProfileModal" class="hide" style="position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.52);display:flex;align-items:center;justify-content:center;padding:16px">
+  <div class="card" style="width:100%;max-width:520px;max-height:86vh;overflow-y:auto;padding:18px;border-radius:14px;box-shadow:0 20px 50px rgba(0,0,0,.35)">
+    <div id="coProfileModalBody"></div>
+  </div>
+</div>
+<script id="co-profile-js">
+(function(){
+  var CO_BIZ_TYPES = [
+    { id: "wholesale", name: "Wholesale Trading", sub: "Spices, Bulk Goods, Stock, Transport", short: "Wholesale",
+      maintains: "Accounts + Stock",
+      toggles: [
+        { k: "sales", lbl: "Sales & Purchase", sub: "GST Invoices & Registers", on: true },
+        { k: "stock", lbl: "Stock & Godowns", sub: "Item closing bags & KGS", on: true },
+        { k: "transporters", lbl: "Transport & L.R.", sub: "Transporters, L.R. no, Freight", on: true },
+        { k: "brokerage", lbl: "Brokerage (Dalali)", sub: "Broker wise split", on: true }
+      ],
+      hidden: "Rent Roll, Demat / Capital Gains"
+    },
+    { id: "retail", name: "Retail Shop", sub: "Counter Sales, Cash / UPI, Low Stock", short: "Retail",
+      maintains: "Accounts + Stock",
+      toggles: [
+        { k: "sales", lbl: "Sales & Purchase", sub: "Counter bills & supplier bills", on: true },
+        { k: "stock", lbl: "Stock Items", sub: "Low stock & reorder tracking", on: true },
+        { k: "transporters", lbl: "Transport & L.R.", sub: "Usually not needed in retail", on: false }
+      ],
+      hidden: "Transport / L.R., Rent Roll, Demat"
+    },
+    { id: "rental", name: "Rent Income / Property", sub: "Rent Roll, Rent Bills, Receipts, TDS 194I", short: "Rental",
+      maintains: "Accounts Only",
+      toggles: [
+        { k: "rentRoll", lbl: "Rent Roll (Kiska kitna rent)", sub: "Tenant-wise rent & due status", on: true },
+        { k: "rentBills", lbl: "Rent Bills & Receipts", sub: "Monthly rent billing & receipts", on: true },
+        { k: "deposits", lbl: "Security Deposits", sub: "Refundable tenant deposits", on: true },
+        { k: "tds", lbl: "TDS 194I Register", sub: "Tenant TDS deducted", on: true }
+      ],
+      hidden: "Sales, Purchase, Stock, Transport"
+    },
+    { id: "investment", name: "Investment Co.", sub: "Shares, Mutual Funds, Demat, Capital Gains", short: "Investment",
+      maintains: "Accounts + Units",
+      toggles: [
+        { k: "demat", lbl: "Demat & Brokers", sub: "Broker & portfolio ledgers", on: true },
+        { k: "capGains", lbl: "Capital Gains & Dividend", sub: "STCG / LTCG & dividend income", on: true },
+        { k: "tds", lbl: "TDS 194 Register", sub: "TDS on dividend & interest", on: true }
+      ],
+      hidden: "Sales, Purchase, Stock-in-Hand, Transport"
+    },
+    { id: "service", name: "Service / Consulting", sub: "Fees, Retainers, SAC Bills, TDS", short: "Service",
+      maintains: "Accounts Only",
+      toggles: [
+        { k: "sales", lbl: "Service Invoices", sub: "SAC-based fee billing", on: true },
+        { k: "tds", lbl: "TDS 194J / 194H", sub: "Client TDS deducted", on: true }
+      ],
+      hidden: "Stock Items, Godowns, Transport / L.R."
+    },
+    { id: "manufacturer", name: "Manufacturer", sub: "Raw Material, Finished Goods, Dispatch", short: "Mfg",
+      maintains: "Accounts + Stock",
+      toggles: [
+        { k: "sales", lbl: "Sales & Purchase", sub: "Factory billing & raw material", on: true },
+        { k: "stock", lbl: "Stock & Godowns", sub: "Raw & finished stock", on: true },
+        { k: "transporters", lbl: "Transport & L.R.", sub: "Dispatch & freight", on: true }
+      ],
+      hidden: "Rent Roll, Demat / Capital Gains"
+    }
+  ];
+
+  function esc(s){
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+  function coName(){
+    return String((typeof DASH !== "undefined" && DASH && DASH.company) || (typeof state !== "undefined" && state && state.company) || "Active Company");
+  }
+  function coKey(){
+    return coName().trim().toLowerCase().replace(/\s+/g, " ") || "default";
+  }
+  function bizDef(id){
+    for(var i=0;i<CO_BIZ_TYPES.length;i++){ if(CO_BIZ_TYPES[i].id===id) return CO_BIZ_TYPES[i]; }
+    return CO_BIZ_TYPES[0];
+  }
+  function detectBiz(){
+    var nm = coName().toLowerCase();
+    var tb = (typeof DASH !== "undefined" && DASH && DASH.trial_balance) || [];
+    var vs = (typeof DASH !== "undefined" && DASH && DASH.vouchers) || [];
+    var st = (typeof DASH !== "undefined" && DASH && DASH.stock_items) || [];
+    var hasRent = /rent|propert|huf|estate/i.test(nm) || tb.some(function(l){ return /rent\b/i.test(String(l.name||"")); });
+    var hasInv = /invest|capital|cap\b|holdings|demat/i.test(nm) || tb.some(function(l){ return /zerodha|demat|dividend|mutual\s*fund|capital\s*gain/i.test(String(l.name||"")+" "+String(l.group||"")); });
+    var hasSales = vs.some(function(v){ return /sales|purchase/i.test(String(v.type||"")); });
+    if(!st.length && !hasSales && hasRent) return "rental";
+    if(!st.length && !hasSales && hasInv) return "investment";
+    if(/retail|mart|store/i.test(nm)) return "retail";
+    return "wholesale";
+  }
+  function readAll(){
+    try{ return JSON.parse(localStorage.getItem("munimji_co_profiles") || "{}"); }catch(e){ return {}; }
+  }
+  function getNow(){
+    var all = readAll(), k = coKey(), saved = all[k];
+    var det = detectBiz();
+    var typeId = (saved && saved.typeId) || det;
+    var def = bizDef(typeId);
+    var features = {};
+    def.toggles.forEach(function(t){ features[t.k] = t.on; });
+    if(saved && saved.features) Object.keys(saved.features).forEach(function(fk){ features[fk] = !!saved.features[fk]; });
+    return {
+      typeId: typeId,
+      typeLabel: def.name,
+      typeShort: def.short,
+      detected: det,
+      isAuto: !(saved && saved.typeId),
+      estYear: (saved && saved.estYear) || "2018",
+      maintains: (saved && saved.maintains) || def.maintains,
+      showAll: !!(saved && saved.showAll),
+      features: features
+    };
+  }
+  function saveNow(patch){
+    var all = readAll(), k = coKey();
+    var cur = all[k] || {};
+    Object.keys(patch).forEach(function(pk){ cur[pk] = patch[pk]; });
+    all[k] = cur;
+    try{ localStorage.setItem("munimji_co_profiles", JSON.stringify(all)); }catch(e){}
+  }
+  function allowBook(id){
+    var cp = getNow();
+    if(cp.showAll) return true;
+    var f = cp.features || {};
+    if(id === "sales" || id === "purch") return cp.typeId !== "rental" && cp.typeId !== "investment" && f.sales !== false;
+    if(id === "stock" || id === "dn") return cp.typeId !== "rental" && cp.typeId !== "investment" && cp.typeId !== "service" && f.stock !== false;
+    if(id === "brk") return cp.typeId === "wholesale" ? f.brokerage !== false : (cp.typeId === "investment");
+    return true;
+  }
+  function applyPC(){
+    var kids = document.getElementById("kidsBooks");
+    if(kids){
+      var btns = kids.querySelectorAll("button[data-book]");
+      for(var i=0;i<btns.length;i++){
+        var b = btns[i].getAttribute("data-book");
+        btns[i].style.display = allowBook(b) ? "" : "none";
+      }
+    }
+    renderCard();
+  }
+  function renderCard(){
+    var body = document.getElementById("coProfileCardBody");
+    if(!body) return;
+    var cp = getNow();
+    var badge = cp.isAuto ? "Auto-detected" : "Saved";
+    body.innerHTML =
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;padding:10px;border-radius:10px;background:var(--surface-2,rgba(0,0,0,.03));border:1px solid var(--border,#e5dfd3)">' +
+        '<div><div class="muted" style="font-size:11px">Company</div><div style="font-weight:600;margin-top:2px">' + esc(coName()) + '</div></div>' +
+        '<div><div class="muted" style="font-size:11px">Business Type</div><div style="font-weight:600;margin-top:2px">' + esc(cp.typeLabel) + ' <span class="pill" style="font-size:10px;margin-left:4px">' + badge + '</span></div></div>' +
+        '<div><div class="muted" style="font-size:11px">Started / Maintains</div><div style="font-weight:600;margin-top:2px">Est. ' + esc(cp.estYear) + ' &middot; ' + esc(cp.maintains) + '</div></div>' +
+      '</div>' +
+      '<div class="row" style="margin-top:10px;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
+        '<label style="display:inline-flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer">' +
+          '<input type="checkbox" id="coShowAllChk" ' + (cp.showAll ? 'checked' : '') + '> ' +
+          '<span>Show all menus (override adaptive filter)</span>' +
+        '</label>' +
+        '<span class="muted" style="font-size:11.5px">Hidden in Books: ' + esc(bizDef(cp.typeId).hidden) + '</span>' +
+      '</div>';
+    var chk = document.getElementById("coShowAllChk");
+    if(chk){
+      chk.onchange = function(){
+        saveNow({ showAll: chk.checked });
+        applyPC();
+      };
+    }
+  }
+  function closeModal(){
+    var m = document.getElementById("coProfileModal");
+    if(m) m.classList.add("hide");
+  }
+  function openTypesStep(q){
+    var m = document.getElementById("coProfileModal");
+    var b = document.getElementById("coProfileModalBody");
+    if(!m || !b) return;
+    m.classList.remove("hide");
+    var cp = getNow();
+    var det = detectBiz();
+    var qry = String(q || "").toLowerCase();
+    var html =
+      '<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px">' +
+        '<div style="font-weight:700;font-size:16px">Select Business Type</div>' +
+        '<button class="btn ghost small" type="button" id="coCloseM">Close</button>' +
+      '</div>' +
+      '<input id="coTypeSrch" placeholder="Search wholesale, retail, rent, investment..." value="' + esc(q || "") + '" style="width:100%;padding:8px 10px;border:1px solid var(--border,#d4c9b8);border-radius:8px;margin-bottom:10px;background:var(--card,#fff);color:var(--txt,inherit)">' +
+      '<div id="coTypeList" style="display:flex;flex-direction:column;gap:6px">';
+    CO_BIZ_TYPES.forEach(function(bt){
+      if(qry && (bt.name + " " + bt.sub).toLowerCase().indexOf(qry) < 0) return;
+      var rec = bt.id === det ? ' <span class="pill" style="font-size:10px;background:var(--accent,#b75332);color:#fff">Recommended</span>' : '';
+      var active = bt.id === cp.typeId ? 'border-color:var(--accent,#b75332);background:rgba(183,83,50,.08)' : '';
+      html +=
+        '<button type="button" data-bt="' + esc(bt.id) + '" style="text-align:left;padding:10px 12px;border-radius:10px;border:1px solid var(--border,#e5dfd3);background:var(--surface-2,transparent);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;' + active + '">' +
+          '<div><div style="font-weight:600">' + esc(bt.name) + rec + '</div><div class="muted" style="font-size:11.5px;margin-top:2px">' + esc(bt.sub) + '</div></div>' +
+          '<span style="font-size:16px;opacity:.6">&rsaquo;</span>' +
+        '</button>';
+    });
+    html += '</div>';
+    b.innerHTML = html;
+    document.getElementById("coCloseM").onclick = closeModal;
+    var srch = document.getElementById("coTypeSrch");
+    if(srch){
+      srch.oninput = function(){ openTypesStep(srch.value); };
+      srch.focus();
+    }
+    var btns = b.querySelectorAll("button[data-bt]");
+    for(var i=0;i<btns.length;i++){
+      btns[i].onclick = function(){ openSetupStep(this.getAttribute("data-bt")); };
+    }
+  }
+  function openSetupStep(typeId){
+    var m = document.getElementById("coProfileModal");
+    var b = document.getElementById("coProfileModalBody");
+    if(!m || !b) return;
+    m.classList.remove("hide");
+    var cp = getNow();
+    var def = bizDef(typeId);
+    var html =
+      '<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px">' +
+        '<button class="btn ghost small" type="button" id="coBackTypes">&lsaquo; Back</button>' +
+        '<div style="font-weight:700;font-size:15px">' + esc(def.name) + ' Setup</div>' +
+        '<button class="btn ghost small" type="button" id="coCloseM2">Close</button>' +
+      '</div>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">' +
+        '<label style="font-size:11.5px">Started Year<input id="coEstYear" value="' + esc(cp.estYear) + '" style="width:100%;margin-top:4px;padding:6px 8px;border:1px solid var(--border,#d4c9b8);border-radius:8px;background:var(--card,#fff);color:var(--txt,inherit)"></label>' +
+        '<label style="font-size:11.5px">Maintains<select id="coMaintains" style="width:100%;margin-top:4px;padding:6px 8px;border:1px solid var(--border,#d4c9b8);border-radius:8px;background:var(--card,#fff);color:var(--txt,inherit)">' +
+          '<option' + (def.maintains==="Accounts Only"?" selected":"") + '>Accounts Only</option>' +
+          '<option' + (def.maintains==="Accounts + Stock"?" selected":"") + '>Accounts + Stock</option>' +
+          '<option' + (def.maintains==="Accounts + Units"?" selected":"") + '>Accounts + Units</option>' +
+        '</select></label>' +
+      '</div>' +
+      '<div style="font-weight:600;font-size:12.5px;margin-bottom:6px">Suggested modules</div>' +
+      '<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px">';
+    def.toggles.forEach(function(t){
+      var checked = (cp.typeId === typeId && cp.features && cp.features[t.k] !== undefined) ? cp.features[t.k] : t.on;
+      html +=
+        '<label style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border:1px solid var(--border,#e5dfd3);border-radius:9px;cursor:pointer">' +
+          '<div><div style="font-weight:600;font-size:12.5px">' + esc(t.lbl) + '</div><div class="muted" style="font-size:11px">' + esc(t.sub) + '</div></div>' +
+          '<input type="checkbox" class="coFeatChk" data-fk="' + esc(t.k) + '" ' + (checked ? 'checked' : '') + '>' +
+        '</label>';
+    });
+    html +=
+      '</div>' +
+      '<div class="muted" style="font-size:11.5px;margin-bottom:12px">Auto-hidden in Books: <b>' + esc(def.hidden) + '</b></div>' +
+      '<button class="btn primary" type="button" id="coSaveApplyBtn" style="width:100%">Save &amp; Apply</button>';
+    b.innerHTML = html;
+    document.getElementById("coBackTypes").onclick = function(){ openTypesStep(""); };
+    document.getElementById("coCloseM2").onclick = closeModal;
+    document.getElementById("coSaveApplyBtn").onclick = function(){
+      var feats = {};
+      var chks = b.querySelectorAll(".coFeatChk");
+      for(var i=0;i<chks.length;i++){ feats[chks[i].getAttribute("data-fk")] = chks[i].checked; }
+      var yr = (document.getElementById("coEstYear") && document.getElementById("coEstYear").value) || "2018";
+      var mn = (document.getElementById("coMaintains") && document.getElementById("coMaintains").value) || def.maintains;
+      saveNow({ typeId: typeId, estYear: yr, maintains: mn, features: feats, showAll: false });
+      closeModal();
+      applyPC();
+    };
+  }
+  window.coProfileOpenModal = function(){ openTypesStep(""); };
+  window.coProfileApplyPC = applyPC;
+  var modal = document.getElementById("coProfileModal");
+  if(modal){ modal.onclick = function(e){ if(e.target === modal) closeModal(); }; }
+  setTimeout(applyPC, 200);
+  setInterval(applyPC, 1500);
+})();
+</script>
 </body>
 </html>
