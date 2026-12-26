@@ -1,8 +1,8 @@
 {
- "version": "1.456",
+ "version": "1.457",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.456/Munshi-1.456.exe",
- "sha256": "e1f2f61c4c63883037224cfb7dbb730522101e4f81c3e0cd0b263763a7cf6ac9",
- "size": 15131136,
- "notes": "1.456: (1) The Update button now finds a new version even when Settings has his own GitHub name and repo filled in - it looks at that address and at the app's own feed and takes the newest. That was why 1.455 never appeared for him. (2) The Bill wise / Party wise / Month wise row is one full-width control in the theme's own colours on every theme. (3) The small bar charts in the Purchases, Receipts and Outstanding cards now fit the card at any window width, in the theme's accent shades instead of blue. (4) Hovering a card turns the whole card dark with the data readable. (5) Transporters: importing a seed file never duplicates a transporter - a row is matched by its id first, then by GSTIN or phone only when the file has no id, and the destination is written one way (Bardoli, not BARDOLI and Bardoli) so each city appears once in the city-wise report. Nothing in the books changes."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.457/Munshi-1.457.exe",
+ "sha256": "23b3b7ea89cf6215f16862ad91aff31311ee701e6ee8f8438a609d64350582e9",
+ "size": 15131648,
+ "notes": "1.457: one fix only. In dark themes the selected button of the Bill wise / Party wise / Month wise row had light text on the light accent and was hard to read; it now takes the theme's dark page colour, so the chosen tab is clear on every dark theme. Nothing else changed: no figures, no totals, no vouchers."
 }
