@@ -1,8 +1,8 @@
 {
- "version": "1.444",
+ "version": "1.445",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.444/Munshi-1.444.exe",
- "sha256": "81b496f0742b400bc76563f79115d4a438a37025536a19130d3789991ef33bd0",
- "size": 15070208,
- "notes": "1.444: the search field on the phone Transporters screen now sits at the very top, above the Transporters heading, and it stays pinned at the top while you scroll a long list, so you can type without scrolling back up. Nothing else on that screen moved. Phone only - the PC has no Transporters screen."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.445/Munshi-1.445.exe",
+ "sha256": "bf4bedac46be81ec861e71e83076de1f70225e2052a0ef84df6f454a5dd91d33",
+ "size": 15069184,
+ "notes": "1.445: no entry can leave the phone without a lock. Before this build, if the phone had no pair code and no sync key, the entry was still sent to the cloud in plain text - party, amount and narration readable. That path (fbAddEntryPlain) is gone. Now the phone refuses: nothing is sent, the entry stays on the phone, and the Phone entries screen says \"Pair code nahi hai - entry phone par hi hai, bheji nahi gayi.\" Everything else about sending is unchanged: with a pair code or sync key the entry is sealed exactly as before. Phone only. Nothing is written to Tally."
 }

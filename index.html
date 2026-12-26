@@ -1531,7 +1531,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.444 -->
+<!-- BUILD:1.445 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1937,7 +1937,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.444";                       // is page ka apna build
+var BUILD = "1.445";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -2770,12 +2770,23 @@ function fbSendNote(extra){
   if(extra) parts.push(extra);
   return parts.filter(function(x){ return x; }).join("; ");
 }
+/* 1.445 (owner's list, item 2: "Bina lock wali entry band karo"): pair code
+   ya sync key na ho to entry cloud par jaati hi nahi. Pehle yahan se
+   fbAddEntryPlain chalta tha, jo party, rakam aur narration saaf text me
+   Firebase bhej deta tha. Wo rasta hata diya gaya hai. */
+var NO_SEAL_MSG = "Pair code nahi hai - entry phone par hi hai, bheji nahi gayi.";
+function fbNoSeal(id){
+  FB_SEND = {op:"creating the entry", path:"entries/" + id, shape:"none", keys:[], status:"", blobLen:0, http:0,
+             cloud:"no pair code on this phone, so nothing was sent"};
+  return Promise.resolve({ok:false, status:0, notSealed:true, json:function(){ return {error:NO_SEAL_MSG}; }});
+}
 function fbAddEntry(e, id){
   /* 1.337: "dobara bhejna" (resend) yahan pakda jaata hai. Pehle ye andar wale
      callback ke arguments se poochha ja raha tha, jahan sirf ek hi argument
      hota hai - isliye resend kabhi PATCH nahi banta tha aur wahi document
      dobara POST hota tha (cloud 409 deta hai, entry atki reh jaati thi). */
   var resend = arguments.length > 2 && !!arguments[2];
+  if(!syncKey() && !pairCodeGet()) return fbNoSeal(id);
   return fbToken().then(function(t){
     var u = fbDocBase() + "entries?documentId=" + encodeURIComponent(id);
     // Band lifafa: sirf blob + status + device. Party, rakam, kuch bhi saaf
@@ -2813,49 +2824,11 @@ function fbAddEntry(e, id){
             });
           });
       }
-      FB_SEND = {op:"creating the entry", path:"entries/" + id, shape:"none", keys:[], status:"", blobLen:0, http:0,
-                 cloud:"the entry could not be locked on this phone, so it was not sent"};
-      return fbAddEntryPlain(e, id, t);
+      /* 1.445: lock bana hi nahi to bhejte nahi - sirf saaf jawab. */
+      return fbNoSeal(id);
     });
   }).catch(function(e2){
     return {ok:false, status:0, json:function(){ return {error:(e2 && e2.message) || "the cloud could not be reached"}; }};
-  });
-}
-function fbAddEntryPlain(e, id, t){
-  return Promise.resolve().then(function(){
-    var u = fbDocBase() + "entries?documentId=" + encodeURIComponent(id);
-    var body = {fields:{
-      type:       {stringValue:(TYPE_NAMES[e.type] || e.type)},
-      date:       {stringValue:String(e.date || "")},
-      party:      {stringValue:String(e.party || "")},
-      amount:     {doubleValue:Number(e.amount) || 0},
-      narration:  {stringValue:String(e.narration || "")},
-      lines:      {stringValue:JSON.stringify(entryLines(e))},
-      bills:      {stringValue:JSON.stringify(e.bills||[])},
-      through:    {stringValue:(e.through||"cash")},
-      bank_ledger:{stringValue:(e.bank_ledger||"")},
-      instrument: {stringValue:(e.instrument||"")},
-      instrument_ref:  {stringValue:(e.instrument_ref||"")},
-      instrument_date: {stringValue:(e.instrument_date||"")},
-      on_account: {doubleValue:Number(e.on_account)||0},
-      status:     {stringValue:"pending"},
-      created_at: {stringValue:(e.typed_at || new Date().toISOString())},
-      device:     {stringValue:deviceLabel()},
-      source:     {stringValue:"phone"}
-    }};
-    FB_SEND = {op:"creating the entry", path:"entries/" + id, shape:"plain",
-               keys:Object.keys(body.fields).sort(), status:"pending", blobLen:0, http:0, cloud:""};
-    return fetch(u, {method:"POST", cache:"no-store",
-      headers:{Authorization:"Bearer " + t, "Content-Type":"application/json"},
-      body:JSON.stringify(body)});
-  }).then(function(r){
-    if(r.ok) return {ok:true, status:200};
-    return r.text().then(function(tx){
-      if(FB_SEND){ FB_SEND.http = r.status; FB_SEND.cloud = String(tx || "").slice(0, 300); }
-      return {ok:false, status:r.status, json:function(){ return {error: fbPlainErr(r.status, tx)}; }};
-    });
-  }).catch(function(e3){
-    return {ok:false, status:0, json:function(){ return {error:(e3 && e3.message) || "the cloud could not be reached"}; }};
   });
 }
 /* fbStatuses: PC ne kya kiya - rad ka kaaran bhi, taaki phone par dikhe. */
@@ -4033,7 +4006,7 @@ function syncAfterPull(){
 var ENTRIES_TITLE = "Phone entries";
 /* Diagnostics, only when the page is opened with ?debug=1. Nothing here
    changes what the app does, and a normal phone never gets these handles. */
-try{ if(/[?&]debug=1\b/.test(location.search)) window.__munshiSync = {pushQueue: pushQueue, syncRoute: syncRoute, syncSeal: syncSeal, syncKey: syncKey,
+try{ if(/[?&]debug=1\b/.test(location.search)) window.__munshiSync = {pushQueue: pushQueue, syncRoute: syncRoute, syncSeal: syncSeal, syncKey: syncKey, fbAddEntry: fbAddEntry, pairCodeGet: pairCodeGet,
   /* 1.356: drive ke liye - pairing ka nishaan wahi banta hai jo PC banata hai? */
   pairCheck: pairCheckLocal, pairCode: pairCodeGet,
   // render checks ke liye: data aur haal haath se lagana (sirf debug=1 par)
@@ -5817,7 +5790,11 @@ function openEntries(){
       else if(PC_STATE === "ok" || byDrive){ line = pending + (pending===1?" entry is":" entries are") + " going to the PC now."; }
       else if(byCloud){ line = pending + (pending===1?" entry is":" entries are") + " waiting here. Press Send to PC now to put " + (pending===1?"it":"them") + " in your cloud space at once, or leave it - " + (pending===1?"it goes":"they go") + " by itself as soon as the phone has internet and the PC is running."; }
       else { line = pending + (pending===1?" entry is":" entries are") + " waiting here. They go by themselves the moment this phone is on your home WiFi. Nothing to send, nothing to copy."; }
-      if(SYNC_STATE === "offline" && SYNC_MSG){ line += " (The PC did not take them just now: " + SYNC_MSG + ")"; }
+      /* 1.445: bina pair code wali entry cloud par nahi jaati - us par "PC ne
+         nahi liya" likhna galat tha, wo baat hi PC ki nahi hai. */
+      if(SYNC_STATE === "offline" && SYNC_MSG){
+        line += (SYNC_MSG === NO_SEAL_MSG) ? " (" + SYNC_MSG + ")" : " (The PC did not take them just now: " + SYNC_MSG + ")";
+      }
       /* 1.241: kaun sa account chal raha hai - bhejne se pehle dikhe, fail hone
          ke baad nahi. Galat account ho to wahin badla ja sake. */
       var acctLine = "";
@@ -16944,7 +16921,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.444</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.445</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
