@@ -11,6 +11,9 @@ jobs:
         working-directory: src
     steps:
       - uses: actions/checkout@v4
+      - name: leak check (no GSTIN, PAN, mobile number or secret files)
+        working-directory: .
+        run: sh scripts/leak-check.sh
       - uses: actions/setup-go@v5
         with:
           go-version-file: src/go.mod
