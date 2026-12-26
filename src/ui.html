@@ -8098,6 +8098,151 @@ function alReorderText(r){
     + (r.rows.length > 3 ? " +" + (r.rows.length - 3) + " more" : "") + "."
     + (r.unread.length ? " Qty not read for " + r.unread.slice(0, 3).join(", ") + (r.unread.length > 3 ? " +" + (r.unread.length - 3) : "") + ", so those are not counted." : "");
 }
+/* 1.428: bank statement ki line aur Tally ke bank voucher ka milan (BRS).
+   Niyam guide (card G) ke: rakam barabar, tareekh BRS_DAYS din ke andar, aur
+   cheque/UTR dono taraf ho to wahi. Har line aur har voucher ka ek hi status:
+   matched / not in Tally / not in bank / amount differs.
+   Yahan se kuch bhi kisi total me nahi judta aur Tally me kuch nahi likha
+   jaata - sirf milaya jaata hai. Jo samajh na aaye wo "check by hand" ke saath
+   matched rehta hai, chhupaya nahi jaata. */
+var BRS_DAYS = 3;
+function brsKey(s){ return String(s == null ? "" : s).toLowerCase().replace(/[^a-z0-9]/g, ""); }
+function brsIso(d){
+  var t = String(d == null ? "" : d).trim();
+  var m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t);
+  if(m) return m[1] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[3]).slice(-2);
+  if(/^\d{8}$/.test(t)){
+    /* 1.428: 8 ank do tarah se aate hain - 20261201 (saal pehle) ya 01122026
+       (din pehle). Pehle chaar ank 19xx/20xx ho to saal pehle wala. */
+    var y4 = Number(t.slice(0, 4));
+    if(y4 >= 1900 && y4 <= 2100) return t.slice(0, 4) + "-" + t.slice(4, 6) + "-" + t.slice(6, 8);
+    return t.slice(4, 8) + "-" + t.slice(2, 4) + "-" + t.slice(0, 2);
+  }
+  var n1 = /^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})$/.exec(t);
+  if(n1){ var y = Number(n1[3]); if(y < 100) y += 2000; return y + "-" + ("0" + n1[2]).slice(-2) + "-" + ("0" + n1[1]).slice(-2); }
+  var n2 = /^(\d{1,2})[-\s]([A-Za-z]{3,})[-\s](\d{2,4})$/.exec(t);
+  if(n2){
+    var M = {jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12}[n2[2].toLowerCase().slice(0, 3)];
+    var yy = Number(n2[3]); if(yy < 100) yy += 2000;
+    if(M) return yy + "-" + ("0" + M).slice(-2) + "-" + ("0" + n2[1]).slice(-2);
+  }
+  return "";
+}
+function brsDay(iso){ var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || "")); return m ? Number(m[1] + m[2] + m[3]) : null; }
+/* brsRef: cheque/UTR number text se. "CHQ 004512", "UPI-123456789012",
+   "NEFT UTR 1234567890", ya akela 9+ ankon ka number. */
+function brsRef(text){
+  var t = String(text == null ? "" : text);
+  var m = /\b(?:chq|cheque|utr|neft|rtgs|imps|upi|ref|txn)[^0-9]{0,4}([0-9]{4,22})/i.exec(t);
+  if(m) return m[1];
+  var d = /\b([0-9]{9,22})\b/.exec(t);
+  return d ? d[1] : "";
+}
+/* Statement ki line ka roop: {line, date, narration, debit, credit}.
+   Debit = paisa bank se gaya ("out"), credit = aaya ("in"). */
+function brsRows(rows){
+  var out = [];
+  (rows || []).forEach(function(r, i){
+    if(!r) return;
+    var dr = Number(r.debit || 0), cr = Number(r.credit || 0);
+    var amt = dr > 0 ? dr : cr;
+    var iso = brsIso(r.date);
+    out.push({line: (r.line == null ? i + 1 : r.line), date: String(r.date || ""), iso: iso,
+              narration: String(r.narration || ""), amt: amt, dir: dr > 0 ? "out" : (cr > 0 ? "in" : ""),
+              ref: brsRef(r.narration), problem: (r.problem || "")});
+  });
+  return out;
+}
+/* Tally ke vouchers ka roop: sirf wo jo is bank book ko chhoote hain.
+   Bank allocation (1.417) ho to uska ledger, warna ledger line se. */
+function brsVouchers(vs, bank){
+  var want = brsKey(bank), out = [];
+  (vs || []).forEach(function(v){
+    if(!v || v.money === false) return;
+    var hit = false, ref = "", mode = "";
+    (v.bank || []).forEach(function(b){
+      if(!b || brsKey(b.ledger) !== want) return;
+      hit = true;
+      if(b.no) ref = String(b.no);
+      if(b.mode) mode = String(b.mode);
+      if(b.type && !mode) mode = String(b.type);
+    });
+    if(!hit){
+      (v.ledgers || []).forEach(function(l){ if(l && brsKey(l.name) === want) hit = true; });
+    }
+    if(!hit) return;
+    var amt = Math.abs(Number(v.amount || 0));
+    if(!(amt > 0.5)) return;
+    var dir = /payment|^pay$/i.test(String(v.bucket || "")) || /^payment/i.test(String(v.type || "")) ? "out" : "in";
+    out.push({no: String(v.no || ""), date: String(v.date || ""), iso: brsIso(v.date_iso || v.ymd || v.date),
+              amt: amt, dir: dir, ref: ref || brsRef(v.narration || ""), mode: mode, party: String(v.party || "")});
+  });
+  return out;
+}
+/* brsMatch: pehle cheque/UTR se, phir rakam + tareekh se. */
+function brsMatch(lines, vch, opt){
+  opt = opt || {};
+  var days = (opt.days == null ? BRS_DAYS : Number(opt.days));
+  var L = (lines || []).map(function(x, i){ return {i: i, x: x, used: false, status: "", why: "", v: null}; });
+  var V = (vch || []).map(function(x, i){ return {i: i, x: x, used: false, status: "", why: "", l: null}; });
+  function amtEq(a, b){ return Math.abs(Number(a) - Number(b)) < 0.01; }
+  /* 1. cheque/UTR dono taraf ho aur wahi ho */
+  L.forEach(function(l){
+    if(!l.x.ref) return;
+    for(var k = 0; k < V.length; k++){
+      var v = V[k];
+      if(v.used || !v.x.ref || v.x.ref !== l.x.ref) continue;
+      l.used = v.used = true; l.v = v; v.l = l;
+      if(amtEq(l.x.amt, v.x.amt)){ l.status = v.status = "matched"; l.why = v.why = "cheque/UTR " + l.x.ref; }
+      else { l.status = v.status = "differs"; l.why = v.why = "cheque/UTR " + l.x.ref + " but statement " + lmAmt(l.x.amt) + " and Tally " + lmAmt(v.x.amt); }
+      return;
+    }
+  });
+  /* 2. rakam + tareekh (BRS_DAYS din) - ek hi candidate ho to saaf, zyada hon to
+        sabse nazdeek wala aur "check by hand" likh kar. */
+  L.forEach(function(l){
+    if(l.used) return;
+    if(!l.x.dir || !(l.x.amt > 0.5)){ l.status = "unread"; l.why = l.x.problem || "this line has no amount or no date to match on"; return; }
+    var ld = brsDay(l.x.iso);
+    if(ld == null){ l.status = "unread"; l.why = "the date could not be read, so it was not matched"; return; }
+    var cand = [];
+    V.forEach(function(v){
+      if(v.used || v.x.dir !== l.x.dir || !amtEq(l.x.amt, v.x.amt)) return;
+      var vd = brsDay(v.x.iso);
+      if(vd == null) return;
+      var diff = Math.abs(alLateDays(Math.min(ld, vd), Math.max(ld, vd)));
+      if(diff <= days) cand.push({v: v, diff: diff});
+    });
+    if(!cand.length) return;                       // "not in Tally" - neeche
+    cand.sort(function(a, b){ return a.diff - b.diff; });
+    var pick = cand[0];
+    l.used = pick.v.used = true; l.v = pick.v; pick.v.l = l;
+    var sameDay = cand.filter(function(c){ return c.diff === pick.diff; }).length;
+    l.status = pick.v.status = "matched";
+    l.why = pick.v.why = (pick.diff === 0 ? "same date" : pick.diff + " day" + (pick.diff === 1 ? "" : "s") + " apart")
+      + (l.x.ref || pick.v.x.ref ? " (one side has no cheque/UTR to compare)" : "")
+      + (sameDay > 1 ? "; " + sameDay + " lines have this same amount on this date - check by hand" : "");
+  });
+  /* 3. bache hue */
+  L.forEach(function(l){ if(!l.used && !l.status){ l.status = "noTally"; l.why = "no voucher in this bank book for this amount within " + days + " days"; } });
+  V.forEach(function(v){ if(!v.used && !v.status){ v.status = "noBank"; v.why = "no statement line for this voucher"; } });
+  var n = {matched: 0, differs: 0, noTally: 0, noBank: 0, unread: 0};
+  L.forEach(function(l){ if(l.status === "matched") n.matched++; else if(l.status === "differs") n.differs++; else if(l.status === "noTally") n.noTally++; else if(l.status === "unread") n.unread++; });
+  V.forEach(function(v){ if(v.status === "noBank") n.noBank++; });
+  return {days: days, bank: String(opt.bank || ""), lines: L, vch: V, n: n, ok: (n.differs === 0 && n.noTally === 0 && n.noBank === 0 && n.unread === 0)};
+}
+function brsStatusText(s){
+  return s === "matched" ? "Matched" : s === "differs" ? "Amount differs" : s === "noTally" ? "Not in Tally" : s === "noBank" ? "Not in bank" : s === "unread" ? "Could not read" : "";
+}
+function brsText(r){
+  if(!r) return "";
+  if(!r.lines.length && !r.vch.length) return "Nothing to match: the statement has no lines and no voucher in this bank book.";
+  var t = r.n.matched + " matched, " + r.n.noTally + " in the statement only, " + r.n.noBank + " in Tally only";
+  if(r.n.differs) t += ", " + r.n.differs + " with a different amount";
+  if(r.n.unread) t += ", " + r.n.unread + " line" + (r.n.unread === 1 ? "" : "s") + " could not be read";
+  return t + ". Matched on the amount and a date within " + r.days + " days, or on the cheque/UTR number.";
+}
+
 const ALERT_PARTY_DAYS = [30, 45, 60], ALERT_STOCK_DAYS = [60, 90, 120];
 function alertDays(key, opts, def){
   let n = 0; try{ n = Number(localStorage.getItem(key)); }catch(e){}

@@ -34,6 +34,7 @@ Last updated: 26 Dec 2026, after 1.429. Older handoff issues: #2 to #9.
 ## Where the last session stopped
 After 1.429 (Hark, 26 Dec 2026, ~09:40 IST). 1.428: phone empty space under the last card removed. 1.429 (owner: "lag thik karo"): the long-table helper (PC `src/ui.html` and phone, `longbox` script) no longer re-measures every table/list on every class/style change - it ignores inline style and the chart-animation classes (`data-mjc`, `mjc-*`); phone `mjChartsInView` scan runs once per animation frame instead of per DOM change; phone timers `phModePaint` (2s), `scanPoll` (4s), `ledgerFindTick` (0.7s) skip work while the page is hidden. go vet + both test builds pass; release v1.429 and update.json point at the new exe.
 Not done (needs owner's yes): lossy shrink of `intro.webp` (324 KB) and `icon-512.png` (278 KB) - lossless optipng saved only 13 KB; the page itself is 1.16 MB (~410 KB gzipped).
+BRS card G (6a6a743, Munimji build) is in both pages, not yet on a screen; its own '1.428 release' line now means the next free version.
 Next up, in list order: check 1.428 + 1.429 on a real phone and PC (no blank gap; long tables still get their own scroll box; charts still animate; scan list still refreshes), add leak-check to ci.yml (owner is doing that file), device check of 1.409-1.427, credit limit sync, GSTR-2B CDNRA.
 
 ## Next up (MunimJi AI feature blueprint)
@@ -84,6 +85,13 @@ Low - cleanup
 - [x] **Demo company check in the browser (headless Chrome, 26 Dec 2026)** - with Creditor One marked MSME, 18% + 30 credit days and levels 150/50 the three rows read exactly what ANSWERS.md says: MSME "1 bill at 45+ days, 1,00,000.00: Creditor One PUR-70 (86d); 1 reaching 45 days in 15 days"; interest "2 bills late, interest 3,418.03 at 18% a year: PUR-70 (56d late, 2,761.64), PUR-77 (11d late, 656.38)"; reorder "2 items at or below the level (37,000.00 on the shelf)". Same on the PC dashboard and the phone home; no console errors; the dashboard's own totals (receivables 1,00,000.00, payables 2,41,000.00) are unchanged.
 - [ ] **Check 1.427 on a real PC and phone** (the browser check above was headless Chrome at 360px and 1366px, not his devices).
 - [x] **1.427 exe on GitHub Releases** - done 26 Dec 2026: release v1.427 carries `Munshi-1.427.exe` (sha256 9fd4651e2606b5599a69fdc230ec9109bf2ab362045d72a9437dc56f2056a8ed, 14,766,080 bytes); `update.json` points at it and the exe was downloaded again from its URL with a matching size and sha256.
+
+## Card G from the handoff guide (26 Dec 2026) - bank auto-match (BRS)
+- [x] **Shared matcher `brsRows` / `brsVouchers` / `brsMatch` / `brsText`** - added to both pages identically (not yet wired to a screen): amount equal, date within 3 days, cheque/UTR first; statuses matched / amount differs / not in Tally / not in bank, plus "could not read" for a line with no amount or no readable date. Two lines with the same amount on the same date are matched to the nearest and marked "check by hand", never silently. Nothing is written to Tally and no total is touched.
+- [x] `src/brs_drift_test.go` - both copies in node: cheque match, UTR match, amount+same-date match, a second identical line with no voucher, a line with an unreadable date, a voucher with no cheque/UTR, an empty statement, and the four date/reference formats.
+- [x] Demo statement `src/dummybooks/statement-sample-traders.csv` (five real demo-bank lines + one bank-charges line) with its expected answer written into `ANSWERS.md` first.
+- [ ] **Wire it to a screen**: PC card on the existing bank-scan screen (replacing the `/api/scan/match` "already in Tally" cell with the four statuses) and a phone screen that shows the last statement the PC matched (needs the scan rows carried in the sync payload - a Go change).
+- [ ] **1.428 release** with the version bump once the screens are in.
 
 ## Hark app review, 25 Dec 2026 (owner said add to the list)
 Gaps found by reading the code after 1.421. "(same as ...)" means it is already listed above; do it from there.

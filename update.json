@@ -2,7 +2,7 @@
  "version": "1.429",
  "zip_url": "",
  "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.429/Munshi-1.429.exe",
- "sha256": "7d543bcbb43a854b80f18d916b5ade3a1e9f4a2b730f9206189ec293c06ceb5a",
- "size": 14764032,
+ "sha256": "29ff353fec8637d2aae55c82b0ddf27eccb94b2702f53374accd0af8e5394035",
+ "size": 14779392,
  "notes": "1.429: smoother screens, PC and phone - the long-table helper no longer re-measures the whole page on every chart animation or tooltip; on the phone the chart watcher runs once per frame and the background timers pause while the page is hidden."
 }
