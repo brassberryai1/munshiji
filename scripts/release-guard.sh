@@ -64,3 +64,8 @@ if [ "$fail" != 0 ]; then
   exit 1
 fi
 say "release guard OK: every place says $APP"
+
+# 1.467: ek number chhah jagah hona kaafi nahi - feed me likha version asli
+# release se aana chahiye. update.json ka size/sha256 aur us version ka exe
+# asset dono milne chahiye, warna PC updater 404 par jaata hai.
+./scripts/feed-guard.sh || exit 1
