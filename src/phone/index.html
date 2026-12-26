@@ -1676,6 +1676,11 @@ html.ts-l main#view,html.ts-l .ph-sheet .sh-body{zoom:1.18}
 .cf-h{font-weight:800;font-size:1rem}
 .cf-p{font-size:.84rem;opacity:.75;margin-top:3px;line-height:1.45}
 .cf-card{padding:14px;margin-bottom:12px}
+/* 1.439: inner screens - company + year line only, header keeps Search and bell */
+.ph-coyr{display:flex;align-items:center;gap:6px;margin:4px 0 2px;padding:0 2px;font-size:11.5px;color:var(--ph-ink3,#64748B);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph-coyr img{width:20px;height:20px;border-radius:5px;object-fit:contain;flex:none}
+.ph-coyr b{color:var(--accent,#1D4ED8);font-weight:800;overflow:hidden;text-overflow:ellipsis}
+body.ph-inner header .ph-mode,body.ph-inner header #phPriv,body.ph-inner header #phPlus,body.ph-inner header #phShare{display:none!important}
 /* 1.436: Transporters - theme colours, suggestions while typing, one Import / Export menu */
 .tr-card{border-left:4px solid var(--accent,#1D4ED8)}
 .tr-dest{display:inline-block;background:var(--accent-soft,#E8EEFF);color:var(--accent,#1D4ED8);font-weight:800;border-radius:999px;padding:2px 10px;font-size:.8rem}
@@ -3259,8 +3264,26 @@ function setChrome(){
   /* 1.290: sync chip, REAL TALLY DATA pill, sample bar aur "Live from your PC"
      card - chaaron ek hi line me: "Synced 7 h ago · Company ›". Tap karo to
      poori baat (kahan se aaya, kab, sign in / sign out) ek screen par. */
-  badgeWrap.innerHTML = srcLineHTML();
-  bindSrcLine();
+  /* 1.439 (owner, 26 Dec 2026): the sync line ("Synced ... · Company ›") only on
+     the Dashboard. Every other screen gets the room: one small line with the
+     company and the financial year, and the header keeps only Search and the
+     bell beside the title (theme, privacy and + stay on the Dashboard).
+     The line starts with the company's logo (MunimJi mark when it has none). */
+  try{ document.body.classList.toggle("ph-inner", !!stack.length); }catch(e){}
+  if(stack.length){
+    /* read the year only - fyEnsure() would filter the books, so not called here */
+    var _fyk = (FY_FOR === D) ? FY_SEL : "";
+    if(!_fyk && D && D.vouchers){ D.vouchers.forEach(function(v){ var f = fyOf(v.date_iso); if(f > _fyk) _fyk = f; }); }
+    var _fy = (_fyk && _fyk !== "all") ? ("FY " + _fyk) : (_fyk === "all" ? "All years" : "");
+    if(!_fy) _fy = "";
+    /* owner: the company's own logo before the name, else the MunimJi mark */
+    var _lg = "";
+    try{ _lg = (typeof SH_IMG !== "undefined" && SH_IMG && SH_IMG.logo) || ((document.querySelector("header .mark img") || {}).src || ""); }catch(e){}
+    badgeWrap.innerHTML = D ? '<div class="ph-coyr">' + (_lg ? '<img src="' + esc(_lg) + '" alt="">' : '') + '<b>' + esc(D.company || "") + '</b>' + (_fy ? '<span>&middot;</span>' + esc(_fy) : '') + '</div>' : "";
+  } else {
+    badgeWrap.innerHTML = srcLineHTML();
+    bindSrcLine();
+  }
   var _topTitle = stack.length ? (stack[stack.length-1].title || "") : "";
   var _showNote = !stack.length || /^(Profile|Settings|Appearance)$/i.test(_topTitle);
   if(!_showNote){
