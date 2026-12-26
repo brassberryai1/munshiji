@@ -1,8 +1,8 @@
 {
- "version": "1.430",
+ "version": "1.431",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.430/Munshi-1.430.exe",
- "sha256": "4cee88a9171d69fe17fb3c4f32768aab67dc4d67541409b855af2b1584a67da9",
- "size": 14798848,
- "notes": "1.430: bank auto-match (BRS), card G from the handoff guide. PC: after the statement reader reads a bank statement, a new Bank match (BRS) card matches every line against Tally's bank vouchers - cheque/UTR first, else the same amount with a date within 3 days - and labels each line Matched / Amount differs / Not in Tally / Could not read, with a second table for vouchers not in the statement. Phone: Reports > Outstanding & Receivables > Bank match (BRS) shows the last statement the PC matched, read from a small brs-last.json the PC writes next to the book; hisab-data.json keeps its shape, and a missing file says so instead of guessing. Also includes 1.429's smoother screens (the long-table helper no longer re-measures the page on every animation). Nothing is written to Tally and no total changes."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.431/Munshi-1.431.exe",
+ "sha256": "904769ac8d2fe256c5ff6a6f6da4c370311ce57916fd1e66448f16cb11bd60a6",
+ "size": 14807552,
+ "notes": "1.431: GSTR-2B amended credit/debit notes (CDNRA) - the last piece of card E. The 2B reader now takes the cdnra block and matches each amended note to its original note number, then to its own number, against the same vouchers the credit/debit note match already uses. The row says it amends an earlier note and names it; where the original is not in the file, or the portal gives no original number, the row says so. An unmatched amended credit note adds to ITC to reverse, an amended debit note to ITC in 2B not booked. A note that appears in both cdnr and cdnra is counted once, and the row says so. New summary line 'Amended credit/debit notes in 2B' and the CSV names the document. B2B, CDNR and B2BA results are unchanged. Nothing is written to Tally and no total changes."
 }

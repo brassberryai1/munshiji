@@ -55,7 +55,7 @@ var doc = g2bRead(JSON.stringify({data:{rtnprd:"112026", docdata:{
    {ntnum:"CN-7", typ:"C", dt:"08-11-2026", val:1180, cgst:90, sgst:90},
    {ntnum:"CN-8", typ:"C", dt:"09-11-2026", val:590, cgst:45, sgst:45},
    {ntnum:"DN-3", typ:"D", dt:"10-11-2026", val:236, cgst:18, sgst:18}]}],
- cdnra:[{ctin:"x", nt:[{ntnum:"1"}]}]}}}));
+ cdnra:[]}}}));
 var vs = [
  {type:"Purchase", no:"10", date_iso:"2026-10-20", party:"Shree Traders", amount:5900, fields:{Reference:"ST-50A"}, ledgers:[{name:"CGST", amount:450}, {name:"SGST", amount:450}]},
  {type:"Purchase", no:"11", date_iso:"2026-10-21", party:"Shree Traders", amount:1000, fields:{Reference:"ST-60"}},
@@ -69,6 +69,36 @@ var out = [[r.return_invoices, r.return_amended, r.return_notes, r.books_invoice
 r.rows.forEach(function(x){ out.push(x.status + "|" + x.doc + "|" + x.invoice + "|" + x.why); });
 out.push(r.notes[3]);
 out.push(g2bCsv(r).split("\r\n")[1].split(",").slice(0, 2).join("|"));
+process.stdout.write(JSON.stringify(out));
+`
+
+const g2bCdnraProbe = `
+var doc = g2bRead(JSON.stringify({data:{rtnprd:"112026", docdata:{
+ cdnr:[{ctin:"24BBBBB1111B1Z1", trdnm:"Shree Traders", nt:[
+   {ntnum:"CN-7", typ:"C", dt:"08-11-2026", val:1180, cgst:90, sgst:90},
+   {ntnum:"CN-10", typ:"C", dt:"10-11-2026", val:1000, cgst:76, sgst:76},
+   {ntnum:"CN-11", typ:"C", dt:"11-11-2026", val:590, cgst:45, sgst:45}]}],
+ cdnra:[{ctin:"24BBBBB1111B1Z1", trdnm:"Shree Traders", nt:[
+   {ontnum:"CN-10", ontdt:"10-11-2026", ntnum:"CN-10A", typ:"C", ntdt:"25-11-2026", val:1180, cgst:90, sgst:90},
+   {ontnum:"CN-11", ontdt:"11-11-2026", ntnum:"CN-11A", typ:"C", ntdt:"26-11-2026", val:708, cgst:54, sgst:54},
+   {ontnum:"CN-9", ontdt:"12-11-2026", ntnum:"CN-9A", typ:"C", ntdt:"27-11-2026", val:590, cgst:45, sgst:45},
+   {ntnum:"CN-12", typ:"C", ntdt:"28-11-2026", val:118, cgst:9, sgst:9},
+   {ontnum:"CN-20", ontdt:"01-11-2026", ntnum:"CN-20A", typ:"C", ntdt:"28-11-2026", val:300, cgst:23, sgst:23},
+   {ontnum:"DN-4", ontdt:"15-11-2026", ntnum:"DN-4A", typ:"D", ntdt:"29-11-2026", val:236, cgst:18, sgst:18}]}]}}}));
+var vs = [
+ {type:"Debit Note", no:"D1", date_iso:"2026-11-08", party:"Shree Traders", amount:1180, fields:{Reference:"CN-7"}, ledgers:[{name:"CGST", amount:90}, {name:"SGST", amount:90}]},
+ {type:"Debit Note", no:"D2", date_iso:"2026-11-12", party:"Shree Traders", amount:590, fields:{Reference:"CN-9"}, ledgers:[{name:"CGST", amount:45}, {name:"SGST", amount:45}]},
+ {type:"Debit Note", no:"D3", date_iso:"2026-11-15", party:"Shree Traders", amount:1180, fields:{Reference:"CN-10"}, ledgers:[{name:"CGST", amount:90}, {name:"SGST", amount:90}]},
+ {type:"Debit Note", no:"D4", date_iso:"2026-11-11", party:"Shree Traders", amount:590, fields:{Reference:"CN-11"}, ledgers:[{name:"CGST", amount:45}, {name:"SGST", amount:45}]},
+ {type:"Credit Note", no:"C1", date_iso:"2026-11-15", party:"Shree Traders", amount:236, fields:{Reference:"DN-4"}, ledgers:[{name:"CGST", amount:18}, {name:"SGST", amount:18}]},
+ {type:"Purchase", no:"P1", date_iso:"2026-11-05", party:"Shree Traders", amount:1000, fields:{Reference:"ST-1"}}];
+var r = g2bMatch(doc, vs, {"Shree Traders": {gstin: "24BBBBB1111B1Z1"}});
+var out = [[r.return_notes, r.return_amended_notes, r.matched, r.problems, r.itc_to_reverse, r.itc_not_booked, r.itc_at_risk].join("|")];
+r.rows.forEach(function(x){ out.push(x.status + "|" + x.doc + "|" + x.invoice + "|" + x.why); });
+out.push(r.notes[3]);
+out.push(String(g2bRead('{"data":{"rtnprd":"112026","docdata":{"cdnr":[{"ctin":"a","nt":[{"ntnum":"1"}]}],"cdnra":[]}}}').cdnra_n));
+out.push(String(g2bRead('{"data":{"rtnprd":"112026","docdata":{"cdnra":[{"ctin":"a","nt":[{"ntnum":"1"}]}]}}}').cdnra.length));
+out.push(String(g2bCsv(r).split("\r\n").filter(function(l){return /Amended credit note|Amended debit note/.test(l);}).length));
 process.stdout.write(JSON.stringify(out));
 `
 
@@ -160,8 +190,47 @@ func TestG2BNotesAndAmendments(t *testing.T) {
 		"matched|amended|ST-50A|Amended bill (was ST-50 of 2026-10-20): total and GST both match. Booked on 2026-10-20, outside 11-2026",
 		"matched|credit-note|CN-7|Credit note from the supplier: total and GST both match",
 		"matched|debit-note|DN-3|Debit note from the supplier: total matches; no GST ledger line on the purchase, so the tax split is 2B's",
-		"B2B bills, amended bills (B2BA) and credit/debit notes (CDNR) are compared. A supplier's credit note is matched to your Debit Note / Purchase Return voucher; a supplier's debit note to a Debit Note, Credit Note or Purchase voucher. Amended credit/debit notes (1 in this file) are not compared in this version.",
+		"B2B bills, amended bills (B2BA) and credit/debit notes (CDNR) are compared. A supplier's credit note is matched to your Debit Note / Purchase Return voucher; a supplier's debit note to a Debit Note, Credit Note or Purchase voucher.",
 		"only-books|Debit note / purchase return",
+	}
+	for name, got := range map[string][]string{"PC": pc, "phone": ph} {
+		if len(got) != len(want) {
+			t.Fatalf("%s: got %d results, want %d: %q", name, len(got), len(want), got)
+		}
+		for i := range want {
+			if got[i] != want[i] {
+				t.Errorf("%s result %d:\n got %q\nwant %q", name, i, got[i], want[i])
+			}
+		}
+	}
+}
+
+// 1.431: amended credit/debit notes (CDNRA). Dono copies par: purane note number se
+// milaan, original file me hai (do baar ginti nahi), original file me nahi, original
+// number hi nahi, debit note amendment, khaali block.
+func TestG2BCdnra(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node not installed")
+	}
+	pc := runG2BProbe(t, node, "ui.html", g2bCdnraProbe)
+	ph := runG2BProbe(t, node, filepath.Join("phone", "index.html"), g2bCdnraProbe)
+	want := []string{
+		"3|6|5|5|64|0|0",
+		"only-books|invoice|ST-1|a purchase in the books for 11-2026 that is not in 2B. The supplier may not have filed it yet",
+		"only-2b|amended-credit-note|CN-12|Amended credit note (no original note number in this file): no Debit Note / Purchase Return for this note is in the synced books; ITC of \u20b918.00 has to be reversed",
+		"only-2b|amended-credit-note|CN-20A|Amended credit note (amends CN-20 of 2026-11-01): the original note CN-20 is not in this file; no Debit Note / Purchase Return for this note is in the synced books; ITC of \u20b946.00 has to be reversed",
+		"value-differs|credit-note|CN-10|Credit note from the supplier: bill total in the books is \u20b91,180.00, in 2B \u20b91,000.00",
+		"value-differs|amended-credit-note|CN-11A|Amended credit note (amends CN-11 of 2026-11-11): the original note is also in this file and is already matched to CN-11; the amended total is \u20b9708.00 against \u20b9590.00 in the books. Shown here, not added to the totals again",
+		"matched|credit-note|CN-7|Credit note from the supplier: total and GST both match",
+		"matched|credit-note|CN-11|Credit note from the supplier: total and GST both match",
+		"matched|amended-credit-note|CN-10A|Amended credit note (amends CN-10 of 2026-11-10): the original note is also in this file and is already matched to CN-10; the amended figures agree with it. Counted once",
+		"matched|amended-credit-note|CN-9A|Amended credit note (amends CN-9 of 2026-11-12): the original note CN-9 is not in this file; the books still carry the original note number; total and GST both match",
+		"matched|amended-debit-note|DN-4A|Amended debit note (amends DN-4 of 2026-11-15): the original note DN-4 is not in this file; the books still carry the original note number; total and GST both match",
+		"B2B bills, amended bills (B2BA) and credit/debit notes (CDNR) are compared. A supplier's credit note is matched to your Debit Note / Purchase Return voucher; a supplier's debit note to a Debit Note, Credit Note or Purchase voucher. Amended credit/debit notes (CDNRA, 6 in this file) are matched to their original note number; where the original is also in the file the money is counted once.",
+		"0",
+		"1",
+		"6",
 	}
 	for name, got := range map[string][]string{"PC": pc, "phone": ph} {
 		if len(got) != len(want) {

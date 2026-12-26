@@ -1,0 +1,17 @@
+{
+ "gstin": "07AAAAA0000A1Z5",
+ "rtnprd": "042026",
+ "docdata": {
+  "b2b": [],
+  "cdnr": [],
+  "cdnra": [
+   {"ctin": "07BBBBB1111B1Z1", "trdnm": "Creditor One",
+    "nt": [
+     {"ontnum": "CN-1", "ontdt": "10-04-2026", "ntnum": "CN-1A", "typ": "C", "ntdt": "20-04-2026",
+      "val": 11800, "cgst": 900, "sgst": 900, "igst": 0, "cess": 0, "itcavl": "Y"},
+     {"ontnum": "DN-1", "ontdt": "12-04-2026", "ntnum": "DN-1A", "typ": "D", "ntdt": "22-04-2026",
+      "val": 2360, "cgst": 180, "sgst": 180, "igst": 0, "cess": 0, "itcavl": "Y"}
+    ]}
+  ]
+ }
+}

@@ -1058,7 +1058,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.430 -->
+<!-- BUILD:1.431 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1439,7 +1439,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.430";                       // is page ka apna build
+var BUILD = "1.431";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -8737,12 +8737,12 @@ function g2bRead(text){
   try{ j = JSON.parse(text); }catch(e){ return {error: "This is not a GSTR-2B JSON file."}; }
   var d = (j && j.data) ? j.data : (j || {});
   var dd = d.docdata || {};
-  var b2b = dd.b2b || [], cdnr = dd.cdnr || [], b2ba = dd.b2ba || [];
+  var b2b = dd.b2b || [], cdnr = dd.cdnr || [], b2ba = dd.b2ba || [], cdnra = dd.cdnra || [];
   function count(list, key){ var n = 0; (list || []).forEach(function(s){ n += ((s && s[key]) || []).length; }); return n; }
-  if(!count(b2b, "inv") && !count(cdnr, "nt") && !count(b2ba, "inv"))
+  if(!count(b2b, "inv") && !count(cdnr, "nt") && !count(b2ba, "inv") && !count(cdnra, "nt"))
     return {error: "The file has no B2B bills, credit/debit notes or amended bills in it. Download the GSTR-2B JSON for the month from the GST portal."};
   return {fp: String(d.rtnprd || d.fp || "").trim(), gstin: String(d.gstin || "").trim(), b2b: b2b, cdnr: cdnr, b2ba: b2ba,
-          cdnra: count(dd.cdnra, "nt")};
+          cdnra: cdnra, cdnra_n: count(cdnra, "nt")};
 }
 function g2bInr(n){
   var neg = n < 0, v = Math.abs(Number(n) || 0), s = v.toFixed(2).split("."), w = s[0], l3 = w.slice(-3), r = w.slice(0, -3);
@@ -8762,7 +8762,8 @@ function g2bNoteKind(t){
 }
 function g2bDocLabel(d){
   return {"invoice": "Bill", "amended": "Amended bill", "credit-note": "Credit note", "debit-note": "Debit note",
-          "purchase-return": "Debit note / purchase return"}[d] || "";
+          "purchase-return": "Debit note / purchase return", "amended-credit-note": "Amended credit note",
+          "amended-debit-note": "Amended debit note"}[d] || "";
 }
 /* g2bFind: ek 2B document ke liye kitaab me voucher - pehle bill no. (+GSTIN),
    phir aakhri number + rakam, phir GSTIN + taareekh + rakam ("fallback"). */
@@ -8793,7 +8794,8 @@ function g2bMatch(doc, vouchers, places){
   places = places || {};
   var rg = g2bRange(doc.fp);
   var rep = {period: rg.label, from: rg.from, to: rg.to, gstin: doc.gstin || "", return_invoices: 0, return_amended: 0, return_notes: 0,
-             books_invoices: 0, books_notes: 0, matched: 0, problems: 0, itc_at_risk: 0, itc_not_booked: 0, itc_to_reverse: 0, rows: [], notes: []};
+             books_invoices: 0, books_notes: 0, matched: 0, problems: 0, itc_at_risk: 0, itc_not_booked: 0, itc_to_reverse: 0,
+             return_amended_notes: 0, rows: [], notes: []};
   var books = [], notes = [];
   (vouchers || []).forEach(function(v, k){
     if(!v) return;
@@ -8879,6 +8881,7 @@ function g2bMatch(doc, vouchers, places){
       judge(row, hit.pick, hit.how, pre);
     });
   });
+  var cdnrSeen = {};
   (doc.cdnr || []).forEach(function(sup){
     var ctin = String(sup.ctin || "").trim().toUpperCase();
     (sup.nt || []).forEach(function(nt){
@@ -8889,6 +8892,7 @@ function g2bMatch(doc, vouchers, places){
       var pre = (cr ? "Credit note" : "Debit note") + " from the supplier: ";
       var pool = cr ? notes.filter(function(b){ return b.kind === "purchase-return"; }) : notes.concat(books);
       var hit = g2bFind(pool, used, ctin, nt.ntnum, row.return_value, row.date);
+      cdnrSeen[ctin + "|" + g2bNorm(nt.ntnum)] = {val: row.return_value, tax: tax2b, pick: hit.pick || null};
       if(!hit.pick){
         row.status = "only-2b";
         if(cr){
@@ -8896,6 +8900,74 @@ function g2bMatch(doc, vouchers, places){
           rep.itc_to_reverse += tax2b;
         } else {
           row.why = pre + "no voucher with this number is in the synced books" + (tax2b ? "; ITC of " + g2bInr(tax2b) + " is waiting to be booked" : "");
+          if(row.itc === "N") row.why += " (2B marks it not eligible for ITC)";
+          rep.itc_not_booked += tax2b;
+        }
+        rep.rows.push(row);
+        return;
+      }
+      judge(row, hit.pick, hit.how, pre);
+    });
+  });
+  /* 1.431: amended credit/debit notes (CDNRA). Note apne purane note number se milta
+     hai, na mile to naye number se. Jo note isi file ke cdnr me bhi hai use dobara
+     nahi ginte - ek hi voucher par do baar ITC nahi. */
+  (doc.cdnra || []).forEach(function(sup){
+    var ctin = String(sup.ctin || "").trim().toUpperCase();
+    (sup.nt || []).forEach(function(nt){
+      rep.return_amended_notes++;
+      var cr = String(nt.typ || "C").toUpperCase() !== "D";
+      var num = String(nt.ntnum || "").trim(), old = String(nt.ontnum || "").trim();
+      var oldDt = nt.ontdt ? g2bDate(nt.ontdt) : "";
+      var row = newRow(sup, ctin, nt, num, nt.ntdt || nt.dt), tax2b = row.tax_return;
+      row.doc = cr ? "amended-credit-note" : "amended-debit-note";
+      var pre = (cr ? "Amended credit note" : "Amended debit note")
+        + (old ? " (amends " + old + (oldDt ? " of " + oldDt : "") + ")" : " (no original note number in this file)") + ": ";
+      var seen = old ? cdnrSeen[ctin + "|" + g2bNorm(old)] : null;
+      if(old && !seen) pre += "the original note " + old + " is not in this file; ";
+      if(seen){
+        /* wahi note file me do baar: ek voucher, ek hi baar ginti. */
+        var vou = seen.pick;
+        if(vou){
+          row.party = vou.party; row.books_bill = vou.no; row.books_date = vou.date; row.books_amount = vou.amount;
+          row.tax_books = vou.tax.total; row.tax_in_books = vou.tax.seen;
+          if(Math.abs(vou.amount - row.return_value) > 1){
+            row.status = "value-differs";
+            row.why = pre + "the original note is also in this file and is already matched to " + vou.no + "; the amended total is "
+              + g2bInr(row.return_value) + " against " + g2bInr(vou.amount) + " in the books. Shown here, not added to the totals again";
+          } else if(vou.tax.seen && Math.abs(vou.tax.total - tax2b) > 1){
+            row.status = "tax-differs";
+            row.why = pre + "the original note is also in this file and is already matched to " + vou.no + "; GST in the books is "
+              + g2bInr(vou.tax.total) + ", in the amended note " + g2bInr(tax2b) + ". Shown here, not added to the totals again";
+          } else {
+            row.status = "matched";
+            rep.matched++;
+            row.why = pre + "the original note is also in this file and is already matched to " + vou.no + "; the amended figures agree with it. Counted once";
+          }
+        } else {
+          row.status = "only-2b";
+          row.why = pre + "the original note is also in this file and no voucher was found for it; the ITC was already counted with the original note, so it is not added again";
+        }
+        rep.rows.push(row);
+        return;
+      }
+      var pool = cr ? notes.filter(function(b){ return b.kind === "purchase-return"; }) : notes.concat(books);
+      var hit = null;
+      if(old){
+        hit = g2bFind(pool, used, ctin, old, row.return_value, oldDt);
+        if(hit.pick) pre += "the books still carry the original note number; ";
+      }
+      if(!hit || !hit.pick){
+        var h2 = g2bFind(pool, used, ctin, num, row.return_value, row.date);
+        if(h2.pick){ hit = h2; if(old) pre += "the books carry the amended note number; "; }
+      }
+      if(!hit || !hit.pick){
+        row.status = "only-2b";
+        if(cr){
+          row.why = pre + "no Debit Note / Purchase Return for this note is in the synced books" + (tax2b ? "; ITC of " + g2bInr(tax2b) + " has to be reversed" : "");
+          rep.itc_to_reverse += tax2b;
+        } else {
+          row.why = pre + "no voucher for this note is in the synced books" + (tax2b ? "; ITC of " + g2bInr(tax2b) + " is waiting to be booked" : "");
           if(row.itc === "N") row.why += " (2B marks it not eligible for ITC)";
           rep.itc_not_booked += tax2b;
         }
@@ -8929,7 +9001,7 @@ function g2bMatch(doc, vouchers, places){
     "The supplier's bill number is read from the purchase voucher's Reference field; where it is blank the voucher number is used.",
     "A party's GSTIN comes from its ledger in Tally when Tally sent it; otherwise the GSTIN shown is the one in 2B.",
     "GST in the books is added up from the purchase's CGST, SGST/UTGST, IGST and Cess lines. Where a purchase has no such line the row says so instead of showing a zero.",
-    "B2B bills, amended bills (B2BA) and credit/debit notes (CDNR) are compared. A supplier's credit note is matched to your Debit Note / Purchase Return voucher; a supplier's debit note to a Debit Note, Credit Note or Purchase voucher." + (doc.cdnra ? " Amended credit/debit notes (" + doc.cdnra + " in this file) are not compared in this version." : ""),
+    "B2B bills, amended bills (B2BA) and credit/debit notes (CDNR) are compared. A supplier's credit note is matched to your Debit Note / Purchase Return voucher; a supplier's debit note to a Debit Note, Credit Note or Purchase voucher." + (doc.cdnra_n ? " Amended credit/debit notes (CDNRA, " + doc.cdnra_n + " in this file) are matched to their original note number; where the original is also in the file the money is counted once." : ""),
     "Nothing is written into Tally, and the file you chose is read on this device only."
   ];
   return rep;
@@ -8963,6 +9035,7 @@ function g2bPhoneHTML(){
     + '<div class="plrow"><span>ITC in 2B not booked</span><b>' + esc(g2bInr(r.itc_not_booked)) + '</b></div>'
     + (r.return_amended ? '<div class="plrow"><span>Amended bills in 2B</span><b>' + r.return_amended + '</b></div>' : '')
     + (r.return_notes ? '<div class="plrow"><span>Credit/debit notes in 2B</span><b>' + r.return_notes + '</b></div>' : '')
+    + (r.return_amended_notes ? '<div class="plrow"><span>Amended credit/debit notes in 2B</span><b>' + r.return_amended_notes + '</b></div>' : '')
     + (r.itc_to_reverse ? '<div class="plrow"><span>ITC to reverse (supplier credit notes not booked)</span><b style="color:#7a1220">' + esc(g2bInr(r.itc_to_reverse)) + '</b></div>' : '')
     + '</div>';
   (r.rows || []).forEach(function(x){
@@ -15842,7 +15915,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.430</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.431</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.

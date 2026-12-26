@@ -71,3 +71,9 @@ The last row counts an item at or below its level: 100.00 <= 150 and 40.00 <= 50
 Setting Sample Item A's level to 50 leaves it above (100 > 50) and the row must say 1 item. The
 quantities come from Tally's stock summary; a quantity the app cannot read as a number must be
 named as not counted, never guessed.
+
+## GSTR-2B amended credit/debit notes (1.431)
+
+| File | Expected |
+| --- | --- |
+| `gstr2b-sample-cdnra.json` against the demo books (April 2026) | 0 B2B bills in 2B, 2 amended credit/debit notes in 2B, 0 matched, 2 need a look. ITC to reverse 1,800.00: the amended credit note CN-1A (amends CN-1 of 2026-04-10, total 11,800.00, GST 1,800.00) has no Debit Note / Purchase Return in the demo books. ITC in 2B not booked 360.00: the amended debit note DN-1A (amends DN-1 of 2026-04-12, total 2,360.00, GST 360.00) has no voucher in the demo books. Both rows say the original note is not in this file, so only the amended note was compared. The one April purchase (PUR/001, 1,21,000.00) is listed as in the books, not in 2B, with no ITC at risk because Tally sent no GST line on it. Nothing is written to Tally and no total changes |
