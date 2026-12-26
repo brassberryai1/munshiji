@@ -8024,7 +8024,9 @@ function alInterest(parties, ratePct, todayIso, creditDays){
       if(!(amt > 0.5)) return;
       var due = alDayNum(b.due), basis = "Tally's due date";
       if(due == null){
-        var billDay = alDayNum(b.iso);
+        /* 1.427: sync ke bill row me "iso" nahi hota - sirf Tally ki apni
+           tareekh ("01-Oct-2026"). Isi se credit days ginte hain. */
+        var billDay = alDayNum(b.iso || b.date);
         if(billDay != null && cd > 0){ due = billDay + cd; basis = "bill date + " + cd + " days"; }
       }
       if(due == null){ out.noDue++; return; }
@@ -8048,12 +8050,12 @@ function alLateDays(dueNum, todayNum){
 function alInterestText(r){
   if(!r || !(r.rate > 0)) return "No rate set, so no interest is worked out. Set a rate to see it.";
   if(!r.n){
-    return "No bill is past its due date" + (r.noDue ? "; " + r.noDue + " bill" + (r.noDue === 1 ? "" : "s") + " has no due date or credit days, so no interest can be worked out." : ".");
+    return "No bill is past its due date" + (r.noDue ? "; " + r.noDue + " bill" + (r.noDue === 1 ? " has" : "s have") + " no due date or credit days, so no interest can be worked out." : ".");
   }
   var top = r.rows.slice(0, 2).map(function(x){ return x.party + " " + x.no + " (" + x.late + "d late, " + lmAmt(x.interest) + ")"; }).join(", ");
   return r.n + " bill" + (r.n === 1 ? "" : "s") + " late, interest " + lmAmt(r.total) + " at " + r.rate + "% a year: " + top
     + (r.rows.length > 2 ? " +" + (r.rows.length - 2) + " more" : "")
-    + (r.noDue ? ". " + r.noDue + " bill" + (r.noDue === 1 ? "" : "s") + " has no due date, not counted." : ".")
+    + (r.noDue ? ". " + r.noDue + " bill" + (r.noDue === 1 ? " has" : "s have") + " no due date, not counted." : ".")
     + " Interest is shown only - it is not added to any total.";
 }
 /* Reorder level: level wo khud har item par set karta hai (key

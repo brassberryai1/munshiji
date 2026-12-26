@@ -54,6 +54,9 @@ out.emptyText = alMsmeText(ms0) + " | " + alInterestText(it0) + " | " + alReorde
 var it1 = alInterest([{name:"X", bills:[{no:"B1", date:"01-Oct-2026", iso:"2026-10-01", due:"", days:86, amt:100000}]}], 12, "2026-12-26", 0);
 out.noDue = [it1.n, it1.noDue, alInterestText(it1)].join(" / ");
 out.late = [alLateDays(20260131, 20260301), alLateDays(20261226, 20261226), alLateDays(20261231, 20260101)].join(",");
+/* 6. sync ke asli bill row me "iso" nahi hota - sirf date "01-Oct-2026" */
+var it2 = alInterest([{name:"Y", bills:[{no:"B2", date:"01-Oct-2026", due:"", days:86, amt:100000}]}], 12, "2026-12-26", 30);
+out.noIso = [it2.n, it2.rows.length ? it2.rows[0].late : 0, it2.rows.length ? it2.rows[0].basis : "", it2.rows.length ? it2.rows[0].interest.toFixed(2) : ""].join(" / ");
 process.stdout.write(JSON.stringify(out));
 `
 
@@ -133,6 +136,9 @@ func TestNewAlertsSameOnPCAndPhone(t *testing.T) {
 			t.Errorf("%s noDue: %q", name, got["noDue"])
 		}
 		// 31-Jan se 01-Mar = 29 din (2026 non-leap), same din = 0, ulta = -364
+		if got["noIso"] != "1 / 56 / bill date + 30 days / 1841.10" {
+			t.Errorf("%s noIso: %q", name, got["noIso"])
+		}
 		if got["late"] != "29,0,-364" {
 			t.Errorf("%s late: %q", name, got["late"])
 		}
