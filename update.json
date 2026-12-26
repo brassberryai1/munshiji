@@ -1,8 +1,8 @@
 {
- "version": "1.457",
+ "version": "1.458",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.457/Munshi-1.457.exe",
- "sha256": "23b3b7ea89cf6215f16862ad91aff31311ee701e6ee8f8438a609d64350582e9",
- "size": 15131648,
- "notes": "1.457: one fix only. In dark themes the selected button of the Bill wise / Party wise / Month wise row had light text on the light accent and was hard to read; it now takes the theme's dark page colour, so the chosen tab is clear on every dark theme. Nothing else changed: no figures, no totals, no vouchers."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.458/Munshi-1.458.exe",
+ "sha256": "c2e244dcfb2fba5fcdeac6136ce1e98a638309cdbb34c536c3883a058c5dfd6d",
+ "size": 15143936,
+ "notes": "1.458: transporter report aur bars. (1) City-wise report me har transporter ka naam apne shehar ke neeche thoda andar se chhapta hai, taaki naam uske shehar ka lage; naam ka column chhota nahi kiya - ye jagah column ki left padding me se li gayi hai. (2) City-wise report 167 transporters ke liye 4 page, GSTIN aur contact ek-ek line par. (3) Saadi list (plain Transporters) me Note column nahi hai. (4) Phone par bhi ab mahine wale bars - Sales aur Purchases, aur bar par ungli rakhne par sirf wahi bar gehra hota hai (PC par bhi wahi ek niyam). Koi figure, total ya voucher nahi badla."
 }

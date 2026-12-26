@@ -1854,10 +1854,15 @@ table.mini td{padding:8px 8px;border-bottom:1px solid var(--line2)}
 .dbars .dbar{flex:1 1 0;min-width:0;display:block;border-radius:3px;cursor:pointer;
   background:var(--acc2,var(--acc));opacity:.55;transition:opacity .16s ease,filter .16s ease}
 .dbars .dbar.on{background:var(--acc);opacity:1}
-.dbars .dbar:hover{opacity:1;filter:brightness(1.06)}
+/* 1.458: hover par sirf rang gehra hota hai (ek hi niyam neeche); yahan
+   purana halka (brightness 1.06) filter hata diya - warna wo naye niyam ko
+   dabaa deta tha kyunki iski specificity zyada hai. */
+.dbars .dbar:hover{opacity:1}
 #tab-dashboard .dchart.dmini .dbars{height:56px}
-.dcard .dchart svg:hover .dbar{opacity:.55}
-.dcard .dchart svg .dbar:hover{opacity:1;fill:url(#bgr2);transform:scale(1.06,1.08);filter:drop-shadow(0 2px 4px rgba(31,60,147,.35))}
+/* 1.458: svg bars par bhi wahi niyam - chart par mouse aane se saare bars
+   halke nahi hote, aur hovered bar ka rang (hue) badalta nahi, sirf gehra
+   hota hai. Size/scale bhi nahi badalta. */
+.dcard .dchart svg .dbar:hover,.dcard .dchart svg .dbar:active{opacity:1;filter:brightness(.78) saturate(1.05)}
 .dcard .dseg{cursor:pointer;transition:stroke-width .16s ease,opacity .16s ease}
 /* 1.401: line chart par har mahine ka hover-bar aur cursor ke saath amount */
 .dcard .dhov rect{fill:transparent;transition:fill .12s ease}
@@ -18605,12 +18610,16 @@ html[data-warm][data-mode] #railNav#railNav button[data-tab] *,html[data-warm][d
    tha aur andar ka akshar apne purane rang par rehta tha. */
 /* kuch themes me --band hota hi nahi; tab theme ka apna gehra akshar rang
    (--txt) hi card ka rang ban jaata hai, taaki hover har theme par gehra ho. */
-.tile:hover,.dcard:hover,.dgrid .card:hover,#tab-dashboard .card:hover{background:var(--band,var(--txt))!important;border-color:var(--band,var(--txt))!important;color:var(--band-txt,#fff)!important}
-.tile:hover *,.dcard:hover *,.dgrid .card:hover *,#tab-dashboard .card:hover *{color:var(--band-txt,#fff)!important}
-.tile:hover svg text,.dcard:hover svg text{fill:var(--band-txt)!important}
-.tile:hover .dbar,.dcard:hover .dbar{opacity:.95}
-/* hover par chart ke bars apna rang rakhte hain - sirf akshar safed hote hain. */
-.dcard:hover .dbars .dbar{background:linear-gradient(180deg,#B9C7EA,#7E97D6)!important}
+/* 1.458 (owner, 26 Dec 2026: "Jaha mouse ha who dark tone hoga same colour ka
+   baki box me kuch nahi hoga"): poore card ka hover hata diya gaya. Sirf wahi
+   bar gehra hota hai jispar mouse hai - apne hi rang ka ek step gehra, wahi
+   rang (hue) - aur card ka rang, rakam, label, baaki bars, border, kuch nahi
+   badalta. Mouse hatne par bar wapas apne rang par. Sirf hover, isliye phone
+   par koi asar nahi. */
+/* 1.458 ("Sab ke liye"): ek hi niyam har bar chart par - dashboard ke cards,
+   report ke mahine wale bars, aur jahan bhi .dbar hai. Sirf bar gehra hota
+   hai; card, rakam aur label jaise the wahi rehte hain. */
+.dbar:hover,.dbar:active{filter:brightness(.78) saturate(1.05)}
 </style>
 <style id="noShrink">
 /* Screen apne aap chhoti nahi hoti; lambi screen scroll hoti hai. */
@@ -19586,17 +19595,6 @@ html[data-munim-theme]:not([data-munim-theme="classic"]) .wrap,html[data-munim-t
 html[data-munim-theme]:not([data-munim-theme="classic"]) .dcard,html[data-munim-theme]:not([data-munim-theme="classic"]) .card,html[data-munim-theme]:not([data-munim-theme="classic"]) .railcard,html[data-munim-theme]:not([data-munim-theme="classic"]) .accrow,html[data-munim-theme]:not([data-munim-theme="classic"]) .kc,html[data-munim-theme]:not([data-munim-theme="classic"]) .tile,html[data-munim-theme]:not([data-munim-theme="classic"]) .srchbar,html[data-munim-theme]:not([data-munim-theme="classic"]) select,html[data-munim-theme]:not([data-munim-theme="classic"]) input,html[data-munim-theme]:not([data-munim-theme="classic"]) #cmdBox{background:var(--mj-card)!important;color:var(--mj-text)!important;border-color:var(--mj-border)!important;box-shadow:var(--mj-shadow)!important}
 html[data-munim-theme]:not([data-munim-theme="classic"]) .rail#rail,html[data-munim-theme]:not([data-munim-theme="classic"]) .rail{background:var(--mj-surface)!important;border-color:var(--mj-border)!important}
 html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid h1,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid h2,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid h3,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid td,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid th,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid label,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .dcard *,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .card *:not(.btn),html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .railcard *:not(.btn),html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .accrow *:not(.btn),html[data-munim-theme]:not([data-munim-theme="classic"]) .rail .rnav button,html[data-munim-theme]:not([data-munim-theme="classic"]) .rail .rnav button *,html[data-munim-theme]:not([data-munim-theme="classic"]) .rail .rfoot *:not(#railExit):not(.btn){color:var(--mj-text)!important;-webkit-text-fill-color:var(--mj-text)!important}
-/* 1.456 (owner, 26 Dec 2026: "mouse jaye to us ka data and colour dark same
-   colour dark ho"): theme wale rang `!important` se aate hain, isliye hover
-   bhi utni hi taakat se likha gaya hai - poora card theme ke gehere akshar
-   rang par chala jaata hai aur uske andar ka har akshar theme ke page rang
-   par, yaani ek hi gehra card aur usme saaf padhne wala data. */
-html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .dcard:hover,
-html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .tile:hover,
-html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .card:hover{background:var(--mj-text)!important;border-color:var(--mj-text)!important;color:var(--mj-bg)!important}
-html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .dcard:hover *,
-html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .tile:hover *,
-html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .card:hover *{color:var(--mj-bg)!important;-webkit-text-fill-color:var(--mj-bg)!important}
 /* 1.456: dark themes me accent khud halka hota hai, isliye chune hue switch
    ka akshar theme ke page rang (gehra) me jaata hai - safed par safed nahi. */
 html[data-mode="dark"][data-munim-theme] .pagegrid .mdswitch button.on,
