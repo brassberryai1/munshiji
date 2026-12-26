@@ -1304,6 +1304,9 @@ func writePhoneEntry(e phoneEntry, how string) writeOutcome {
 			}
 			rec.At = nowStamp()
 			led.Entries[i] = rec
+			if err := saveWriteLedger(led); err != nil {
+				return writeOutcome{Unknown: true, Message: "Outcome unknown. Check this entry in Tally's Day Book before trying again."}
+			}
 			/* 1.346: likhne ka natija phone tak wapas. Phone apni entry ke
 			   document me hi dekhta hai - status "written" aur voucher ka
 			   number. Bina iske phone hamesha "Pending" dikhata rehta hai. */
@@ -1311,9 +1314,6 @@ func writePhoneEntry(e phoneEntry, how string) writeOutcome {
 				fbPushEntryState(e.CloudDoc, map[string]string{
 					"status": "written", "written_voucher": rec.VoucherNo, "written_at": rec.At,
 				})
-			}
-			if err := saveWriteLedger(led); err != nil {
-				return writeOutcome{Unknown: true, Message: "Outcome unknown. Check this entry in Tally's Day Book before trying again."}
 			}
 			return writeOutcome{OK: true, VoucherNo: rec.VoucherNo, Message: "Written into Tally" + atVoucher(rec.VoucherNo) + ", checked in the Day Book."}
 		}
@@ -1353,6 +1353,9 @@ func writePhoneEntry(e phoneEntry, how string) writeOutcome {
 		}
 		rec.At = nowStamp()
 		led.Entries[i] = rec
+		if err := saveWriteLedger(led); err != nil {
+			return writeOutcome{Unknown: true, Message: "Outcome unknown. Check this entry in Tally's Day Book before trying again."}
+		}
 		// 1.383: Raasta B ka natija bhi phone tak. Pehle sirf Raasta A push
 		// karta tha, isliye Day Book se settle hui entry phone par hamesha
 		// "Pending" dikhti rehti thi.
@@ -1360,9 +1363,6 @@ func writePhoneEntry(e phoneEntry, how string) writeOutcome {
 			fbPushEntryState(e.CloudDoc, map[string]string{
 				"status": "written", "written_voucher": rec.VoucherNo, "written_at": rec.At,
 			})
-		}
-		if err := saveWriteLedger(led); err != nil {
-			return writeOutcome{Unknown: true, Message: "Outcome unknown. Check this entry in Tally's Day Book before trying again."}
 		}
 		return writeOutcome{OK: true, VoucherNo: dno, Message: "Written into Tally" + atVoucher(dno) + ", checked in the Day Book."}
 	case "absent":
