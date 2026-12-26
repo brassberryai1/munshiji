@@ -1,8 +1,8 @@
 {
- "version": "1.450",
+ "version": "1.451",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.450/Munshi-1.450.exe",
- "sha256": "80cf5030e11f05d05fecf12ca8d832543e2e6e7dd29edeeda92c7ea3b164cd28",
- "size": 15081472,
- "notes": "1.450: the pair code now hands out the phone's key once, as his list asks. After that code has been used, the PC refuses a second key request with a plain reason instead of a bare error, and the phone shows it on the Phone entries screen: \"This code has already been used once. Press New code on the PC (Settings > Phone and cloud) and type the new code here.\" A new \"New code\" button on the PC makes a fresh 12-character code and opens the one-time hand-out again - press it once after a logout on the phone or when pairing another phone. Until the key arrives, the phone says \"Code saved - the key has not come yet\" instead of claiming it is paired. The old URL form of the code still works for a phone page that has not refreshed, so nobody gets locked out mid-update."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.451/Munshi-1.451.exe",
+ "sha256": "0eb5d351796590f854133b4f55232a4cb7477f7964680cef880beaafc486dbb5",
+ "size": 15081984,
+ "notes": "1.451: the Drive helper no longer hands out its insides. It used to expose its internal state and API on the page, which meant any script on the page could reach the Google token and the folder id. Now only the calls the page actually uses are public (sign in, status, upload, read the snapshot, forget), and a new forget() clears the token and the folder id from the phone. The Drive permission itself is unchanged in this build - which scope to use is the owner's call, because reading the PC's snapshot needs more than the file-only permission while that file is put there by Drive for Desktop."
 }

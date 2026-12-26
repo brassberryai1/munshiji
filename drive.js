@@ -166,10 +166,21 @@
     return { text: await r.text(), name: f.name, modified: f.modifiedTime || "" };
   }
 
+  /* 1.451: page se "Forget" - token aur folder id phone se hata do. Client id
+     rehta hai, warna dobara connect karne ke liye wo phir se daalna padta. */
+  function forget() {
+    st.token = ""; st.exp = 0; st.folderId = ""; st.msg = "not connected"; st.lastErr = "";
+    ls(LS_TOKEN, null); ls(LS_FOLDER, null);
+  }
+
+  /* 1.451 (owner's list, item 6): pehle yahan _state aur _api bhi bahar diye
+     jaate the - yaani page par koi bhi script token aur folder id tak pahunch
+     sakti thi. Ab sirf wahi cheezein bahar hain jo page asal me use karta hai;
+     token, folder id aur andar ka API bahar nahi jaate. */
   root.MunshiDrive = {
     setClientId: setClientId, clientId: clientId, connect: connect,
     connected: connected, status: status, upload: upload, ensureFolder: ensureFolder,
     findSnapshot: findSnapshot, readSnapshot: readSnapshot,
-    _state: st, _api: api
+    forget: forget
   };
 })(typeof self !== "undefined" ? self : this);
