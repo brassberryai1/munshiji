@@ -18988,7 +18988,82 @@ html[data-munim-theme]:not([data-munim-theme="classic"]) .lmparty .lmplbl,html[d
 html[data-munim-theme]:not([data-munim-theme="classic"]) .lmparty .lmpval{color:var(--mj-text)!important;-webkit-text-fill-color:var(--mj-text)!important}
 html[data-munim-theme]:not([data-munim-theme="classic"]) .lmparty .lmsrc,html[data-munim-theme]:not([data-munim-theme="classic"]) .lmparty .lmnone{color:var(--mj-muted)!important;-webkit-text-fill-color:var(--mj-muted)!important}
 html[data-munim-theme]:not([data-munim-theme="classic"]) .vlastb{background:color-mix(in srgb,var(--mj-accent) 10%,var(--mj-card));border-color:color-mix(in srgb,var(--mj-accent) 30%,var(--mj-border));color:var(--mj-accent-2)}
+/* 1.455: colour themes on the phone (owner, 26 Dec 2026: "mobile me only last
+   two work karti hai, font nahi dikhte, upar wale icon bilkul nahi").
+   Cause: the colours sat on top of whatever layout theme the phone had (Folio,
+   Warm, Light...), and those layouts paint their own cards, header buttons and
+   text. A light colour on a dark layout (or the other way) hid the text and
+   left the header icons white-on-white. Now a colour theme always runs on the
+   matching base: light colours on Warm Paper, dark colours on Navy Executive
+   (same tile/donut/ring layout), and the parts that layout paints by hand
+   take the theme's own colours. Classic gives the phone back its own layout. */
+html[data-munim-theme]:not([data-munim-theme="classic"]) body{background:var(--mj-bg)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) body .at-bg i{opacity:.30!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) body .at-bg .b1, html[data-munim-theme]:not([data-munim-theme="classic"]) body .at-bg .b4{background:radial-gradient(circle at 35% 30%,var(--mj-accent),transparent 70%)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) body .at-bg .b2, html[data-munim-theme]:not([data-munim-theme="classic"]) body .at-bg .b3, html[data-munim-theme]:not([data-munim-theme="classic"]) body .at-bg .b5{background:radial-gradient(circle at 35% 30%,var(--mj-accent-2),transparent 70%)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) body header .ph-ib, html[data-munim-theme]:not([data-munim-theme="classic"]) body header button, html[data-munim-theme]:not([data-munim-theme="classic"]) body header .back{background:color-mix(in srgb,var(--mj-accent) 16%,var(--mj-card))!important;color:var(--mj-text)!important;-webkit-text-fill-color:var(--mj-text)!important;border:1px solid var(--mj-border)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) body header .ph-ib svg, html[data-munim-theme]:not([data-munim-theme="classic"]) body header button svg{stroke:var(--mj-text)!important;color:var(--mj-text)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) body header .sub, html[data-munim-theme]:not([data-munim-theme="classic"]) body header .sync{color:var(--mj-muted)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) body .blk, html[data-munim-theme]:not([data-munim-theme="classic"]) body .glass, html[data-munim-theme]:not([data-munim-theme="classic"]) body .tile, html[data-munim-theme]:not([data-munim-theme="classic"]) body .h172card, html[data-munim-theme]:not([data-munim-theme="classic"]) body .share, html[data-munim-theme]:not([data-munim-theme="classic"]) body .instcard, html[data-munim-theme]:not([data-munim-theme="classic"]) body .ref-card, html[data-munim-theme]:not([data-munim-theme="classic"]) body .prof-card, html[data-munim-theme]:not([data-munim-theme="classic"]) body .at-card, html[data-munim-theme]:not([data-munim-theme="classic"]) body .at-tile{background:var(--mj-card)!important;border-color:var(--mj-border)!important;color:var(--mj-text)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) body .seg2{background:var(--mj-surface)!important;border-color:var(--mj-border)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) body .seg2 button{color:var(--mj-muted)!important;background:transparent!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) body .seg2 button.on{background:var(--mj-card)!important;color:var(--mj-accent)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) body #tabbar.dock .ind{background:var(--mj-accent)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) body .at-ring{background:conic-gradient(var(--mj-accent) calc(var(--p,0)*1%), var(--mj-border) 0)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) body input.input, html[data-munim-theme]:not([data-munim-theme="classic"]) body .input, html[data-munim-theme]:not([data-munim-theme="classic"]) body .lgsearch{background:var(--mj-surface)!important;color:var(--mj-text)!important;border-color:var(--mj-border)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) body input.input::placeholder, html[data-munim-theme]:not([data-munim-theme="classic"]) body .input::placeholder{color:var(--mj-muted)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) body .ph-sheet .sh-head{background:var(--mj-accent)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) body .ph-sheet .sh-body{background:var(--mj-card)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) body .ph-sheet .sh-row{color:var(--mj-text)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) body .ph-sheet .sh-row svg{stroke:var(--mj-muted)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) body .ph-sheet .sh-row .ch{color:var(--mj-muted)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) body .ref-list .rn, html[data-munim-theme]:not([data-munim-theme="classic"]) body .xr-head, html[data-munim-theme]:not([data-munim-theme="classic"]) body .bmain b, html[data-munim-theme]:not([data-munim-theme="classic"]) body .bamt, html[data-munim-theme]:not([data-munim-theme="classic"]) body .billshead{color:var(--mj-text)!important}
 </style>
+<script>
+// 1.455: a colour theme runs on the base layout that matches it (light colours
+// on Warm Paper, dark colours on Navy Executive). The phone's own saved layout
+// (munshiji_theme) is never overwritten: picking Classic puts it back. The
+// page's THEMES/applyTheme live inside its own script scope, so the layout
+// ids are listed here and body is watched in case the page re-applies its own.
+(function(){
+  var LAYOUTS = ["th-graphite","th-emerald","th-light","th-dark","th-tally","th-paper","th-warm","th-navy","th-folio"];
+  var busy = false;
+  function want(){
+    var h = document.documentElement;
+    var mj = h.getAttribute("data-munim-theme") || "classic";
+    if(mj === "classic") return "";
+    return h.getAttribute("data-munim-dark") === "1" ? "th-navy" : "th-warm";
+  }
+  function savedLayout(){
+    var v = ""; try{ v = localStorage.getItem("munshiji_theme") || ""; }catch(e){}
+    return LAYOUTS.indexOf(v) >= 0 ? v : "th-navy";
+  }
+  function sync(){
+    var b = document.body; if(!b || busy) return;
+    busy = true;
+    try{
+      var base = want();
+      if(base){
+        LAYOUTS.forEach(function(x){ if(x !== base && b.classList.contains(x)) b.classList.remove(x); });
+        if(!b.classList.contains(base)) b.classList.add(base);
+        if(!b.classList.contains("mj-on")) b.classList.add("mj-on");
+      } else if(b.classList.contains("mj-on")){
+        b.classList.remove("mj-on");
+        LAYOUTS.forEach(function(x){ b.classList.remove(x); });
+        var id = savedLayout();
+        b.classList.add(id);
+        if(id === "th-graphite" || id === "th-emerald" || id === "th-folio") b.classList.add("th-warm");
+      }
+    } finally { busy = false; }
+  }
+  try{
+    var mo = new MutationObserver(sync);
+    mo.observe(document.documentElement, {attributes:true, attributeFilter:["data-munim-theme","data-munim-dark"]});
+    if(document.body) mo.observe(document.body, {attributes:true, attributeFilter:["class"]});
+  }catch(e){}
+  sync();
+})();
+</script>
 <script>
 // 1.404: Privacy blur (phone). Same as the PC eye button: rakam ke text ko
 // <span class="pvamt"> me lapet-te hain (sirf jab blur chalu ho), baaki number

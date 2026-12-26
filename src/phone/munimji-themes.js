@@ -7,12 +7,12 @@
   const STORAGE_KEY = 'munimji_ui_theme_v1';
   const THEMES = [
     { id: 'classic',       label: 'Classic (Old Theme)', dot: '#64748b' },
-    { id: 'soft-day',      label: 'Ivory & Terracotta',  dot: '#c26d4a' },
-    { id: 'slate-teal',    label: 'Slate Teal & Sand',   dot: '#1d5c63' },
-    { id: 'forest-clay',   label: 'Forest & Clay',       dot: '#2e5a44' },
-    { id: 'daylight-pro',  label: 'Daylight Pro',        dot: '#1e3a5f' },
-    { id: 'abyssal-teal',  label: 'Abyssal Teal (3D)',   dot: '#14b8a6' },
-    { id: 'cyber-jade',    label: 'Cyber-Jade Glass',    dot: '#10b981' }
+    { id: 'soft-day',      label: 'Ivory & Terracotta',  dot: '#c2552d', dark: false },
+    { id: 'slate-teal',    label: 'Slate Teal & Sand',   dot: '#0f7480', dark: false },
+    { id: 'forest-clay',   label: 'Forest & Clay',       dot: '#2f7a4b', dark: false },
+    { id: 'daylight-pro',  label: 'Daylight Pro',        dot: '#2357d9', dark: false },
+    { id: 'abyssal-teal',  label: 'Abyssal Teal (3D)',   dot: '#2dd4bf', dark: true },
+    { id: 'cyber-jade',    label: 'Cyber-Jade Glass',    dot: '#c084fc', dark: true }
   ];
 
   // Shared 7-Section Systematic Menu Map (for PC & Mobile alignment)
@@ -29,6 +29,9 @@
   function applyTheme(themeId) {
     const valid = THEMES.some(t => t.id === themeId) ? themeId : 'classic';
     document.documentElement.setAttribute('data-munim-theme', valid);
+    // 1.455: the phone reads this to pick a light or dark base layout.
+    const meta = THEMES.find(t => t.id === valid);
+    document.documentElement.setAttribute('data-munim-dark', meta && meta.dark ? '1' : '0');
     try { localStorage.setItem(STORAGE_KEY, valid); } catch (e) {}
     document.querySelectorAll('.mj-theme-opt').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.themeId === valid);

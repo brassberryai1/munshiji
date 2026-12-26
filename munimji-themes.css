@@ -19,87 +19,94 @@
   --mj-radius: 10px;
 }
 
-/* 1. Ivory & Terracotta (Soft Day) */
+/* 1.455: every theme now has its own page, card and accent colour, so no two
+   look alike (owner, 26 Dec 2026: "upar wali me bhaut difference nahi hai").
+   Cards are solid colours: a gradient in --mj-card cannot be used as a
+   background-color, and on the phone that left text on an empty card.
+   munimji-themes.js sets data-munim-dark so the phone picks a light or
+   dark base layout under the colours. */
+
+/* 1. Ivory & Terracotta - warm cream page, terracotta accent */
 [data-munim-theme="soft-day"] {
-  --mj-bg: #f7f3ee;
-  --mj-surface: #fdfaf6;
-  --mj-card: #ffffff;
-  --mj-text: #2c2420;
-  --mj-muted: #7a6b61;
-  --mj-accent: #c26d4a;
-  --mj-accent-2: #8c5a44;
-  --mj-border: #e7ddd2;
-  --mj-shadow: 0 10px 26px rgba(44, 36, 32, 0.08), inset 0 1px 0 rgba(255,255,255,0.9);
+  --mj-bg: #f3e4d4;
+  --mj-surface: #f9ede0;
+  --mj-card: #fff8f0;
+  --mj-text: #3a2418;
+  --mj-muted: #85634d;
+  --mj-accent: #c2552d;
+  --mj-accent-2: #8c3f21;
+  --mj-border: #e6cdb6;
+  --mj-shadow: 0 10px 26px rgba(90, 50, 25, 0.12);
   --mj-radius: 18px;
 }
 
-/* 2. Slate Teal & Sand */
+/* 2. Slate Teal & Sand - cool teal page, sand second colour */
 [data-munim-theme="slate-teal"] {
-  --mj-bg: #f1f4f4;
-  --mj-surface: #f8faf9;
-  --mj-card: #ffffff;
-  --mj-text: #14363d;
-  --mj-muted: #526e73;
-  --mj-accent: #1d5c63;
-  --mj-accent-2: #d4a373;
-  --mj-border: #d7e2e3;
-  --mj-shadow: 0 10px 28px rgba(20, 54, 61, 0.09);
+  --mj-bg: #d6e8ea;
+  --mj-surface: #e8f3f4;
+  --mj-card: #f6fbfb;
+  --mj-text: #0e3940;
+  --mj-muted: #4a6e74;
+  --mj-accent: #0f7480;
+  --mj-accent-2: #b97a3e;
+  --mj-border: #bcd6d9;
+  --mj-shadow: 0 10px 28px rgba(14, 57, 64, 0.12);
   --mj-radius: 14px;
 }
 
-/* 3. Forest & Clay */
+/* 3. Forest & Clay - sage green page, clay second colour */
 [data-munim-theme="forest-clay"] {
-  --mj-bg: #eef2ee;
-  --mj-surface: #f6f8f5;
-  --mj-card: #ffffff;
-  --mj-text: #1c2e24;
-  --mj-muted: #566b5e;
-  --mj-accent: #2e5a44;
-  --mj-accent-2: #a46446;
-  --mj-border: #d4dfd5;
-  --mj-shadow: 0 12px 30px rgba(28, 46, 36, 0.10);
+  --mj-bg: #dbe7d8;
+  --mj-surface: #ebf3e9;
+  --mj-card: #f7fbf5;
+  --mj-text: #1a3324;
+  --mj-muted: #52705c;
+  --mj-accent: #2f7a4b;
+  --mj-accent-2: #a4583a;
+  --mj-border: #c2d7c0;
+  --mj-shadow: 0 12px 30px rgba(26, 51, 36, 0.12);
   --mj-radius: 16px;
 }
 
-/* 4. Daylight Pro */
+/* 4. Daylight Pro - clear blue page, royal blue accent */
 [data-munim-theme="daylight-pro"] {
-  --mj-bg: #f3f4f6;
-  --mj-surface: #ffffff;
+  --mj-bg: #dde8fa;
+  --mj-surface: #ecf2fd;
   --mj-card: #ffffff;
-  --mj-text: #0f172a;
-  --mj-muted: #475569;
-  --mj-accent: #1e3a5f;
-  --mj-accent-2: #0f766e;
-  --mj-border: rgba(15, 23, 42, 0.10);
-  --mj-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+  --mj-text: #0b1f44;
+  --mj-muted: #485c7e;
+  --mj-accent: #2357d9;
+  --mj-accent-2: #0b8fd1;
+  --mj-border: #c6d6f1;
+  --mj-shadow: 0 10px 28px rgba(11, 31, 68, 0.12);
   --mj-radius: 14px;
 }
 
-/* 5. Abyssal Teal (3D Dark Cockpit) */
+/* 5. Abyssal Teal - deep teal-black, aqua accent */
 [data-munim-theme="abyssal-teal"] {
-  --mj-bg: #05090a;
-  --mj-surface: #0b1416;
-  --mj-card: linear-gradient(145deg, rgba(16, 30, 34, 0.92), rgba(8, 16, 19, 0.96));
-  --mj-text: #ecfeff;
-  --mj-muted: #7dd3fc;
-  --mj-accent: #14b8a6;
+  --mj-bg: #031417;
+  --mj-surface: #082328;
+  --mj-card: #0c2c32;
+  --mj-text: #e6fffb;
+  --mj-muted: #8fc9c2;
+  --mj-accent: #2dd4bf;
   --mj-accent-2: #22d3ee;
-  --mj-border: rgba(45, 212, 191, 0.22);
-  --mj-shadow: 0 18px 42px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(45,212,191,0.18);
+  --mj-border: rgba(45, 212, 191, 0.26);
+  --mj-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
   --mj-radius: 18px;
 }
 
-/* 6. Cyber-Jade Glass (3D Frosted Dark) */
+/* 6. Cyber-Jade Glass - deep indigo, jade and violet */
 [data-munim-theme="cyber-jade"] {
-  --mj-bg: #060913;
-  --mj-surface: rgba(15, 23, 42, 0.65);
-  --mj-card: rgba(17, 25, 46, 0.72);
-  --mj-text: #f8fafc;
-  --mj-muted: #94a3b8;
-  --mj-accent: #10b981;
-  --mj-accent-2: #a855f7;
-  --mj-border: rgba(52, 211, 153, 0.24);
-  --mj-shadow: 0 18px 45px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255,255,255,0.08);
+  --mj-bg: #0b0a1d;
+  --mj-surface: #16132f;
+  --mj-card: #1c1839;
+  --mj-text: #f5f3ff;
+  --mj-muted: #aaa4cb;
+  --mj-accent: #34d399;
+  --mj-accent-2: #c084fc;
+  --mj-border: rgba(192, 132, 252, 0.28);
+  --mj-shadow: 0 18px 45px rgba(0, 0, 0, 0.5);
   --mj-radius: 18px;
 }
 
