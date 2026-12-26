@@ -8,7 +8,7 @@ The full standard is `docs/FLAWLESS-REPO-WORKFLOW.md`; coding behaviour is in
 
 ## 0. Start and end of every session (owner's rule, 25 Dec 2026)
 
-- **First, before any code:** read `docs/PENDING.md` and the newest open GitHub issue titled "Pending after ...".
+- **First, before any code:** read `docs/HANDOFF-GUIDE.md` (how to do each pending item and the 4-pass check), then `docs/PENDING.md` and the newest open GitHub issue titled "Pending after ...".
   Tell the owner, in short, what was done last time and what is next, then **ask which item to do**. Do not start on your own.
 - Items under "Needs a decision" wait for the owner's answer. Items under "Older ideas" were not re-checked: look at the code first.
 - Watch your session / token limit. At about 90% stop starting new edits; commit only working code (tests pass), push,
