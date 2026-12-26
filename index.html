@@ -1054,7 +1054,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.425 -->
+<!-- BUILD:1.426 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1430,7 +1430,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.425";                       // is page ka apna build
+var BUILD = "1.426";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -8865,10 +8865,17 @@ function openOutstandingParty(name){
     } else {
       h += '<div class="glass"><div class="note">Tally sent no open bill for this party in this sync. Its balance is still Tally\'s own - open the ledger to see it.</div></div>';
     }
-    h += '<div style="padding:12px 2px"><button class="btn primary" id="openFullLedger">Open the full ledger</button></div>';
+    /* 1.426: party ka statement - ledger + khule bill ek PDF me, phone se
+       seedha WhatsApp (card H). */
+    h += '<div style="padding:12px 2px;display:flex;gap:8px;flex-wrap:wrap">'
+      + '<button class="btn primary" id="openFullLedger">Open the full ledger</button>'
+      + '<button class="btn ghost" id="stmtPdfBtn">Statement PDF</button></div>'
+      + '<div class="note" id="stmtMsg" style="margin-top:6px"></div>';
     setTimeout(function(){
       var btn = document.getElementById("openFullLedger");
       if(btn) btn.onclick = function(){ openLedgerDetail(name); };
+      var sb = document.getElementById("stmtPdfBtn");
+      if(sb) sb.onclick = function(){ phStmtSend(name, document.getElementById("stmtMsg")); };
     }, 0);
     return h;
   });
@@ -9089,7 +9096,8 @@ function lmPages(m){
   return pages;
 }
 function lmPdfBytes(m){
-  var pages=lmPages(m), parts=[], off=[], len=0;
+  /* 1.426: m.pages diya ho to wahi canvas (party statement ke panno ke liye). */
+  var pages=m.pages||lmPages(m), parts=[], off=[], len=0;
   function put(s){ var b = typeof s==="string" ? new TextEncoder().encode(s) : s; parts.push(b); len+=b.length; }
   function obj(n, dict, data){ off[n]=len; put(n+" 0 obj\n"+dict); if(data){ put("\nstream\n"); put(data); put("\nendstream"); } put("\nendobj\n"); }
   put("%PDF-1.4\n");
@@ -9110,6 +9118,190 @@ function lmPdfBytes(m){
   var all=new Uint8Array(len), at=0; parts.forEach(function(q){ all.set(q,at); at+=q.length; }); return all;
 }
 function lmSave(blob, name){ var a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); }
+/* 1.426: party statement - ledger + khule bill ek hi PDF me (card H).
+   stmtModel hisaab banata hai (DOM ke bina, isliye node me test hota hai:
+   stmt_drift_test.go), stmtPages uske A4 panno ko, stmtWaText WhatsApp ka
+   text, aur stmtShare bhejta hai - pehle phone ka share sheet (PDF attach),
+   warna PDF save + wa.me. Phone aur PC dono ke Statement PDF button yahi
+   teen chalate hain, is liye dono page me yah block hoo-ba-hoo ek jaisa hai. */
+function stmtModel(o){
+  o = o || {};
+  var bills = [], total = 0, oldest = null;
+  (o.bills || []).forEach(function(b){
+    if(!b) return;
+    var amt = Number(b.amt == null ? 0 : b.amt);
+    if(!isFinite(amt) || !(amt > 0.5)) return;   // Nil (poora paid) bill statement me nahi
+    var days = (b.days == null || b.days === "" || !isFinite(Number(b.days))) ? null : Number(b.days);
+    bills.push({no:String(b.no == null || b.no === "" ? "-" : b.no), date:String(b.date || ""),
+                iso:String(b.iso || b.date || ""), days:days, amt:amt});
+    total += amt;
+  });
+  bills.sort(function(x, y){ return x.iso < y.iso ? -1 : (x.iso > y.iso ? 1 : 0); });
+  var closing = (o.closing == null || o.closing === "" || !isFinite(Number(o.closing))) ? null : Number(o.closing);
+  var side = (o.side === "pay" || o.side === "recv") ? o.side : ((closing != null && closing < 0) ? "pay" : "recv");
+  var rows = bills.map(function(b){
+    if(b.days != null && (oldest == null || b.days > oldest)) oldest = b.days;
+    return [b.no, b.date, (b.days == null ? "-" : String(b.days)), lmAmt(b.amt)];
+  });
+  var led = (o.ledger && o.ledger.head && o.ledger.rows) ? o.ledger : null;
+  return {
+    party:String(o.party || ""), group:String(o.group || ""), period:String(o.period || ""),
+    firm:String(o.firm || ""), asOf:String(o.asOf || ""), upi:String(o.upi || ""),
+    side:side, amount:(closing != null ? Math.abs(closing) : total),
+    total:total, n:bills.length, oldest:oldest, billRows:bills,
+    bills:{head:["Bill no.", "Date", "Days", "Open amount"], rows:rows,
+           foot:[[bills.length + (bills.length === 1 ? " open bill" : " open bills"), "", "", lmAmt(total)]]},
+    ledger:led
+  };
+}
+/* WhatsApp ka text - PDF ke saath jaata hai, aur jab share sheet na ho to
+   wa.me isi text ke saath khulta hai (PDF tab save hoti hai, attach wo karta hai). */
+function stmtWaText(m){
+  if(!m || !m.party) return "";
+  var out = ["Statement - " + m.party];
+  if(m.period) out.push("Books: " + m.period);
+  out.push((m.side === "pay" ? "We owe: " : "Amount due: ") + "Rs " + lmAmt(m.amount));
+  if(m.n) out.push(m.n + (m.n === 1 ? " open bill" : " open bills") + ", total Rs " + lmAmt(m.total)
+                   + (m.oldest != null ? ", oldest " + m.oldest + " days" : ""));
+  else out.push("No open bill in Tally for this party.");
+  if(!m.ledger) out.push("No voucher for this party in this sync.");
+  if(m.upi && m.side === "recv" && m.amount > 0) out.push("Pay by UPI: " + m.upi);
+  if(m.firm) out.push(m.firm);
+  out.push("Made with Munimji from the books in Tally.");
+  return out.join("\n");
+}
+/* A4 khada (1240x1754) - PC ka 1.404 statement aur phone ka 1.426 statement
+   dono yahi banate hain. Lamba data panno par bantta hai aur har panna par
+   table ka sir (head) dobara chhapta hai. */
+function stmtPages(m){
+  m = m || {};
+  var W = 1240, H = 1754, M = 60, pages = [], cv = null, g = null, y = 0;
+  function page(){
+    cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); pages.push(cv);
+    g.fillStyle = "#cfe2fc"; g.fillRect(0, 0, W, 140);
+    g.fillStyle = "#0b2a55"; g.font = "bold 38px Arial";
+    g.fillText(String(m.firm || "Party statement").slice(0, 60), M, 62);
+    g.font = "22px Arial";
+    g.fillText(("Party statement" + (m.asOf ? (" as on " + m.asOf) : "")).slice(0, 120), M, 106);
+    y = 190;
+  }
+  function wrap(t, w){
+    var out = [], cur = "";
+    String(t == null ? "" : t).split("").forEach(function(ch){
+      if(g.measureText(cur + ch).width > w){
+        var k = cur.lastIndexOf(" ");
+        if(k > 0){ out.push(cur.slice(0, k)); cur = cur.slice(k + 1) + ch; } else { out.push(cur); cur = ch; }
+      } else cur += ch;
+    });
+    out.push(cur); return out;
+  }
+  function isMoney(v){ return /^[\d,]+\.\d\d$/.test(String(v == null ? "" : v)); }
+  function table(sec){
+    if(!sec || !sec.head) return;
+    var cw = sec.widths.map(function(f){ return f * (W - 2 * M); });
+    function row(vals, bg, fg, bold){
+      g.font = (bold ? "bold " : "") + "22px Arial";
+      var lines = vals.map(function(v, i){ return wrap(v, cw[i] - 14); });
+      var h = Math.max.apply(null, lines.map(function(a){ return a.length; })) * 28 + 10;
+      if(y + h > H - 110){
+        page();
+        g.fillStyle = "#0b2a55"; g.font = "bold 24px Arial";
+        g.fillText(String(sec.title || "") + " (continued)", M, y); y += 40;
+        row(sec.head, "#cfe2fc", "#0b2a55", true);
+      }
+      var x = M;
+      lines.forEach(function(ls, i){
+        g.fillStyle = bg; g.fillRect(x, y, cw[i], h);
+        g.strokeStyle = "#c5d8f2"; g.strokeRect(x, y, cw[i], h);
+        g.fillStyle = fg; var right = isMoney(vals[i]);
+        g.textAlign = right ? "right" : "left";
+        ls.forEach(function(t, k){ g.fillText(t, right ? x + cw[i] - 7 : x + 7, y + 27 + k * 28); });
+        g.textAlign = "left"; x += cw[i];
+      });
+      y += h;
+    }
+    if(y > H - 230) page();
+    g.fillStyle = "#0b2a55"; g.font = "bold 26px Arial"; g.fillText(String(sec.title || ""), M, y); y += 22;
+    row(sec.head, "#cfe2fc", "#0b2a55", true);
+    (sec.rows || []).forEach(function(r, i){ row(r, i % 2 ? "#eaf3ff" : "#fff", "#12233d", false); });
+    (sec.foot || []).forEach(function(f){ row(f, "#fff", "#0b2a55", true); });
+    y += 40;
+  }
+  page();
+  g.fillStyle = "#12233d"; g.font = "bold 34px Arial"; g.fillText(String(m.party || "-").slice(0, 70), M, y);
+  y += 40;
+  g.font = "20px Arial"; g.fillStyle = "#555";
+  if(m.group){ g.fillText(String(m.group).slice(0, 90), M, y); y += 28; }
+  if(m.period){ g.fillText(("Books: " + m.period).slice(0, 110), M, y); y += 28; }
+  g.fillStyle = "#0b2a55"; g.font = "bold 28px Arial";
+  g.fillText((m.side === "pay" ? "We owe: " : "Amount due: ") + lmAmt(m.amount), M, y + 8); y += 44;
+  if(m.n && Math.abs(m.total - m.amount) > 0.5){
+    g.font = "18px Arial"; g.fillStyle = "#666";
+    g.fillText("The open bills below add to " + lmAmt(m.total) + ".", M, y); y += 26;
+  }
+  y += 24;
+  if(m.n){
+    table({title:"Open bills in Tally", head:m.bills.head, rows:m.bills.rows, foot:m.bills.foot,
+           widths:[0.34, 0.22, 0.12, 0.32]});
+  } else {
+    g.fillStyle = "#0b2a55"; g.font = "bold 26px Arial"; g.fillText("Open bills in Tally", M, y); y += 22;
+    g.fillStyle = "#555"; g.font = "20px Arial";
+    g.fillText("Tally sent no open bill for this party in this sync.", M, y + 8); y += 40;
+  }
+  if(m.ledger){
+    /* 1.426: rakam ke teen column chaura - 22px Arial me "4,00,000.00" 134px
+       leta hai, is liye pehle Credit "4,00,000.0 / 0" me tootta tha. */
+    table({title:(m.ledger.title || "Ledger"), head:m.ledger.head, rows:m.ledger.rows, foot:m.ledger.foot,
+           widths:[0.10, 0.23, 0.11, 0.10, 0.15, 0.15, 0.16]});
+  } else {
+    g.fillStyle = "#0b2a55"; g.font = "bold 26px Arial"; g.fillText("Ledger", M, y); y += 22;
+    g.fillStyle = "#555"; g.font = "20px Arial";
+    g.fillText("No voucher for this party in this sync, so the ledger is empty.", M, y + 8); y += 40;
+  }
+  if(m.upi && m.side === "recv" && m.amount > 0 && typeof qrcode === "function"){
+    if(y + 380 > H - 110) page();
+    try{
+      var q = qrcode(0, "M");
+      q.addData("upi://pay?pa=" + encodeURIComponent(m.upi).replace(/%40/g, "@")
+        + "&pn=" + encodeURIComponent(m.firm || "") + "&am=" + Number(m.amount).toFixed(2) + "&cu=INR");
+      q.make();
+      var n = q.getModuleCount(), size = 300, mm = size / n;
+      g.fillStyle = "#14204a";
+      for(var a = 0; a < n; a++) for(var c = 0; c < n; c++) if(q.isDark(a, c)) g.fillRect(M + c * mm, y + a * mm, Math.ceil(mm), Math.ceil(mm));
+      g.fillStyle = "#0b2a55"; g.font = "bold 24px Arial"; g.fillText("Scan to pay " + lmAmt(m.amount), M + size + 40, y + 60);
+      g.font = "20px Arial"; g.fillText("UPI ID: " + m.upi, M + size + 40, y + 100);
+      y += size + 40;
+    }catch(e){}
+  }
+  pages.forEach(function(c, i){
+    var k = c.getContext("2d"); k.fillStyle = "#666"; k.font = "18px Arial";
+    k.fillText("Made with Munimji from the books in Tally.", M, H - 40);
+    k.textAlign = "right"; k.fillText("Page " + (i + 1) + " of " + pages.length, W - M, H - 40); k.textAlign = "left";
+  });
+  return pages;
+}
+/* Statement bhejna: share sheet me PDF (WhatsApp wahin se chunta hai), aur
+   share sheet na ho to PDF save + wa.me - text saath, PDF wo khud attach karta hai. */
+function stmtShare(blob, name, m, msg){
+  var say = function(t){ if(msg && msg.textContent !== undefined) msg.textContent = t; };
+  var txt = stmtWaText(m);
+  var upiHint = (!m.upi && m.side === "recv") ? " Add your UPI ID in the bill profile to put a pay QR on it." : "";
+  var f = (typeof File === "function") ? new File([blob], name + ".pdf", {type:"application/pdf"}) : null;
+  if(f && navigator.canShare && navigator.canShare({files:[f]})){
+    navigator.share({files:[f], title:name, text:txt}).then(function(){ say("Statement shared."); }, function(err){
+      if(err && err.name === "AbortError"){ say("Share cancelled."); return; }
+      lmSave(blob, name + ".pdf");
+      say("Sharing did not open, so the PDF is saved. Attach it in WhatsApp." + upiHint);
+    });
+    return;
+  }
+  lmSave(blob, name + ".pdf");
+  var w = window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
+  say(w ? ("PDF saved on this device - attach it in the chat that just opened." + upiHint)
+        : ("PDF saved. WhatsApp did not open here, so attach the PDF yourself." + upiHint));
+}
+
 function lmDo(what){
   var m=lmFind(); if(!m) return;
   var name=(m.title.replace(/[\\\/:*?"<>|]+/g," ").trim()||"Report");
@@ -9208,60 +9400,87 @@ function billDetailHtml(x){
   }
   return h;
 }
+/* 1.426: party ki ledger ka hisaab ab ek hi jagah - ledger screen aur party
+   statement PDF dono isi se. Pehle ye sab openLedgerDetail ke andar tha. */
+function phLedgerParts(name){
+  var led = ledgerRowByName(name);
+  var closeDr = led ? nOf(led.dr) : 0, closeCr = led ? nOf(led.cr) : 0;
+  var closing = closeDr - closeCr;
+  var rows = vouchersForLedger(name);
+  var tdr = 0, tcr = 0, anyLine = false;
+  rows.forEach(function(r){
+    if(r.line){ anyLine = true; if(r.line.dr) tdr += nOf(r.line.amount); else tcr += nOf(r.line.amount); }
+  });
+  // 1.203: opening sirf Tally ka apna. Pehle yahan closing se ulta hisaab
+  // karke opening banaya jaata tha - isi se opening aur closing aapas me
+  // nahi milte the.
+  /* 1.219: chaar haal, chaar alag shabd -
+     nolist = is copy me openings list hi nahi
+     norow  = is ledger ki row hi nahi
+     notsent= row hai par Tally ne opening nahi bheji
+     got    = Tally ki opening, zero bhi ho to. */
+  var opening = null, openingSrc = "", opState = "nolist", opRow = null;
+  var opList = D.ledger_openings || [];
+  if(opList.length){
+    opState = "norow";
+    var wantKey = openingKey(name);
+    for(var oi=0; oi<opList.length; oi++){
+      if(openingKey(opList[oi].name) === wantKey){ opRow = opList[oi]; break; }
+    }
+    if(opRow){
+      if(opRow.found){
+        var op = nOf(opRow.opening);
+        opening = (String(opRow.side||"Dr").toUpperCase() === "Cr") ? -Math.abs(op) : Math.abs(op);
+        openingSrc = opRow.source || "Tally's own opening balance";
+        opState = "got";
+      } else {
+        opState = "notsent";
+      }
+    }
+  }
+  (D.cash_bank_open_close || []).forEach(function(x){
+    if(String(x.name||"").trim().toLowerCase() !== String(name||"").trim().toLowerCase()) return;
+    if(opening === null && x.opening !== null && x.opening !== undefined){ opening = nOf(x.opening); openingSrc = "Tally, same read as the Bank list"; opState = "got"; }
+    /* 1.232: is ledger ka opening Tally ne bheja hi nahi - to wajah wahi
+       likho. Pehle yahan "no opening row in this copy" aata tha, jo galat
+       wajah thi. */
+    else if(opening === null && x.opening_sent === false){ opState = "notsent"; }
+  });
+  if(opening === null && led && led.opening !== null && led.opening !== undefined){
+    opening = nOf(led.opening); openingSrc = "Tally, ledger row"; opState = "got";
+  }
+  // Guard: opening + Dr - Cr closing par khatam hona chahiye. Na ho to
+  // balance chhupao aur chaar figures apne source ke saath dikhao.
+  var expect = (opening === null ? 0 : opening) + tdr - tcr;
+  var gap = expect - closing;
+  var mismatch = (anyLine && Math.abs(gap) > 0.5);
+  var run = opening === null ? 0 : opening;
+  var ledRows = [], slipRows = [];
+  rows.forEach(function(r, i){
+    var dr = (r.line && r.line.dr) ? nOf(r.line.amount) : 0;
+    var cr = (r.line && !r.line.dr) ? nOf(r.line.amount) : 0;
+    if(anyLine) run += (dr - cr);
+    /* 1.217: balance hamesha opening + in rows se chalta hai - Tally ke
+       closing se na milne par bhi chhupta nahi. */
+    ledRows.push([ledDateShort(r.v.date), String(r.v.no || ""), String(r.v.type || ""),
+                  dr? inr(dr) : "-", cr? inr(cr) : "-", inr(Math.abs(run)) + (run>=0? " Dr":" Cr")]);
+    var sdr = dr, scr = cr;
+    if(!anyLine){ var bk = r.v.bucket; if(bk === "sales" || bk === "payment") sdr = nOf(r.v.amount); else scr = nOf(r.v.amount); }
+    var other = (r.v.ledgers || []).filter(function(l){ return l && String(l.name||"").toLowerCase() !== String(name).toLowerCase() && !!l.dr !== (sdr > scr); }).map(function(l){ return l.name; });
+    slipRows.push({date:ledDateShort(r.v.date), type:r.v.type||"", no:r.v.no||"", dr:sdr, cr:scr, v:i, note:String(r.v.narration||""), part:other.slice(0,3).join(", ") || r.v.type || "-", vch:r.v});
+  });
+  /* PC jaisa: opening Tally ke closing se peeche ka hisaab. */
+  var slipOpen = (led && anyLine) ? closing - (tdr - tcr) : null;
+  var per = (D.totals && D.totals.from) ? D.totals.from + " to " + D.totals.to : "Synced period";
+  return {led:led, closing:closing, tdr:tdr, tcr:tcr, anyLine:anyLine, rows:rows,
+          opening:opening, openingSrc:openingSrc, opState:opState, mismatch:mismatch,
+          ledRows:ledRows, slipRows:slipRows, slipOpen:slipOpen, per:per};
+}
 function openLedgerDetail(name){
   push(name || "Ledger", function(){
-    var led = ledgerRowByName(name);
-    var closeDr = led ? nOf(led.dr) : 0, closeCr = led ? nOf(led.cr) : 0;
-    var closing = closeDr - closeCr;
-    var rows = vouchersForLedger(name);
-    var tdr = 0, tcr = 0, anyLine = false;
-    rows.forEach(function(r){
-      if(r.line){ anyLine = true; if(r.line.dr) tdr += nOf(r.line.amount); else tcr += nOf(r.line.amount); }
-    });
-    // 1.203: opening sirf Tally ka apna. Pehle yahan closing se ulta hisaab
-    // karke opening banaya jaata tha - isi se opening aur closing aapas me
-    // nahi milte the.
-    /* 1.219: chaar haal, chaar alag shabd -
-       nolist = is copy me openings list hi nahi
-       norow  = is ledger ki row hi nahi
-       notsent= row hai par Tally ne opening nahi bheji
-       got    = Tally ki opening, zero bhi ho to. */
-    var opening = null, openingSrc = "", opState = "nolist", opRow = null;
-    var opList = D.ledger_openings || [];
-    if(opList.length){
-      opState = "norow";
-      var wantKey = openingKey(name);
-      for(var oi=0; oi<opList.length; oi++){
-        if(openingKey(opList[oi].name) === wantKey){ opRow = opList[oi]; break; }
-      }
-      if(opRow){
-        if(opRow.found){
-          var op = nOf(opRow.opening);
-          opening = (String(opRow.side||"Dr").toUpperCase() === "Cr") ? -Math.abs(op) : Math.abs(op);
-          openingSrc = opRow.source || "Tally's own opening balance";
-          opState = "got";
-        } else {
-          opState = "notsent";
-        }
-      }
-    }
-    (D.cash_bank_open_close || []).forEach(function(x){
-      if(String(x.name||"").trim().toLowerCase() !== String(name||"").trim().toLowerCase()) return;
-      if(opening === null && x.opening !== null && x.opening !== undefined){ opening = nOf(x.opening); openingSrc = "Tally, same read as the Bank list"; opState = "got"; }
-      /* 1.232: is ledger ka opening Tally ne bheja hi nahi - to wajah wahi
-         likho. Pehle yahan "no opening row in this copy" aata tha, jo galat
-         wajah thi. */
-      else if(opening === null && x.opening_sent === false){ opState = "notsent"; }
-    });
-    if(opening === null && led && led.opening !== null && led.opening !== undefined){
-      opening = nOf(led.opening); openingSrc = "Tally, ledger row"; opState = "got";
-    }
-    var derived = false;
-    // Guard: opening + Dr - Cr closing par khatam hona chahiye. Na ho to
-    // balance chhupao aur chaar figures apne source ke saath dikhao.
-    var expect = (opening === null ? 0 : opening) + tdr - tcr;
-    var gap = expect - closing;
-    var mismatch = (anyLine && Math.abs(gap) > 0.5);
+    var P = phLedgerParts(name);
+    var led = P.led, closing = P.closing, tdr = P.tdr, tcr = P.tcr, anyLine = P.anyLine;
+    var opening = P.opening, openingSrc = P.openingSrc, opState = P.opState, rows = P.rows;
 
     var h = '<div class="blk"><h3>'+esc(name)+'</h3><div class="sub">'+esc((led && led.group) || "")+'</div>';
     h += '<div class="sum4">';
@@ -9290,51 +9509,35 @@ function openLedgerDetail(name){
     /* 1.287: open-bill block yahan se hata - woh ab Outstanding ka report hai. */
     if(!rows.length){
       h += '<div class="note">Tally sent no vouchers for this ledger in this sync, so there are no rows to show. The closing balance above is Tally\u2019s own.</div>';
+      /* 1.426: voucher na ho to bhi statement ja sakta hai - usme khule bill
+         aur Tally ka balance rehta hai, aur wahi likha hota hai ki ledger khali hai. */
+      h += '<div class="lmbtns"><button class="btn primary" id="stmtPdfBtn">Statement PDF</button></div>'
+        + '<div class="note" id="stmtMsg" style="margin-top:6px"></div>';
+      setTimeout(function(){
+        var sb = document.getElementById("stmtPdfBtn");
+        if(sb) sb.onclick = function(){ phStmtSend(name, document.getElementById("stmtMsg")); };
+      }, 0);
       return h;
     }
-    /* 1.216: screen par wahi purana table format (1.214) - browser khud
-       column naapta hai, is liye lamba voucher number kisi column me nahi
-       ghusega. Chhah column ka format sirf PDF me hai. */
-    var run = opening === null ? 0 : opening;
-    var ledRows = [];
-    rows.forEach(function(r, i){
-      var dr = (r.line && r.line.dr) ? nOf(r.line.amount) : 0;
-      var cr = (r.line && !r.line.dr) ? nOf(r.line.amount) : 0;
-      if(anyLine) run += (dr - cr);
-      /* 1.217: balance hamesha opening + in rows se chalta hai - Tally ke
-         closing se na milne par bhi chhupta nahi. */
-      var balTxt = inr(Math.abs(run)) + (run>=0? " Dr":" Cr");
-      var dts = ledDateShort(r.v.date);
-      var vno = String(r.v.no || "");
-      var vty = String(r.v.type || "");
-      ledRows.push([dts, vno, vty, dr? inr(dr) : "-", cr? inr(cr) : "-", balTxt]);
-    });
-    var slipRows = [];
-    rows.forEach(function(r, i){
-      var dr = (r.line && r.line.dr) ? nOf(r.line.amount) : 0, cr = (r.line && !r.line.dr) ? nOf(r.line.amount) : 0;
-      if(!anyLine){ var bk = r.v.bucket; if(bk === "sales" || bk === "payment") dr = nOf(r.v.amount); else cr = nOf(r.v.amount); }
-      var other = (r.v.ledgers || []).filter(function(l){ return l && String(l.name||"").toLowerCase() !== String(name).toLowerCase() && !!l.dr !== (dr > cr); }).map(function(l){ return l.name; });
-      slipRows.push({date:ledDateShort(r.v.date), type:r.v.type||"", no:r.v.no||"", dr:dr, cr:cr, v:i, note:String(r.v.narration||""), part:other.slice(0,3).join(", ") || r.v.type || "-", vch:r.v});
-    });
-    /* PC jaisa: opening Tally ke closing se peeche ka hisaab. */
-    var slipOpen = (led && anyLine) ? closing - (tdr - tcr) : null;
-    var per = (D.totals && D.totals.from) ? D.totals.from + " to " + D.totals.to : "Synced period";
     /* 1.411: dono roop - Debit | Credit aur Running balance (PC jaisa). */
-    var lmModels = {t:lmSlipModel(name, per, slipRows, slipOpen), run:lmRunModel(name, per, slipRows, slipOpen)};
+    var lmModels = {t:lmSlipModel(name, P.per, P.slipRows, P.slipOpen), run:lmRunModel(name, P.per, P.slipRows, P.slipOpen)};
     var pinfo = lmInfoLines((((typeof D !== "undefined" && D) || {}).party_place || {})[name]);
     lmModels.t.info = pinfo; lmModels.run.info = pinfo;
-    if(slipOpen && (opening === null || Math.abs(opening - slipOpen) > 0.5)){
+    if(P.slipOpen && (opening === null || Math.abs(opening - P.slipOpen) > 0.5)){
       [lmModels.t, lmModels.run].forEach(function(m){ m.parts.forEach(function(p){ p.rows.forEach(function(x){ x.forEach(function(c, j){ if(c === "Opening balance") x[j] = "Opening (worked back)"; }); }); }); });
     }
     var slip = lmModels[lmViewPref()];
-    h += lmPartyInfoHTML(name, per);
+    h += lmPartyInfoHTML(name, P.per);
     h += '<div class="section-h">Vouchers</div>' + lmViewHTML() + lmSlipHTML(slip)
-      + '<div class="lmbtns"><button class="btn primary" data-lm="pdf">PDF</button><button class="btn ghost" data-lm="share">Share</button><button class="btn ghost" data-lm="csv">Excel</button></div>';
-    CUR_LED_TABLE = {name:name, opening:opening, derived:derived, tdr:tdr, tcr:tcr, closing:closing,
-                     mismatch:mismatch, anyLine:anyLine, rows:ledRows, slip:slip};
+      + '<div class="lmbtns"><button class="btn primary" data-lm="pdf">PDF</button><button class="btn ghost" data-lm="share">Share</button><button class="btn ghost" data-lm="csv">Excel</button>'
+      /* 1.426: ledger + khule bill ek hi PDF me - phone se seedha WhatsApp (card H). */
+      + '<button class="btn ghost" id="stmtPdfBtn">Statement PDF</button></div>'
+      + '<div class="note" id="stmtMsg" style="margin-top:6px"></div>';
+    CUR_LED_TABLE = {name:name, opening:opening, derived:false, tdr:tdr, tcr:tcr, closing:closing,
+                     mismatch:P.mismatch, anyLine:anyLine, rows:P.ledRows, slip:slip};
     var lmNote = !anyLine ? "Tally did not send the ledger lines on these vouchers, so only the voucher amounts are shown."
       : !led ? "Tally sent no closing balance for this ledger, so the closing here is only added up from these vouchers."
-      : (opening !== null && !mismatch) ? "Opening is Tally\u2019s own and it matches Tally\u2019s closing."
+      : (opening !== null && !P.mismatch) ? "Opening is Tally\u2019s own and it matches Tally\u2019s closing."
       : "Opening is Munimji\u2019s own arithmetic: Tally\u2019s closing balance minus these vouchers. " + (opening === null ? "Tally sent no opening for this ledger." : "Tally\u2019s own opening (above) does not match these vouchers.");
     h += '<div class="note">' + esc(lmNote) + ' Tap a row to open that voucher.</div>';
     setTimeout(function(){
@@ -9347,6 +9550,9 @@ function openLedgerDetail(name){
       }
       if(box){ box.lmModel = slip; box.lmModels = lmModels; box.lmAfter = wireTaps; wireTaps(box); }
       document.querySelectorAll('[data-lm]').forEach(function(el){ el.onclick = function(){ lmDo(el.dataset.lm); }; });
+      /* 1.426: statement - ledger + khule bill, WhatsApp par. */
+      var sb = document.getElementById("stmtPdfBtn");
+      if(sb) sb.onclick = function(){ phStmtSend(name, document.getElementById("stmtMsg")); };
       /* 1.220: ek hi + / - icon har collapsible section ke liye. */
       function wireMM(btnId, ids){
         var b = document.getElementById(btnId);
@@ -9378,6 +9584,48 @@ function openLedgerDetail(name){
       });
     }, 0);
     return h;
+  });
+}
+/* 1.426: party ka statement - ledger + khule bill ek PDF me (card H).
+   Amount Tally ka apna balance hai (Outstanding ki row se); bills wahi jo
+   Tally ne is party ke liye bheje. Jo nahi mila wo banaya nahi jaata. */
+function phStmtModel(name){
+  var P = phLedgerParts(name);
+  var bills = [], owed = null;
+  billsForParty(name).forEach(function(x){
+    bills.push({no:x.b.bill, date:x.b.date, iso:outDateKey(x.b.date), days:nOf(x.b.due), amt:nOf(x.b.amount)});
+  });
+  [["debtors","recv"],["creditors","pay"]].forEach(function(sd){
+    (((D[sd[0]]||{}).parties)||[]).forEach(function(p){
+      if(String(p.name||"").trim().toLowerCase() !== String(name||"").trim().toLowerCase()) return;
+      owed = {side:sd[1], total:nOf(p.total)};
+    });
+  });
+  var ledModel = null;
+  if(P.rows.length){
+    var lm = lmRunModel(name, P.per, P.slipRows, P.slipOpen);
+    ledModel = {title:"Ledger (running balance)", head:lm.parts[0].head, rows:lm.parts[0].rows, foot:lm.parts[0].foot};
+  }
+  var pr = SH_PR || {};
+  /* Period sirf tab likho jab sync ne apni tareekhein bheji hon - warna
+     "Books: Synced period" jaisa adhoora vakya statement par chhap jaata hai. */
+  var per = (D.totals && D.totals.from && D.totals.to) ? (D.totals.from + " to " + D.totals.to) : "";
+  return stmtModel({
+    party:name, group:(P.led && P.led.group) || "", period:per,
+    firm:pr.name || (D && D.company) || "", asOf:new Date().toLocaleDateString("en-IN"),
+    side:(owed ? owed.side : (P.closing < 0 ? "pay" : "recv")),
+    closing:(owed ? owed.total : P.closing),
+    bills:bills, ledger:ledModel, upi:pr.upi || ""
+  });
+}
+function phStmtSend(name, msg){
+  Promise.resolve(typeof shLoad === "function" ? shLoad() : null).then(function(){
+    var m = phStmtModel(name);
+    var nm = ("Statement " + String(name||"")).replace(/[\\\/:*?"<>|]+/g," ").trim() || "Statement";
+    var blob = new Blob([lmPdfBytes({pages:stmtPages(m)})], {type:"application/pdf"});
+    stmtShare(blob, nm, m, msg);
+  }).catch(function(e){
+    if(msg) msg.textContent = "The statement could not be made: " + ((e && e.message) || "unknown error") + ".";
   });
 }
 
@@ -15149,7 +15397,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.425</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.426</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.

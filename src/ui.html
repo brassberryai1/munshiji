@@ -9530,51 +9530,6 @@ function mdOutSendWa(r, m){
     else { alert("WhatsApp did not open. Open the party and use Copy reminder."); }
   });
 }
-// 1.404: party ki statement PDF - khule bill, kul rakam, aur bill profile me
-// UPI ID ho to usi rakam ka UPI QR. Phone/Edge par seedha share, warna download
-// (phir WhatsApp me attach). Poora ledger "Open party ledger" ke PDF button se.
-function mdOutStmtPage(r, pr){
-  const W=1240, H=1754, M=70, cv=document.createElement("canvas"); cv.width=W; cv.height=H;
-  const g=cv.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,W,H);
-  const total = Math.abs(Number(r.total)||0);
-  const firm = (pr && pr.name) || reportFirm() || "";
-  g.fillStyle="#cfe2fc"; g.fillRect(0,0,W,150);
-  g.fillStyle="#0b2a55"; g.font="bold 40px Arial"; g.fillText(firm || "Statement", M, 70);
-  g.font="24px Arial"; g.fillText("Outstanding statement as of " + new Date().toLocaleDateString("en-IN"), M, 115);
-  g.font="bold 30px Arial"; g.fillStyle="#12233d"; g.fillText(r.party, M, 215);
-  g.font="24px Arial"; g.fillText((r.side==="pay" ? "We owe " : "Amount due: ") + inr(total), M, 255);
-  let y = 310; const cols=[M, M+330, M+620, W-M];
-  g.fillStyle="#cfe2fc"; g.fillRect(M,y,W-2*M,44); g.fillStyle="#0b2a55"; g.font="bold 22px Arial";
-  g.fillText("Bill No.", cols[0]+10, y+30); g.fillText("Date", cols[1]+10, y+30); g.fillText("Days", cols[2]+10, y+30);
-  g.textAlign="right"; g.fillText("Open amount", cols[3]-10, y+30); g.textAlign="left"; y += 44;
-  const bills = (r.bills||[]).filter(function(o){ return (o.amt||0) > 0.5; }).sort(function(a,b){ return String(a.iso||"").localeCompare(String(b.iso||"")); });
-  g.font="22px Arial";
-  let shown = 0;
-  bills.forEach(function(o, i){
-    if(y > H-560) return;
-    g.fillStyle = i%2 ? "#eaf3ff" : "#fff"; g.fillRect(M,y,W-2*M,40); g.fillStyle="#12233d";
-    g.fillText(String(o.no||"-").slice(0,22), cols[0]+10, y+28); g.fillText(String(o.date||""), cols[1]+10, y+28);
-    g.fillText(o.age==null ? "-" : String(o.age), cols[2]+10, y+28);
-    g.textAlign="right"; g.fillText(inr(o.amt), cols[3]-10, y+28); g.textAlign="left"; y += 40; shown++;
-  });
-  if(shown < bills.length){ g.fillStyle="#666"; g.fillText("+ " + (bills.length-shown) + " more bills (see the party ledger)", M+10, y+30); y += 44; }
-  g.strokeStyle="#0b2a55"; g.beginPath(); g.moveTo(M,y+6); g.lineTo(W-M,y+6); g.stroke();
-  g.font="bold 24px Arial"; g.fillStyle="#0b2a55"; g.fillText("Total", M+10, y+42);
-  g.textAlign="right"; g.fillText(inr(total), cols[3]-10, y+42); g.textAlign="left"; y += 90;
-  if(r.side === "recv" && pr && pr.upi && total > 0 && typeof qrcode === "function"){
-    const q = qrcode(0, "M");
-    q.addData("upi://pay?pa=" + encodeURIComponent(pr.upi).replace(/%40/g,"@") + "&pn=" + encodeURIComponent(pr.name || "") + "&am=" + total.toFixed(2) + "&cu=INR");
-    q.make();
-    const n = q.getModuleCount(), size = 360, mm = size/n;
-    g.fillStyle="#14204a";
-    for(let a=0;a<n;a++) for(let c=0;c<n;c++) if(q.isDark(a,c)) g.fillRect(M+c*mm, y+a*mm, Math.ceil(mm), Math.ceil(mm));
-    g.font="bold 26px Arial"; g.fillText("Scan to pay " + inr(total), M+size+40, y+60);
-    g.font="22px Arial"; g.fillText("UPI ID: " + pr.upi, M+size+40, y+100);
-    g.fillText("Any UPI app: GPay, PhonePe, Paytm, BHIM", M+size+40, y+140);
-  }
-  g.fillStyle="#666"; g.font="18px Arial"; g.fillText("Made with MunimJi from the books in Tally.", M, H-30);
-  return cv;
-}
 // 1.404: Roz shaam ka summary. Aaj ki sales, kitna aaya, kitna gaya (DASH.today)
 // aur kal kya due hai (DASH.forecast ki upcoming list, sirf Tally ki due date).
 // Text wahi jo sync me aaya; PC app khula ho to 9 baje notification.
@@ -9646,15 +9601,18 @@ document.addEventListener("click", function(e){
   if(!r) return;
   const m = $("#outReminderMsg");
   Promise.resolve(typeof shLoad === "function" ? shLoad() : null).then(function(pr){
+    /* 1.426: statement ab wahi shared stmtModel + stmtPages banate hain jo
+       phone par hain (card H). PC par ledger alag PDF rehta hai - "Open party
+       ledger" ka PDF button - is liye yahan ledger nahi jaata. */
     const name = ("Statement " + r.party).replace(/[\\\/:*?"<>|]+/g," ").trim();
-    const blob = lmPdfBlob({pages:[mdOutStmtPage(r, pr||{})]});
-    const f = (typeof File === "function") ? new File([blob], name + ".pdf", {type:"application/pdf"}) : null;
-    if(f && navigator.canShare && navigator.canShare({files:[f]})){
-      navigator.share({files:[f], title:name}).catch(function(err){ if(err && err.name !== "AbortError") lmSave(blob, name + ".pdf"); });
-      return;
-    }
-    lmSave(blob, name + ".pdf");
-    if(m) m.textContent = "Statement PDF saved. Attach it in WhatsApp." + ((pr && pr.upi) ? "" : " Add your UPI ID in the bill profile to put a pay QR on it.");
+    const model = stmtModel({
+      party:r.party, period:"", firm:(pr && pr.name) || reportFirm() || "",
+      asOf:new Date().toLocaleDateString("en-IN"),
+      side:(r.side === "pay" ? "pay" : "recv"), closing:r.total,
+      bills:(r.bills || []).map(function(o){ return {no:o.no, date:o.date, iso:o.iso, days:o.age, amt:o.amt}; }),
+      ledger:null, upi:(pr && pr.upi) || ""
+    });
+    stmtShare(lmPdfBlob({pages:stmtPages(model)}), name, model, m);
   });
 }, false);
 // 1.89: "Copy reminder" - text clipboard me, taaki wo apne WhatsApp se bheje.
@@ -17750,6 +17708,190 @@ function lmPdfBlob(m){
   return new Blob(parts,{type:"application/pdf"});
 }
 function lmSave(blob, name){ var a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); }
+/* 1.426: party statement - ledger + khule bill ek hi PDF me (card H).
+   stmtModel hisaab banata hai (DOM ke bina, isliye node me test hota hai:
+   stmt_drift_test.go), stmtPages uske A4 panno ko, stmtWaText WhatsApp ka
+   text, aur stmtShare bhejta hai - pehle phone ka share sheet (PDF attach),
+   warna PDF save + wa.me. Phone aur PC dono ke Statement PDF button yahi
+   teen chalate hain, is liye dono page me yah block hoo-ba-hoo ek jaisa hai. */
+function stmtModel(o){
+  o = o || {};
+  var bills = [], total = 0, oldest = null;
+  (o.bills || []).forEach(function(b){
+    if(!b) return;
+    var amt = Number(b.amt == null ? 0 : b.amt);
+    if(!isFinite(amt) || !(amt > 0.5)) return;   // Nil (poora paid) bill statement me nahi
+    var days = (b.days == null || b.days === "" || !isFinite(Number(b.days))) ? null : Number(b.days);
+    bills.push({no:String(b.no == null || b.no === "" ? "-" : b.no), date:String(b.date || ""),
+                iso:String(b.iso || b.date || ""), days:days, amt:amt});
+    total += amt;
+  });
+  bills.sort(function(x, y){ return x.iso < y.iso ? -1 : (x.iso > y.iso ? 1 : 0); });
+  var closing = (o.closing == null || o.closing === "" || !isFinite(Number(o.closing))) ? null : Number(o.closing);
+  var side = (o.side === "pay" || o.side === "recv") ? o.side : ((closing != null && closing < 0) ? "pay" : "recv");
+  var rows = bills.map(function(b){
+    if(b.days != null && (oldest == null || b.days > oldest)) oldest = b.days;
+    return [b.no, b.date, (b.days == null ? "-" : String(b.days)), lmAmt(b.amt)];
+  });
+  var led = (o.ledger && o.ledger.head && o.ledger.rows) ? o.ledger : null;
+  return {
+    party:String(o.party || ""), group:String(o.group || ""), period:String(o.period || ""),
+    firm:String(o.firm || ""), asOf:String(o.asOf || ""), upi:String(o.upi || ""),
+    side:side, amount:(closing != null ? Math.abs(closing) : total),
+    total:total, n:bills.length, oldest:oldest, billRows:bills,
+    bills:{head:["Bill no.", "Date", "Days", "Open amount"], rows:rows,
+           foot:[[bills.length + (bills.length === 1 ? " open bill" : " open bills"), "", "", lmAmt(total)]]},
+    ledger:led
+  };
+}
+/* WhatsApp ka text - PDF ke saath jaata hai, aur jab share sheet na ho to
+   wa.me isi text ke saath khulta hai (PDF tab save hoti hai, attach wo karta hai). */
+function stmtWaText(m){
+  if(!m || !m.party) return "";
+  var out = ["Statement - " + m.party];
+  if(m.period) out.push("Books: " + m.period);
+  out.push((m.side === "pay" ? "We owe: " : "Amount due: ") + "Rs " + lmAmt(m.amount));
+  if(m.n) out.push(m.n + (m.n === 1 ? " open bill" : " open bills") + ", total Rs " + lmAmt(m.total)
+                   + (m.oldest != null ? ", oldest " + m.oldest + " days" : ""));
+  else out.push("No open bill in Tally for this party.");
+  if(!m.ledger) out.push("No voucher for this party in this sync.");
+  if(m.upi && m.side === "recv" && m.amount > 0) out.push("Pay by UPI: " + m.upi);
+  if(m.firm) out.push(m.firm);
+  out.push("Made with Munimji from the books in Tally.");
+  return out.join("\n");
+}
+/* A4 khada (1240x1754) - PC ka 1.404 statement aur phone ka 1.426 statement
+   dono yahi banate hain. Lamba data panno par bantta hai aur har panna par
+   table ka sir (head) dobara chhapta hai. */
+function stmtPages(m){
+  m = m || {};
+  var W = 1240, H = 1754, M = 60, pages = [], cv = null, g = null, y = 0;
+  function page(){
+    cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); pages.push(cv);
+    g.fillStyle = "#cfe2fc"; g.fillRect(0, 0, W, 140);
+    g.fillStyle = "#0b2a55"; g.font = "bold 38px Arial";
+    g.fillText(String(m.firm || "Party statement").slice(0, 60), M, 62);
+    g.font = "22px Arial";
+    g.fillText(("Party statement" + (m.asOf ? (" as on " + m.asOf) : "")).slice(0, 120), M, 106);
+    y = 190;
+  }
+  function wrap(t, w){
+    var out = [], cur = "";
+    String(t == null ? "" : t).split("").forEach(function(ch){
+      if(g.measureText(cur + ch).width > w){
+        var k = cur.lastIndexOf(" ");
+        if(k > 0){ out.push(cur.slice(0, k)); cur = cur.slice(k + 1) + ch; } else { out.push(cur); cur = ch; }
+      } else cur += ch;
+    });
+    out.push(cur); return out;
+  }
+  function isMoney(v){ return /^[\d,]+\.\d\d$/.test(String(v == null ? "" : v)); }
+  function table(sec){
+    if(!sec || !sec.head) return;
+    var cw = sec.widths.map(function(f){ return f * (W - 2 * M); });
+    function row(vals, bg, fg, bold){
+      g.font = (bold ? "bold " : "") + "22px Arial";
+      var lines = vals.map(function(v, i){ return wrap(v, cw[i] - 14); });
+      var h = Math.max.apply(null, lines.map(function(a){ return a.length; })) * 28 + 10;
+      if(y + h > H - 110){
+        page();
+        g.fillStyle = "#0b2a55"; g.font = "bold 24px Arial";
+        g.fillText(String(sec.title || "") + " (continued)", M, y); y += 40;
+        row(sec.head, "#cfe2fc", "#0b2a55", true);
+      }
+      var x = M;
+      lines.forEach(function(ls, i){
+        g.fillStyle = bg; g.fillRect(x, y, cw[i], h);
+        g.strokeStyle = "#c5d8f2"; g.strokeRect(x, y, cw[i], h);
+        g.fillStyle = fg; var right = isMoney(vals[i]);
+        g.textAlign = right ? "right" : "left";
+        ls.forEach(function(t, k){ g.fillText(t, right ? x + cw[i] - 7 : x + 7, y + 27 + k * 28); });
+        g.textAlign = "left"; x += cw[i];
+      });
+      y += h;
+    }
+    if(y > H - 230) page();
+    g.fillStyle = "#0b2a55"; g.font = "bold 26px Arial"; g.fillText(String(sec.title || ""), M, y); y += 22;
+    row(sec.head, "#cfe2fc", "#0b2a55", true);
+    (sec.rows || []).forEach(function(r, i){ row(r, i % 2 ? "#eaf3ff" : "#fff", "#12233d", false); });
+    (sec.foot || []).forEach(function(f){ row(f, "#fff", "#0b2a55", true); });
+    y += 40;
+  }
+  page();
+  g.fillStyle = "#12233d"; g.font = "bold 34px Arial"; g.fillText(String(m.party || "-").slice(0, 70), M, y);
+  y += 40;
+  g.font = "20px Arial"; g.fillStyle = "#555";
+  if(m.group){ g.fillText(String(m.group).slice(0, 90), M, y); y += 28; }
+  if(m.period){ g.fillText(("Books: " + m.period).slice(0, 110), M, y); y += 28; }
+  g.fillStyle = "#0b2a55"; g.font = "bold 28px Arial";
+  g.fillText((m.side === "pay" ? "We owe: " : "Amount due: ") + lmAmt(m.amount), M, y + 8); y += 44;
+  if(m.n && Math.abs(m.total - m.amount) > 0.5){
+    g.font = "18px Arial"; g.fillStyle = "#666";
+    g.fillText("The open bills below add to " + lmAmt(m.total) + ".", M, y); y += 26;
+  }
+  y += 24;
+  if(m.n){
+    table({title:"Open bills in Tally", head:m.bills.head, rows:m.bills.rows, foot:m.bills.foot,
+           widths:[0.34, 0.22, 0.12, 0.32]});
+  } else {
+    g.fillStyle = "#0b2a55"; g.font = "bold 26px Arial"; g.fillText("Open bills in Tally", M, y); y += 22;
+    g.fillStyle = "#555"; g.font = "20px Arial";
+    g.fillText("Tally sent no open bill for this party in this sync.", M, y + 8); y += 40;
+  }
+  if(m.ledger){
+    /* 1.426: rakam ke teen column chaura - 22px Arial me "4,00,000.00" 134px
+       leta hai, is liye pehle Credit "4,00,000.0 / 0" me tootta tha. */
+    table({title:(m.ledger.title || "Ledger"), head:m.ledger.head, rows:m.ledger.rows, foot:m.ledger.foot,
+           widths:[0.10, 0.23, 0.11, 0.10, 0.15, 0.15, 0.16]});
+  } else {
+    g.fillStyle = "#0b2a55"; g.font = "bold 26px Arial"; g.fillText("Ledger", M, y); y += 22;
+    g.fillStyle = "#555"; g.font = "20px Arial";
+    g.fillText("No voucher for this party in this sync, so the ledger is empty.", M, y + 8); y += 40;
+  }
+  if(m.upi && m.side === "recv" && m.amount > 0 && typeof qrcode === "function"){
+    if(y + 380 > H - 110) page();
+    try{
+      var q = qrcode(0, "M");
+      q.addData("upi://pay?pa=" + encodeURIComponent(m.upi).replace(/%40/g, "@")
+        + "&pn=" + encodeURIComponent(m.firm || "") + "&am=" + Number(m.amount).toFixed(2) + "&cu=INR");
+      q.make();
+      var n = q.getModuleCount(), size = 300, mm = size / n;
+      g.fillStyle = "#14204a";
+      for(var a = 0; a < n; a++) for(var c = 0; c < n; c++) if(q.isDark(a, c)) g.fillRect(M + c * mm, y + a * mm, Math.ceil(mm), Math.ceil(mm));
+      g.fillStyle = "#0b2a55"; g.font = "bold 24px Arial"; g.fillText("Scan to pay " + lmAmt(m.amount), M + size + 40, y + 60);
+      g.font = "20px Arial"; g.fillText("UPI ID: " + m.upi, M + size + 40, y + 100);
+      y += size + 40;
+    }catch(e){}
+  }
+  pages.forEach(function(c, i){
+    var k = c.getContext("2d"); k.fillStyle = "#666"; k.font = "18px Arial";
+    k.fillText("Made with Munimji from the books in Tally.", M, H - 40);
+    k.textAlign = "right"; k.fillText("Page " + (i + 1) + " of " + pages.length, W - M, H - 40); k.textAlign = "left";
+  });
+  return pages;
+}
+/* Statement bhejna: share sheet me PDF (WhatsApp wahin se chunta hai), aur
+   share sheet na ho to PDF save + wa.me - text saath, PDF wo khud attach karta hai. */
+function stmtShare(blob, name, m, msg){
+  var say = function(t){ if(msg && msg.textContent !== undefined) msg.textContent = t; };
+  var txt = stmtWaText(m);
+  var upiHint = (!m.upi && m.side === "recv") ? " Add your UPI ID in the bill profile to put a pay QR on it." : "";
+  var f = (typeof File === "function") ? new File([blob], name + ".pdf", {type:"application/pdf"}) : null;
+  if(f && navigator.canShare && navigator.canShare({files:[f]})){
+    navigator.share({files:[f], title:name, text:txt}).then(function(){ say("Statement shared."); }, function(err){
+      if(err && err.name === "AbortError"){ say("Share cancelled."); return; }
+      lmSave(blob, name + ".pdf");
+      say("Sharing did not open, so the PDF is saved. Attach it in WhatsApp." + upiHint);
+    });
+    return;
+  }
+  lmSave(blob, name + ".pdf");
+  var w = window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
+  say(w ? ("PDF saved on this device - attach it in the chat that just opened." + upiHint)
+        : ("PDF saved. WhatsApp did not open here, so attach the PDF yourself." + upiHint));
+}
+
 function lmDo(what){
   var m=lmFind(); if(!m) return;
   var name=(m.title.replace(/[\\\/:*?"<>|]+/g," ").trim()||"Report");
