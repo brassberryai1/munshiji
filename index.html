@@ -1531,7 +1531,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.466 -->
+<!-- BUILD:1.467 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1937,7 +1937,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.466";                       // is page ka apna build
+var BUILD = "1.467";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -4371,6 +4371,11 @@ function bookHint(def){
 }
 function booksListHTML(){
   var h = '<div class="mod-list">';
+  if(typeof coProfileNow === "function" && coProfileNow().typeId === "rental"){
+    var rbs = (typeof rentBillsLoad === "function") ? rentBillsLoad() : [];
+    var rtot = rbs.reduce(function(s, b){ return s + (Number(b.total)||0); }, 0);
+    h += mod("&#127968;", "Rent Bills", "Fixed rent & charges (no items)", rbs.length ? inr(rtot) : "", openRentBillsList);
+  }
   BOOKS.forEach(function(def){
     if(typeof coProfileAllowBook === "function" && !coProfileAllowBook(def.id)) return;
     var ic = def.id==="day" ? "&#128214;" : def.id==="sales" ? "&#128200;" : def.id==="purch" ? "&#9636;"
@@ -6797,9 +6802,14 @@ function openNewEntry(){
   push("New entry", function(){
     var h = LAST_SAVED ? '<div class="vsaved">&#10003; '+esc(LAST_SAVED)+'</div>' : '';
     h += '<div class="section-h">Choose the voucher</div><div class="vtgrid">';
+    var isRental = (typeof coProfileNow === "function" && coProfileNow().typeId === "rental");
     VCH_MENU.forEach(function(m){
-      h += '<button type="button" class="vtile" data-vk="'+m.k+'">'+(m.key ? '<span class="vtk">'+m.key+'</span>' : '')+''
-        + '<b>'+m.t+'</b><span>'+m.s+'</span></button>';
+      var item = m;
+      if(isRental && m.k === "sales"){
+        item = { k: "rentbill", t: "Rent Bill", s: "Fixed rent & charges (no items)", key: "R" };
+      }
+      h += '<button type="button" class="vtile" data-vk="'+item.k+'">'+(item.key ? '<span class="vtk">'+item.key+'</span>' : '')+''
+        + '<b>'+item.t+'</b><span>'+item.s+'</span></button>';
     });
     h += '</div><div class="note">The six vouchers Tally sends, plus the two returns (Credit Note, Debit Note), and a supplier bill you type line by line. Every name you pick is a ledger or item from your own Tally. Nothing here writes into Tally.</div>';
     /* 1.277: approved style - saved entries card below the grid, nothing else in front */
@@ -6824,12 +6834,146 @@ function bindVoucherMenu(){
     b.onclick = function(){
       var k = b.getAttribute("data-vk");
       if(k === "receipt" || k === "payment") openNewEntryForm(k);
+      else if(k === "rentbill") openRentBillEntry();
       else if(k === "sales" || k === "purchase") openInvoiceEntry(k);
       else if(k === "journal") openJournalEntry();
       else if(k === "contra") openContraEntry();
       else if(k === "creditnote" || k === "debitnote") openNoteEntry(k);
       else if(k === "bill") openBillEntry();
     };
+  });
+}
+function rentBillsLoad(){
+  try{ return JSON.parse(localStorage.getItem("munimji_rent_bills") || "[]"); }catch(e){ return []; }
+}
+function rentBillsSave(list){
+  try{ localStorage.setItem("munimji_rent_bills", JSON.stringify(list || [])); }catch(e){}
+}
+function openRentBillsList(){
+  NAV_ACTIVE = "books";
+  push("Rent Bills", function(){
+    var list = rentBillsLoad();
+    var tot = list.reduce(function(s, b){ return s + (Number(b.total) || 0); }, 0);
+    var h = '<div class="blk"><div class="ref-co">Rent Bills (Fixed Charges)</div>'
+      + '<div class="ref-sync">' + list.length + ' bills &middot; ' + esc(inr(tot)) + ' &middot; No stock items</div></div>';
+    h += '<div style="margin-bottom:10px"><button type="button" id="rbNewBtn" class="btn primary" style="width:100%;padding:11px;border-radius:12px;font-weight:700">+ New Rent Bill (Fixed Charges)</button></div>';
+    if(!list.length){
+      h += '<div class="empty">No rent bills saved yet. Tap "+ New Rent Bill" to create one without stock items.</div>';
+    } else {
+      h += '<div class="glass tbl-card"><table><tr><th>Bill / Tenant</th><th>Period</th><th class="num">Amount</th></tr>';
+      list.slice().reverse().forEach(function(b){
+        h += '<tr><td><b>' + esc(b.party || "") + '</b><div class="sub">' + esc(b.no || "") + ' &middot; ' + esc(b.date || "") + '</div></td>'
+          + '<td>' + esc(b.period || "-") + '</td>'
+          + '<td class="num"><b>' + esc(inr(Number(b.total)||0)) + '</b></td></tr>';
+      });
+      h += '</table></div>';
+    }
+    setTimeout(function(){
+      var nb = document.getElementById("rbNewBtn");
+      if(nb) nb.onclick = openRentBillEntry;
+    }, 0);
+    return h;
+  });
+}
+function openRentBillEntry(){
+  if(!entryCryptoAvailable()) return;
+  push("Rent Bill", function(){
+    var today = todayLocal();
+    var existing = rentBillsLoad();
+    var nextNo = "RB/" + String(existing.length + 1).padStart(3, "0");
+    var pl = partyLedgerList();
+    var h = '<div class="glass" style="padding:14px 16px">';
+    h += '<div class="vhead"><b>Rent Bill (No Items)</b><span>Fixed rent &amp; utility charges</span></div>';
+    h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
+      + '<div><label class="f">Date</label><input class="input" type="date" id="rbDate" value="' + today + '"></div>'
+      + '<div><label class="f">Bill No</label><input class="input" id="rbNo" value="' + esc(nextNo) + '"></div>'
+      + '</div>';
+    h += '<label class="f">Tenant / Party</label>'
+      + '<input class="input" id="rbParty" autocomplete="off" spellcheck="false" placeholder="' + (pl.length ? 'Type tenant ledger name' : 'Enter tenant name') + '">'
+      + '<div id="rbPartyPick" class="picklist"></div>';
+    h += '<label class="f">Rent Period / Month</label><input class="input" id="rbPeriod" value="Dec 2026" placeholder="e.g. Dec 2026">';
+    h += '<div class="section-h" style="margin-top:12px">Fixed Charges (No Stock Items)</div>';
+    h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
+      + '<div><label class="f">Monthly Rent (Rs)</label><input class="input rb-amt" type="number" inputmode="decimal" id="rbRent" min="0" step="any" placeholder="0"></div>'
+      + '<div><label class="f">Maintenance (Rs)</label><input class="input rb-amt" type="number" inputmode="decimal" id="rbMaint" min="0" step="any" placeholder="0"></div>'
+      + '<div><label class="f">Electricity / Water (Rs)</label><input class="input rb-amt" type="number" inputmode="decimal" id="rbElec" min="0" step="any" placeholder="0"></div>'
+      + '<div><label class="f">Other Fixed (Rs)</label><input class="input rb-amt" type="number" inputmode="decimal" id="rbOther" min="0" step="any" placeholder="0"></div>'
+      + '</div>';
+    h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
+      + '<div><label class="f">GST %</label><select class="input" id="rbGst"><option value="0">0% (Exempt / Unreg)</option><option value="18">18% (Commercial)</option></select></div>'
+      + '<div><label class="f">TDS 194I % (Note)</label><select class="input" id="rbTds"><option value="0">0%</option><option value="10">10% (Sec 194I)</option></select></div>'
+      + '</div>';
+    h += '<label class="f">Narration / Unit Details</label><input class="input" id="rbNarr" placeholder="e.g. Shop No. 4 rent for Dec 2026">';
+    h += '<div class="kv" style="margin-top:10px;padding:10px;border-radius:10px;background:var(--fill)"><span>Total Rent Bill</span><b id="rbTotal" style="font-size:1.1rem">Rs 0.00</b></div>';
+    h += '<div id="rbErr" class="sub" style="color:var(--bad);margin-top:6px"></div>';
+    h += '<button type="button" id="rbSaveBtn" class="btn primary" style="width:100%;margin-top:12px;padding:12px;border-radius:12px;font-weight:700">Save Rent Bill</button>';
+    h += '</div>';
+    setTimeout(function(){
+      var pIn = document.getElementById("rbParty"), pPick = document.getElementById("rbPartyPick");
+      if(pIn && pPick){
+        pIn.oninput = function(){
+          var q = String(pIn.value || "").trim().toLowerCase();
+          if(!q){ pPick.innerHTML = ""; return; }
+          var hits = pl.filter(function(n){ return n.toLowerCase().indexOf(q) >= 0; }).slice(0, 8);
+          pPick.innerHTML = hits.map(function(n){ return '<div class="pickrow" data-p="' + esc(n) + '">' + esc(n) + '</div>'; }).join("");
+          pPick.querySelectorAll(".pickrow").forEach(function(r){
+            r.onclick = function(){ pIn.value = r.getAttribute("data-p"); pPick.innerHTML = ""; };
+          });
+        };
+      }
+      function calc(){
+        var r = Number((document.getElementById("rbRent")||{}).value || 0);
+        var m = Number((document.getElementById("rbMaint")||{}).value || 0);
+        var el = Number((document.getElementById("rbElec")||{}).value || 0);
+        var o = Number((document.getElementById("rbOther")||{}).value || 0);
+        var sub = r + m + el + o;
+        var gst = Number((document.getElementById("rbGst")||{}).value || 0);
+        var tot = Math.round((sub + sub * gst / 100) * 100) / 100;
+        var td = Number((document.getElementById("rbTds")||{}).value || 0);
+        var tEl = document.getElementById("rbTotal");
+        if(tEl) tEl.textContent = inr(tot) + (td ? (" (Net after " + td + "% TDS: " + inr(tot - sub*td/100) + ")") : "");
+        return { r:r, m:m, el:el, o:o, sub:sub, gst:gst, tot:tot };
+      }
+      document.querySelectorAll(".rb-amt, #rbGst, #rbTds").forEach(function(x){ x.oninput = calc; x.onchange = calc; });
+      var sb = document.getElementById("rbSaveBtn");
+      if(sb) sb.onclick = function(){
+        var party = String((document.getElementById("rbParty")||{}).value || "").trim();
+        var date = String((document.getElementById("rbDate")||{}).value || today);
+        var no = String((document.getElementById("rbNo")||{}).value || nextNo).trim();
+        var period = String((document.getElementById("rbPeriod")||{}).value || "").trim();
+        var narr = String((document.getElementById("rbNarr")||{}).value || "").trim();
+        var c = calc();
+        var err = document.getElementById("rbErr");
+        if(!party){ if(err) err.textContent = "Please enter Tenant / Party name."; return; }
+        if(c.tot <= 0){ if(err) err.textContent = "Please enter at least one fixed charge amount."; return; }
+        var lines = [];
+        if(c.r > 0) lines.push({ ledger: "Rent Income", dr: false, amount: c.r });
+        if(c.m > 0) lines.push({ ledger: "Maintenance Charges", dr: false, amount: c.m });
+        if(c.el > 0) lines.push({ ledger: "Electricity / Water Charges", dr: false, amount: c.el });
+        if(c.o > 0) lines.push({ ledger: "Other Fixed Charges", dr: false, amount: c.o });
+        var fullNarr = (no ? (no + " ") : "") + (period ? ("[" + period + "] ") : "") + (narr || "Fixed rent charges (no items)");
+        var list = rentBillsLoad();
+        list.push({ id: "rb" + Date.now().toString(36), no: no, date: date, party: party, period: period, rent: c.r, maint: c.m, elec: c.el, other: c.o, gst: c.gst, total: c.tot, narration: fullNarr });
+        rentBillsSave(list);
+        QUEUE.push({
+          id: "rb" + Date.now().toString(36),
+          sync_id: newSyncId(),
+          type: "sales",
+          voucher_type: "Rent Bill",
+          no_items: true,
+          date: date,
+          party: party,
+          amount: c.tot,
+          narration: fullNarr,
+          lines: lines
+        });
+        saveQueue();
+        LAST_SAVED = "Rent Bill " + no + " saved (" + inr(c.tot) + ")";
+        stack.pop();
+        openRentBillsList();
+      };
+    }, 0);
+    return h;
   });
 }
 
@@ -9211,6 +9355,115 @@ function billsCount(ob){
   ((ob && ob.parties) || []).forEach(function(p){ n += ((p.bills||[]).length ? (p.bills||[]).length : 0); });
   return n;
 }
+function visitsLoad(){
+  try{ return JSON.parse(localStorage.getItem("munimji_visits") || "[]"); }catch(e){ return []; }
+}
+function visitsSave(list){
+  try{ localStorage.setItem("munimji_visits", JSON.stringify(list || [])); }catch(e){}
+}
+function openDailySummary(){
+  NAV_ACTIVE = "reports";
+  push("Daily 9 PM Summary", function(){
+    var vs = (D && D.vouchers) || [];
+    var today = todayLocal();
+    var tSales = 0, tRcpt = 0, tPay = 0;
+    vs.forEach(function(v){
+      var d = dmyToISO(v.date) || String(v.date || "");
+      if(d === today){
+        var k = vKind(v);
+        if(k === "sales") tSales += nOf(v.amount);
+        else if(k === "receipt") tRcpt += nOf(v.amount);
+        else if(k === "payment") tPay += nOf(v.amount);
+      }
+    });
+    var cashTot = sum((D && D.cash_bank) || []);
+    var recList = ((D && D.dash && D.dash.receivables) || []).slice(0, 5);
+    var sched = {};
+    try{ sched = JSON.parse(localStorage.getItem("munimji_rem_sched") || "{}"); }catch(e){}
+    var h = '<div class="blk"><div class="ref-co">Daily 9 PM Business Summary</div>'
+      + '<div class="ref-sync">' + esc(today) + ' &middot; ' + esc((D && D.company) || "Company") + '</div></div>';
+    h += '<div class="ref-list">'
+      + '<div class="ref-row"><div><b>Today\'s Sales</b></div><b>' + esc(inr(tSales)) + '</b></div>'
+      + '<div class="ref-row"><div><b>Today\'s Receipts</b></div><b>' + esc(inr(tRcpt)) + '</b></div>'
+      + '<div class="ref-row"><div><b>Today\'s Payments</b></div><b>' + esc(inr(tPay)) + '</b></div>'
+      + '<div class="ref-row"><div><b>Closing Cash &amp; Bank</b></div><b>' + esc(inr(cashTot)) + '</b></div>'
+      + '</div>';
+    h += '<div class="section-h">Who to chase tomorrow</div><div class="ref-list">';
+    if(!recList.length){
+      h += '<div class="ref-row"><div class="sub">No receivables due.</div></div>';
+    } else {
+      recList.forEach(function(p){
+        h += '<div class="ref-row"><div><b>' + esc(p.name || p.party || "") + '</b><div class="sub">Balance: ' + esc(inr(nOf(p.amount || p.closing))) + '</div></div></div>';
+      });
+    }
+    h += '</div>';
+    h += '<div class="section-h">Scheduled Auto-Reminders</div><div class="ref-list">'
+      + '<div class="ref-row" id="remSchedTog" style="cursor:pointer"><div><b>Auto-Reminder Schedule</b><div class="sub">3 days before &middot; on due date &middot; every 7 days overdue (10:00–19:00)</div></div>'
+      + '<span class="pill-btn" style="padding:4px 12px;border-radius:999px;font-size:.75rem;font-weight:700;background:' + (sched.on ? 'var(--accent)' : 'var(--fill)') + ';color:' + (sched.on ? '#fff' : 'var(--muted)') + '">' + (sched.on ? 'ON' : 'OFF') + '</span></div>'
+      + '</div>';
+    setTimeout(function(){
+      var rt = document.getElementById("remSchedTog");
+      if(rt) rt.onclick = function(){
+        sched.on = !sched.on;
+        try{ localStorage.setItem("munimji_rem_sched", JSON.stringify(sched)); }catch(e){}
+        draw(true);
+      };
+    }, 0);
+    return h;
+  });
+}
+function openVisitCheckIn(){
+  NAV_ACTIVE = "reports";
+  push("Salesman Visit / Check-in", function(){
+    var pl = partyLedgerList();
+    var list = visitsLoad();
+    var today = todayLocal();
+    var h = '<div class="glass" style="padding:14px 16px">';
+    h += '<div class="vhead"><b>Log Party Visit</b><span>Check-in &amp; follow-up remark</span></div>';
+    h += '<label class="f">Party Name</label><input class="input" id="vsParty" placeholder="Type party name">'
+      + '<div id="vsPick" class="picklist"></div>';
+    h += '<label class="f">Visit Remark</label><input class="input" id="vsRem" placeholder="e.g. Promised payment by Friday / Order discussed">';
+    h += '<label class="f">Next Follow-up Date</label><input class="input" type="date" id="vsNext" value="' + today + '">';
+    h += '<button type="button" id="vsSaveBtn" class="btn primary" style="width:100%;margin-top:10px;padding:11px;border-radius:12px;font-weight:700">Save Check-in</button>';
+    h += '</div>';
+    h += '<div class="section-h">Recent Visits (' + list.length + ')</div>';
+    if(!list.length){
+      h += '<div class="empty">No salesman visits logged yet.</div>';
+    } else {
+      h += '<div class="ref-list">';
+      list.slice().reverse().slice(0, 20).forEach(function(v){
+        h += '<div class="ref-row"><div><b>' + esc(v.party) + '</b><div class="sub">' + esc(v.remark || "-") + ' &middot; Next: ' + esc(v.next || "-") + '</div></div><div class="ra">' + esc(v.date || "") + '</div></div>';
+      });
+      h += '</div>';
+    }
+    setTimeout(function(){
+      var pIn = document.getElementById("vsParty"), pPick = document.getElementById("vsPick");
+      if(pIn && pPick){
+        pIn.oninput = function(){
+          var q = String(pIn.value || "").trim().toLowerCase();
+          if(!q){ pPick.innerHTML = ""; return; }
+          var hits = pl.filter(function(n){ return n.toLowerCase().indexOf(q) >= 0; }).slice(0, 6);
+          pPick.innerHTML = hits.map(function(n){ return '<div class="pickrow" data-p="' + esc(n) + '">' + esc(n) + '</div>'; }).join("");
+          pPick.querySelectorAll(".pickrow").forEach(function(r){
+            r.onclick = function(){ pIn.value = r.getAttribute("data-p"); pPick.innerHTML = ""; };
+          });
+        };
+      }
+      var sb = document.getElementById("vsSaveBtn");
+      if(sb) sb.onclick = function(){
+        var p = String((document.getElementById("vsParty")||{}).value || "").trim();
+        var rem = String((document.getElementById("vsRem")||{}).value || "").trim();
+        var nx = String((document.getElementById("vsNext")||{}).value || today);
+        if(!p) return;
+        var arr = visitsLoad();
+        arr.push({ id: "v" + Date.now().toString(36), party: p, remark: rem, next: nx, date: today });
+        visitsSave(arr);
+        draw(true);
+      };
+    }, 0);
+    return h;
+  });
+}
 function reportsIndexRows(){
   var R = [];
   function add(sec, tone, icon, name, hint, value, fn){ R.push({sec:sec, tone:tone, icon:icon, name:name, hint:hint, value:value, fn:fn}); }
@@ -9253,6 +9506,8 @@ function reportsIndexRows(){
   add("Books & Registers", "blue", "&#9636;", "Day Book", "Every voucher Tally sent, newest first", vs.length ? vs.length + " vouchers" : "\u2014", openVouchers);
   add("Books & Registers", "amber", "&#8377;", "Cash / Bank Book", "Account wise, with the vouchers", (D.cash_bank||[]).length ? fmtShort(sum(D.cash_bank)) : "\u2014", openCashBank);
   add("Books & Registers", "purple", "&#9636;", "Ledger Vouchers", "Every ledger with its closing balance", (D.trial_balance||[]).length ? (D.trial_balance||[]).length + " ledgers" : "\u2014", openLedger);
+  add("Books & Registers", "green", "&#127769;", "Daily 9 PM Summary", "Today's sales, receipts, cash & tomorrow's chase list", "", openDailySummary);
+  add("Books & Registers", "teal", "&#128205;", "Salesman Visit / Check-in", "Log party visits, remarks & next follow-up", "", openVisitCheckIn);
   // Openings screen is built (openOpenings) but stays off the Reports list
   // until the PC screen exists too - both go live together.
   if((D.ledger_openings||[]).length) add("Books & Registers", "teal", "&#8377;", "Openings", "Every ledger's opening, as Tally sent it", (D.ledger_openings||[]).length + " ledgers", openOpenings);
@@ -16375,10 +16630,10 @@ function trContact(x){
 function trCityPdfRows(){
   var x = trCitySplit(), d = x.d, rows = [], list = trLoad();
   function block(city, count){
-    rows.push([String(city).toUpperCase() + "  (" + count + ")", "", ""]);
+    rows.push(["■ " + String(city).toUpperCase() + "  (" + count + ")", "", ""]);
     list.forEach(function(t){
       if(trCities(t).map(function(c){ return c.toLowerCase(); }).indexOf(String(city).toLowerCase()) < 0) return;
-      rows.push([String(t.name || ""), String(t.gst || ""), trContact(t)]);
+      rows.push(["    " + String(t.name || ""), String(t.gst || ""), trContact(t)]);
     });
   }
   /* 1.457 (owner, 26 Dec 2026: "167 3 4 page me aye"): har shehar aur har
@@ -16389,10 +16644,10 @@ function trCityPdfRows(){
     block(g[0], g[1]);
   });
   if(d.noCity){
-    rows.push(["NO CITY  (" + d.noCity + ")", "", ""]);
+    rows.push(["■ NO CITY  (" + d.noCity + ")", "", ""]);
     list.forEach(function(t){
       if(trCities(t).length) return;
-      rows.push([String(t.name || ""), String(t.gst || ""), trContact(t)]);
+      rows.push(["    " + String(t.name || ""), String(t.gst || ""), trContact(t)]);
     });
   }
   if(!rows.length) rows.push(["No transporters on this phone yet.", "", ""]);
@@ -16410,13 +16665,13 @@ function trCityBlocks(){
     if(city === "No city"){
       var nc = list.filter(function(t){ return trCities(t).length === 0; });
       if(!nc.length) return;
-      blocks.push({city:"NO CITY", n:n, rows:nc.map(function(t){ return [String(t.name||""), String(t.gst||""), trContact(t)]; })});
+      blocks.push({city:"■ NO CITY", n:n, rows:nc.map(function(t){ return ["   " + String(t.name||""), String(t.gst||""), trContact(t)]; })});
       return;
     }
     var rows = list.filter(function(t){
       return trCities(t).map(function(c){ return c.toLowerCase(); }).indexOf(city.toLowerCase()) >= 0;
-    }).map(function(t){ return [String(t.name||""), String(t.gst||""), trContact(t)]; });
-    if(rows.length) blocks.push({city:city.toUpperCase(), n:n, rows:rows});
+    }).map(function(t){ return ["   " + String(t.name||""), String(t.gst||""), trContact(t)]; });
+    if(rows.length) blocks.push({city:"■ " + city.toUpperCase(), n:n, rows:rows});
   });
   return {blocks:blocks, d:d};
 }
@@ -16617,7 +16872,8 @@ function openTransportForm(x){
 }
 /* ===================== 1.434 end ===================== */
 function phSheet(kind){
-  var items = kind === "books" ? [
+  var isRentCo = (typeof coProfileNow === "function" && coProfileNow().typeId === "rental");
+  var items = kind === "books" ? (isRentCo ? [["Rent bills","sales",function(){ openRentBillsList(); },"rentbills"]] : []).concat([
     ["Sales","sales",function(){ openSales(); },"sales"],
     ["Purchases","purch",function(){ openPurchases(); },"purch"],
     ["Cash and bank","bank",function(){ openBank(); },"bank"],
@@ -16626,7 +16882,7 @@ function phSheet(kind){
     ["Reminders","chase",function(){ openChase(); },"party"],
     ["Ledger","ledger",function(){ openLedger(); },"ledger"],
     ["Transporters","ledger",function(){ openTransports(); },"transporters"]
-  ].filter(function(it){ return (typeof coProfileAllowBook !== "function") || coProfileAllowBook(it[3]); }) : [
+  ]).filter(function(it){ return it[3]==="rentbills" || (typeof coProfileAllowBook !== "function") || coProfileAllowBook(it[3]); }) : [
     ["Company profile","profile",function(){ openCompanyProfile(); }],
     ["Profile","profile",function(){ openProfile(); }],
     ["Reports","reports",function(){ openReports(); }],
@@ -18090,7 +18346,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.466</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.467</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.

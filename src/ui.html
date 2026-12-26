@@ -3091,6 +3091,20 @@ function staffPaint(msg){
 function roleStrip(){
   fetch("/api/roles/state", {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(j){
     if(!j || !j.me || !j.me.id) return;
+    window.ROLE_ME = j.me;
+    var p = j.me.perms || {};
+    function hideSel(sel){
+      document.querySelectorAll(sel).forEach(function(el){ el.style.display = "none"; });
+    }
+    if(!p.canViewPnL){
+      hideSel('[data-tab="dash"],[data-tab="reports"],[data-book="ledger"],#tab-dash');
+    }
+    if(!p.canViewBank){
+      hideSel('[data-book="bank"],[data-book="cash"],[data-tab="scan"]');
+    }
+    if(!p.canApproveQueue){
+      hideSel('[data-tab="queue"],#qApproveBtn,#qWriteBtn,.q-approve');
+    }
     var d = document.createElement("div");
     d.id = "roleStrip";
     d.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:9000;background:#1a212b;color:#eef2f7;"
@@ -19911,7 +19925,10 @@ html[data-munim-theme]:not([data-munim-theme="classic"]) #railNav#railNav button
           '<input type="checkbox" id="coShowAllChk" ' + (cp.showAll ? 'checked' : '') + '> ' +
           '<span>Show all menus (override)</span>' +
         '</label>' +
-        '<button class="btn ghost small" type="button" id="coSelectMenusBtn">Select visible menus (' + onCnt + '/' + CO_PC_MENUS.length + ') &rsaquo;</button>' +
+        '<div class="row" style="gap:8px;flex-wrap:wrap">' +
+          (cp.typeId === "rental" ? '<button class="btn primary small" type="button" id="coNewRentBillBtn">+ Rent Bill (Fixed Charges)</button>' : '') +
+          '<button class="btn ghost small" type="button" id="coSelectMenusBtn">Select visible menus (' + onCnt + '/' + CO_PC_MENUS.length + ') &rsaquo;</button>' +
+        '</div>' +
       '</div>';
     var chk = document.getElementById("coShowAllChk");
     if(chk){
@@ -19922,6 +19939,70 @@ html[data-munim-theme]:not([data-munim-theme="classic"]) #railNav#railNav button
     }
     var smb = document.getElementById("coSelectMenusBtn");
     if(smb){ smb.onclick = openMenusStep; }
+    var rbb = document.getElementById("coNewRentBillBtn");
+    if(rbb){ rbb.onclick = openPCRentBill; }
+  }
+  function openPCRentBill(){
+    var m = document.getElementById("coProfileModal");
+    var b = document.getElementById("coProfileModalBody");
+    if(!m || !b) return;
+    m.classList.remove("hide");
+    var list = [];
+    try{ list = JSON.parse(localStorage.getItem("munimji_rent_bills") || "[]"); }catch(e){}
+    var nextNo = "RB/" + String(list.length + 1).padStart(3, "0");
+    var today = new Date().toISOString().slice(0, 10);
+    b.innerHTML =
+      '<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px">' +
+        '<div style="font-weight:700;font-size:16px">Rent Bill (Fixed Charges, No Items)</div>' +
+        '<button class="btn ghost small" type="button" id="pcRbClose">Close</button>' +
+      '</div>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">' +
+        '<label style="font-size:11.5px">Date<input id="pcRbDate" type="date" value="' + today + '" style="width:100%;margin-top:3px;padding:6px 8px;border:1px solid var(--border);border-radius:8px"></label>' +
+        '<label style="font-size:11.5px">Bill No<input id="pcRbNo" value="' + esc(nextNo) + '" style="width:100%;margin-top:3px;padding:6px 8px;border:1px solid var(--border);border-radius:8px"></label>' +
+      '</div>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">' +
+        '<label style="font-size:11.5px">Tenant / Party<input id="pcRbParty" placeholder="Tenant name" style="width:100%;margin-top:3px;padding:6px 8px;border:1px solid var(--border);border-radius:8px"></label>' +
+        '<label style="font-size:11.5px">Rent Period<input id="pcRbPeriod" value="Dec 2026" style="width:100%;margin-top:3px;padding:6px 8px;border:1px solid var(--border);border-radius:8px"></label>' +
+      '</div>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">' +
+        '<label style="font-size:11.5px">Monthly Rent (Rs)<input id="pcRbRent" type="number" class="pcRbAmt" placeholder="0" style="width:100%;margin-top:3px;padding:6px 8px;border:1px solid var(--border);border-radius:8px"></label>' +
+        '<label style="font-size:11.5px">Maintenance (Rs)<input id="pcRbMaint" type="number" class="pcRbAmt" placeholder="0" style="width:100%;margin-top:3px;padding:6px 8px;border:1px solid var(--border);border-radius:8px"></label>' +
+        '<label style="font-size:11.5px">Electricity / Water (Rs)<input id="pcRbElec" type="number" class="pcRbAmt" placeholder="0" style="width:100%;margin-top:3px;padding:6px 8px;border:1px solid var(--border);border-radius:8px"></label>' +
+        '<label style="font-size:11.5px">Other Fixed (Rs)<input id="pcRbOther" type="number" class="pcRbAmt" placeholder="0" style="width:100%;margin-top:3px;padding:6px 8px;border:1px solid var(--border);border-radius:8px"></label>' +
+      '</div>' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 10px;border-radius:8px;background:var(--surface-2,rgba(0,0,0,.04));margin-bottom:10px">' +
+        '<span>Total Fixed Charges</span><b id="pcRbTotal">Rs 0.00</b>' +
+      '</div>' +
+      '<div id="pcRbMsg" class="muted" style="font-size:11.5px;margin-bottom:8px"></div>' +
+      '<button class="btn primary" type="button" id="pcRbSave" style="width:100%">Save Rent Bill</button>';
+    document.getElementById("pcRbClose").onclick = closeModal;
+    function calc(){
+      var tot = ["pcRbRent","pcRbMaint","pcRbElec","pcRbOther"].reduce(function(s, id){
+        return s + (Number((document.getElementById(id)||{}).value) || 0);
+      }, 0);
+      document.getElementById("pcRbTotal").textContent = "Rs " + tot.toFixed(2);
+      return tot;
+    }
+    b.querySelectorAll(".pcRbAmt").forEach(function(el){ el.oninput = calc; });
+    document.getElementById("pcRbSave").onclick = function(){
+      var party = String(document.getElementById("pcRbParty").value || "").trim();
+      var tot = calc();
+      if(!party || tot <= 0){ document.getElementById("pcRbMsg").textContent = "Enter Tenant name and at least one charge."; return; }
+      list.push({
+        id: "rb" + Date.now().toString(36),
+        no: document.getElementById("pcRbNo").value,
+        date: document.getElementById("pcRbDate").value,
+        party: party,
+        period: document.getElementById("pcRbPeriod").value,
+        rent: Number(document.getElementById("pcRbRent").value || 0),
+        maint: Number(document.getElementById("pcRbMaint").value || 0),
+        elec: Number(document.getElementById("pcRbElec").value || 0),
+        other: Number(document.getElementById("pcRbOther").value || 0),
+        total: tot
+      });
+      try{ localStorage.setItem("munimji_rent_bills", JSON.stringify(list)); }catch(e){}
+      closeModal();
+    };
   }
   function openMenusStep(){
     var m = document.getElementById("coProfileModal");
