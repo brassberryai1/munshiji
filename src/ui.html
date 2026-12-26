@@ -19597,6 +19597,11 @@ html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .card:hover{b
 html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .dcard:hover *,
 html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .tile:hover *,
 html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .card:hover *{color:var(--mj-bg)!important;-webkit-text-fill-color:var(--mj-bg)!important}
+/* 1.456: dark themes me accent khud halka hota hai, isliye chune hue switch
+   ka akshar theme ke page rang (gehra) me jaata hai - safed par safed nahi. */
+html[data-mode="dark"][data-munim-theme] .pagegrid .mdswitch button.on,
+html[data-mode="dark"][data-munim-theme] .pagegrid .mdswitch button:hover{color:var(--mj-bg,#0b1410)!important;-webkit-text-fill-color:var(--mj-bg,#0b1410)!important}
+
 
 html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .dhead,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .dhead *,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .dsub,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .dsub *,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .muted,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .note,html[data-munim-theme]:not([data-munim-theme="classic"]) .rail .rnav .pm-head+*,html[data-munim-theme]:not([data-munim-theme="classic"]) .rail .rnav .pm-prev{color:var(--mj-muted)!important;-webkit-text-fill-color:var(--mj-muted)!important}
 html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid svg text{fill:var(--mj-text)!important}
