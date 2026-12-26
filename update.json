@@ -1,8 +1,8 @@
 {
- "version": "1.427",
+ "version": "1.428",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.427/Munshi-1.427.exe",
- "sha256": "9fd4651e2606b5599a69fdc230ec9109bf2ab362045d72a9437dc56f2056a8ed",
- "size": 14766080,
- "notes": "1.427: three new Alerts rows, PC and phone - MSME 45-day payment (Sec 43B(h), only suppliers you mark as MSME), overdue bill interest at a yearly rate from Tally's due date or your credit days (shown only, added to no total), and a stock reorder level per item. Tally sends none of these flags, so nothing is guessed."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.428/Munshi-1.428.exe",
+ "sha256": "a93433789528c7aa37f261168fa3f25a518e3123c1cb9a55611970ed9845262c",
+ "size": 14761984,
+ "notes": "1.428: phone page - removed the big empty gap under the last card on every screen (two bottom paddings were stacked: the screen area kept room for the bottom bar, and an empty footer added 132px more, while the page already leaves room for the bar and the + button)."
 }

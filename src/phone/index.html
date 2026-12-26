@@ -1054,7 +1054,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.427 -->
+<!-- BUILD:1.428 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1327,6 +1327,11 @@ body.th-navy .app-msg-float .app-msg,body.th-dark .app-msg-float .app-msg{backgr
 <style id="v1291">
 /* 1.291: neeche ki patti aakhri card ko na dhake - har screen par. --navh JS naapta hai. */
 main#view{padding-bottom:calc(var(--navh,76px) + 36px + env(safe-area-inset-bottom))!important}
+/* 1.428: khaali jagah hatai (owner, 26 Dec 2026, screenshots). Aakhri card ke neeche ~260px khaali tha:
+   #view ka navh+36px, upar se khaali #foot ko footer{padding-bottom:132px}. Body ka 200px (1.374) pehle se
+   patti aur + button ke liye jagah rakhta hai, isliye #view ko thodi si jagah kaafi hai aur khaali #foot chhup jaata hai. */
+main#view{padding-bottom:12px!important}
+#foot:empty{display:none!important}
 .ph-sheet{bottom:var(--navh,76px)!important}
 .ph-sheet .sh-body{padding-bottom:14px!important}
 .app-msg-float{bottom:calc(var(--navh,76px) + 14px)!important}
@@ -1430,7 +1435,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.427";                       // is page ka apna build
+var BUILD = "1.428";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -15630,7 +15635,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.427</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.428</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.

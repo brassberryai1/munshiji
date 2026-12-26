@@ -1,6 +1,8 @@
 # PENDING.md - the one pending list for Munshiji
 
 ## Reported by the owner - do first
+- [x] **Empty space under the last card on every phone screen** (owner, 26 Dec 2026, screenshots) - done in 1.428, phone only (`src/phone/index.html`, style v1291): `main#view` bottom padding 12px, empty `#foot` hidden. PC has no such gap.
+- [ ] **Check 1.428 on a real phone** (both themes; nothing hidden under the bottom bar, + and Theme buttons).
 - [x] **Remove Aaj ka haal and Agle 30 din cards** (owner, 25 Dec 2026, screenshots) - done in 1.420. Phone home (`src/phone/index.html`): `phTodayHTML` and `phForecastHTML` and their calls removed from both home layouts. PC (`src/ui.html`): `todayCardHTML` / `forecastCardHTML` were already not painted anywhere, so the dead functions were deleted. Go endpoints `today.go` / `forecast.go` stay: the Alerts card (Cash & payments) still reads `today`. Leftover (PC evening-summary handlers without buttons) fixed in 1.425: the buttons are back on the Alerts card.
 - [ ] **Check 1.420 phone home on a real phone** (both themes: the two cards are gone, Alerts card still shows).
 - [x] **Particulars: only "Sales - item" for GST INVOICE vouchers** (owner, 25 Dec 2026) - done in 1.416, PC and phone (`lmPart`). The 1.412 filter only ran when the voucher type said "Sales"/"Purchase"; a type like "GST INVOICE" fell through and showed the packing / labour / dalali ledgers. Now any type with "invoice" is Sales (Purchase if it says purchase), showing only the item names; no item = just "Sales".
@@ -24,11 +26,11 @@ Show the owner the "Next up" items and ask which one to do before changing any c
 At the end of a session, update this file in the same push: tick what you finished (with commit + version),
 move new work in, and write "Where the last session stopped".
 
-Last updated: 26 Dec 2026, after 1.425. Older handoff issues: #2 to #9.
+Last updated: 26 Dec 2026, after 1.428. Older handoff issues: #2 to #9.
 
 ## Where the last session stopped
-After 1.427 (card I session, 26 Dec 2026, ~09:40 IST). 1.427: three Alerts rows - MSME 45-day (Sec 43B(h)), overdue-bill interest, stock reorder level - as shared pure functions with a drift test, both surfaces, plus the demo fixture and its answers in ANSWERS.md. Code, tests and docs are pushed (2d678b9, 6b419e3, c1a6dcc); the demo-company browser check passed against ANSWERS.md on both surfaces; release v1.427 is published and `update.json` points at it. 1.426 (earlier the same day) shipped the party statement PDF; its release v1.426 is published.
-Next up, in list order: the 1.427 browser check against ANSWERS.md, the 1.427 exe release + update.json, add leak-check to ci.yml (owner is doing that file), device check of 1.409-1.427 on a real PC and phone, credit limit sync, GSTR-2B CDNRA.
+After 1.428 (Hark, 26 Dec 2026, ~09:30 IST). 1.428: phone page only - removed the big empty gap under the last card on every screen (owner's screenshots, Reports and Dashboard). Cause: `main#view` kept `navh + 36px` at the bottom and the always-empty `#foot` got `footer{padding-bottom:132px}`, on top of the body's 200px (1.374) that already clears the bottom bar and the + button. Now `main#view` has 12px and `#foot:empty` is hidden. PC (`src/ui.html`) has no such gap, so no PC change. go vet, go test and go test -tags write pass; leak-check clean; release v1.428 with `Munshi-1.428.exe`, `update.json` points at it.
+Next up, in list order: check 1.428 on a real phone (last card ends just above the footer, footer and last line not hidden by the bottom bar or the + / Theme buttons, both themes), add leak-check to ci.yml (owner is doing that file), device check of 1.409-1.427 on a real PC and phone, credit limit sync, GSTR-2B CDNRA.
 
 ## Next up (MunimJi AI feature blueprint)
 
