@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // 1.407: pichhle saal ki sales sirf period se pehle ke 12 mahino se banti hai.
 func TestPrevYearSalesMonthly(t *testing.T) {
@@ -34,5 +37,62 @@ func TestPrevYearSalesMonthlyBadFrom(t *testing.T) {
 	}
 	if got := prevYearSalesMonthly(nil, "20260401"); got == nil || len(got) != 0 {
 		t.Fatalf("no rows: want empty non-nil list, got %v", got)
+	}
+}
+
+// 1.439: pichhla saal Tally ki apni rows se - mahine-war jod.
+func TestPrevYearAggregate(t *testing.T) {
+	rows := []map[string]string{
+		{"date": "20250410", "type": "Sales", "amount": "1000"},
+		{"date": "20250420", "type": "Sales", "amount": "500"},
+		{"date": "20250415", "type": "Purchase", "amount": "700"},
+		{"date": "20250416", "type": "Receipt", "amount": "300"},
+		{"date": "20250417", "type": "Payment", "amount": "200", "ledger": "Rent"},
+		{"date": "20250502", "type": "Sales", "amount": "900"},
+		// period se bahar - kabhi nahi ginna
+		{"date": "20240331", "type": "Sales", "amount": "9999"},
+		{"date": "20260401", "type": "Sales", "amount": "8888"},
+	}
+	got := prevYearAggregate(rows, "20250401", "20260331", map[string]string{"Rent": "Indirect Expenses"})
+	if len(got.Months) != 2 {
+		t.Fatalf("months = %d, want 2: %+v", len(got.Months), got.Months)
+	}
+	apr := got.Months[0]
+	if apr.Month != "Apr 2025" || apr.Sales != 1500 || apr.Purchase != 700 || apr.CashIn != 300 || apr.CashOut != 200 {
+		t.Fatalf("April is wrong: %+v", apr)
+	}
+	if !apr.HasProfit || apr.Expense != 200 || apr.Profit != 600 {
+		t.Fatalf("April profit is wrong: %+v", apr)
+	}
+	if may := got.Months[1]; may.Sales != 900 {
+		t.Fatalf("May sales = %v", may.Sales)
+	}
+	// groups na hon to profit nahi, aur note wahi kehta hai
+	noGroups := prevYearAggregate(rows, "20250401", "20260331", nil)
+	if noGroups.Months[0].HasProfit {
+		t.Fatal("profit was shown without the ledger groups")
+	}
+	if !strings.Contains(noGroups.Note, "ledger groups") {
+		t.Fatalf("the note does not say why profit is missing: %q", noGroups.Note)
+	}
+	// khaali reply - note, koi mahina nahi
+	empty := prevYearAggregate(nil, "20250401", "20260331", nil)
+	if len(empty.Months) != 0 || empty.Note == "" {
+		t.Fatalf("an empty reply did not say so: %+v", empty)
+	}
+	// galat taareekh - saaf note
+	bad := prevYearAggregate(rows, "nope", "20260331", nil)
+	if len(bad.Months) != 0 || bad.Note == "" {
+		t.Fatalf("a bad date did not say so: %+v", bad)
+	}
+}
+
+func TestPrevYearRange(t *testing.T) {
+	f, to, ok := prevYearRange("20260401")
+	if !ok || f != "20250401" || to != "20260331" {
+		t.Fatalf("prevYearRange = %q %q %v", f, to, ok)
+	}
+	if _, _, ok := prevYearRange(""); ok {
+		t.Fatal("an empty date was accepted")
 	}
 }
