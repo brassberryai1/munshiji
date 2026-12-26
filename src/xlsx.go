@@ -14,10 +14,10 @@ import (
 // Excel, LibreOffice aur Google Sheets teeno ise khol lete hain.
 
 type xlsxBook struct {
-	Company   string
-	Period    string
-	Title     string
-	Rows      []searchRow
+	Company string
+	Period  string
+	Title   string
+	Rows    []searchRow
 	/* 1.442: har voucher ke transport fields - LR, e-way bill, vehicle,
 	   freight, transporter. Jo Tally ne nahi bheja, wo "not sent" padhta
 	   hai; khaali column chhodna hi woh bug tha jo owner ne pakda. */
