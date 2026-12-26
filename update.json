@@ -1,8 +1,8 @@
 {
- "version": "1.463",
+ "version": "1.464",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.463/Munshi-1.463.exe",
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.464/Munshi-1.464.exe",
  "size": 15162880,
- "notes": "1.463: Books > Ledger opens Tally Ledger Groups (Sundry Debtors, Sundry Creditors, Bank Accounts, Stock-in-Hand, Fixed Assets, Direct/Indirect Expenses) on both PC and phone, with group-to-ledger-to-statement drill-down.",
+ "notes": "1.464: Company Profile & Business Type drill-down UI (Wholesale, Retail, Rental, Investment, Service, Manufacturer) with adaptive Books menus on both Phone and PC.",
  "sha256": "49475efd6a2630feb984a200fd627ce9473416c7de3fd4b252463ef5460088ae"
 }
