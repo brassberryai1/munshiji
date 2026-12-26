@@ -537,7 +537,10 @@ def answer(body):
                          ("Debtor One", "INV-130", "10-Dec-26", 10000.0),
                          ("Debtor Two", "INV-129", "12-Dec-26", 16000.0)]
             else:
-                bills = [("Creditor One", "PUR-77", "15-Nov-26", 221000.0)]
+                # 1.427: do bill - ek 45 din se purana (MSME alert ke liye),
+                # jod wahi 2,21,000.00. ANSWERS.md me jawab likhe hain.
+                bills = [("Creditor One", "PUR-70", "01-Oct-26", 100000.0),
+                         ("Creditor One", "PUR-77", "15-Nov-26", 121000.0)]
             out = []
             for party, ref, dt, amt in bills:
                 out.append('<BILLFIXED><BILLDATE>%s</BILLDATE><BILLREF>%s</BILLREF>'

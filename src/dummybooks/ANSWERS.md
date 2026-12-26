@@ -61,3 +61,11 @@ PUR/001 24-04 Purchase Accounts Dr 1,21,000 / Creditor One Cr 1,21,000
 | Trial Balance | 17 ledgers, debits 24,07,250.00, credits 24,07,250.00 |
 | Outstanding | to be received 1,00,000.00 (two debtors), to be paid 2,41,000.00 (two creditors), 3 ledgers named once in the footer as having no head |
 | Phone page | sales 1,85,000.00, purchase 1,21,000.00, receivables 1,00,000.00, payables 2,41,000.00, cash 53,000.00, bank 10,70,000.00 Cr |
+| Alerts, MSME 45-day (mark Creditor One as MSME) | 1 bill past 45 days: PUR-70, 01-Oct-26, 100,000.00 (86 days on 26 Dec 2026); 1 nearing: PUR-77, 15-Nov-26 (41 days). Creditor Two is not marked, so it is not counted |
+| Alerts, overdue interest (rate 18% a year, credit days 30) | 2 bills late: PUR-70 56 days late (bill date + 30 = 31-Oct-26) = 6,103.23; PUR-77 11 days late (Tally's own due date 15-Dec-26) = 542.47; total 6,645.70. Shown only, added to no total |
+| Alerts, stock reorder (level 150 on Sample Item A, 50 on Sample Item B) | 2 items at or below their level: Sample Item A 100.00 BAG (level 150) and Sample Item B 40.00 BAG (level 50), 37,000.00 on the shelf |
+
+The last row counts an item at or below its level: 100.00 <= 150 and 40.00 <= 50, so both are in.
+Setting Sample Item A's level to 50 leaves it above (100 > 50) and the row must say 1 item. The
+quantities come from Tally's stock summary; a quantity the app cannot read as a number must be
+named as not counted, never guessed.

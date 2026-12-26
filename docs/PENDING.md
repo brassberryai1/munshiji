@@ -27,8 +27,8 @@ move new work in, and write "Where the last session stopped".
 Last updated: 26 Dec 2026, after 1.425. Older handoff issues: #2 to #9.
 
 ## Where the last session stopped
-After 1.426 (card H session, 26 Dec 2026, ~09:40 IST). 1.426: party statement PDF on the phone (ledger + open bills), one tap, WhatsApp through the share sheet and wa.me when there is none; PC's Statement PDF moved onto the same shared code. Commits c494b3f (the work) and 1a2c041 (update.json) on main; release v1.426 carries `Munshi-1.426.exe` (sha256 21bef35f3b1e841da0a8f7d4f5b262f1a8f82c69680dd5e8e2f0c103c57bffc5, 14,738,432 bytes) and `update.json` points at it; the exe was downloaded again from its release URL and the size and sha256 matched. Tests: `go vet`, `go test` (both builds), `gofmt -l src` empty, `scripts/leak-check.sh` clean, new `src/stmt_drift_test.go` (PC and phone copies in node: 2 bills, a party with nothing, 520 bills with a Hindi name). Demo company check in headless Chrome at 360px on two themes, and 520 bills gave a 15-page PDF with the table head repeated. Not done: a real Android/iPhone share sheet (the share call was stubbed in the browser), and the "party with no voucher at all" branch seen on a screen (the node test covers that case).
-Next up, in list order: add leak-check to ci.yml (owner is committing that file himself), device check of 1.409-1.426 on a real PC and phone (and a fresh sync on live Tally for 1.417), credit limit sync, GSTR-2B CDNRA.
+After 1.427 (card I session, 26 Dec 2026, ~09:40 IST). 1.427: three Alerts rows - MSME 45-day (Sec 43B(h)), overdue-bill interest, stock reorder level - as shared pure functions with a drift test, both surfaces, plus the demo fixture and its answers in ANSWERS.md. Code, tests and docs are pushed; the browser check with the demo company and the 1.427 exe release were not done in this session. 1.426 (earlier the same day) shipped the party statement PDF; its release v1.426 is published.
+Next up, in list order: the 1.427 browser check against ANSWERS.md, the 1.427 exe release + update.json, add leak-check to ci.yml (owner is doing that file), device check of 1.409-1.427 on a real PC and phone, credit limit sync, GSTR-2B CDNRA.
 
 ## Next up (MunimJi AI feature blueprint)
 
@@ -68,6 +68,15 @@ Low - cleanup
 - [ ] **Daily 9 pm summary on the phone** (sales, receipts, cash, who to chase tomorrow).
 - [x] **Remove duplicates** - done 7c1f489 (Hark, 25 Dec 2026): deleted `src/pages/` (old 1.373 phone page copy, unreferenced) and `src/mock-tally.py` (identical to `src/dummybooks/mock-tally.py`).
 - [x] **gofmt** `src/reply.go` and `src/main.go` - done 47275c5 (Hark, 25 Dec 2026), formatting only. The other 18 files listed by `gofmt -l` (dash.go, i18n.go, ledgerrange.go, probe.go, scanbank.go and the rest) done after 1.420 (Hark, 25 Dec 2026), formatting only; `gofmt -l src` is now empty.
+
+## Card I from the handoff guide (26 Dec 2026)
+- [x] **MSME 45-day payment alert (Sec 43B(h))** - done in 1.427, PC and phone: Alerts row "MSME 45-day payment". Only suppliers he marks as MSME are counted (key `munimji_msme_parties`, set by tapping a supplier chip on the row itself); a bill at 45+ days is "past", 30-44 days is "nearing", a bill with no date is named as not counted. Tally sends no MSME flag, so nothing is assumed - the row says what it counted.
+- [x] **Interest on overdue bills** - done in 1.427, PC and phone: rate chips 0/12/18/24% a year (key `munimji_interest_rate`), due date from Tally's own `due_date` when it sent one, else bill date + credit days (key `munimji_credit_days`, default 0 = not worked out). Interest is shown only and added to no total; a bill with neither due date nor credit days is named as not counted.
+- [x] **Stock reorder level** - done in 1.427, PC and phone: per-item level set from the row (key `munimji_reorder_levels`); an item at or below its level is listed with its quantity, and a quantity the app cannot read as a number is named as not counted. Tally sends no ReorderLevel.
+- [x] Shared pure functions `alMsme` / `alInterest` / `alReorder` (+ text builders, `alQtyNum`, `alDayNum`, `alBillsOf`), identical on both pages, tested by `src/alerts_new_drift_test.go` (happy, nothing-set, no-date, unreadable qty, future due date, month lengths).
+- [x] Demo fixtures: `mock-tally.py` now sends Creditor One's 2,21,000.00 as two bills (PUR-70 01-Oct-26 = 86 days, PUR-77 15-Nov-26 = 41 days) so the MSME row has a real 45+ day bill; the expected answers for all three rows are in `src/dummybooks/ANSWERS.md` before the run.
+- [ ] **Check 1.427 on a real PC and phone** and in the browser with the demo company: mark Creditor One MSME, set 18% + 30 credit days, set levels 150/50, and compare with ANSWERS.md.
+- [ ] **1.427 exe on GitHub Releases** + `update.json`.
 
 ## Hark app review, 25 Dec 2026 (owner said add to the list)
 Gaps found by reading the code after 1.421. "(same as ...)" means it is already listed above; do it from there.

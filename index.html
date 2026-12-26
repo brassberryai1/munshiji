@@ -1054,7 +1054,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.426 -->
+<!-- BUILD:1.427 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1430,7 +1430,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.426";                       // is page ka apna build
+var BUILD = "1.427";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -4420,6 +4420,188 @@ function alCashChip(n){ return n >= 100000 ? (n / 100000) + "L" : (n / 1000) + "
 function alGstText(g){
   return g.map(function(x){ return x.form + " for " + x.period + ": " + x.label + (x.days === 0 ? ", today" : ", in " + x.days + (x.days === 1 ? " day" : " days")); }).join("; ");
 }
+/* 1.427: teen naye alert rows - MSME ka 45 din (Sec 43B(h)), overdue bill ka
+   byaaj, aur stock ka reorder level. Teeno ka hisaab yahan, DOM ke bina, is
+   liye alerts_drift_test.go dono page ki copy node me chala kar milata hai.
+   Tally ye teen cheezein nahi bhejta: MSME ka nishaan, reorder level, aur
+   credit days. Jo wo nahi bhejta wo banaya nahi jaata - row saaf likhti hai ki
+   figure kahan se aaya aur kahan nahi aaya. */
+var AL_MSME_DAYS = 45;                 // Sec 43B(h): 45 din
+var AL_MSME_SOON = 30;                 // itne din par pehle se dikhao
+var AL_INT_RATES = [0, 12, 18, 24];    // % saalana; 0 = band
+function alQtyNum(q){
+  // "12 KGS" -> 12, "1,234.50 PCS" -> 1234.5, "5.00" -> 5, kuch bhi nahi -> null
+  var m = String(q == null ? "" : q).replace(/,/g, "").match(/-?\d+(?:\.\d+)?/);
+  return m ? Number(m[0]) : null;
+}
+function alDayNum(iso){
+  // "2026-12-26", "20261226" ya "26-Dec-2026" -> 20261226 (tulna ke liye), warna null
+  var t = String(iso == null ? "" : iso).trim();
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(t);
+  if(m) return Number(m[1] + m[2] + m[3]);
+  if(/^\d{8}$/.test(t)) return Number(t);
+  var mm = /^(\d{1,2})-([A-Za-z]{3})-(\d{4})$/.exec(t);
+  if(mm){
+    var MON = {jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+    var mo = MON[mm[2].toLowerCase()];
+    if(mo) return Number(mm[3] + ("0" + mo).slice(-2) + ("0" + mm[1]).slice(-2));
+  }
+  return null;
+}
+/* D.creditors / D.debtors ki shakal PC aur phone dono me ek hi hai - bill rows
+   ko wahi roop do jo teen naye alert functions maangte hain. Bill ka din (age)
+   Tally ke "due" field me aata hai, aur uski apni due date "due_date" me
+   (jab wo bheji ho). */
+function alBillsOf(bucket){
+  var out = [];
+  (((bucket || {}).parties) || []).forEach(function(p){
+    if(!p || !p.name) return;
+    var bills = [];
+    (p.bills || []).forEach(function(b){
+      if(!b) return;
+      bills.push({no: b.bill, date: b.date, iso: b.iso, due: b.due_date || "",
+                  days: (b.due == null || b.due === "") ? null : Number(b.due),
+                  amt: Number(b.amount || 0)});
+    });
+    out.push({name: p.name, bills: bills});
+  });
+  return out;
+}
+/* Teen local settings - sirf is device par, wahi keys PC aur phone par. */
+function alRateAt(){ var n = Number(alJson("munimji_interest_rate", 0)); return AL_INT_RATES.indexOf(n) >= 0 ? n : 0; }
+function alCreditDays(){ var n = Number(alJson("munimji_credit_days", 0)); return (isFinite(n) && n >= 0 && n <= 365) ? n : 0; }
+function alTodayIso(){ var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+function alJson(key, def){
+  try{ var v = JSON.parse(localStorage.getItem(key) || "null"); return v == null ? def : v; }catch(e){ return def; }
+}
+function alSetJson(key, val){ try{ localStorage.setItem(key, JSON.stringify(val)); }catch(e){} }
+function alSame(a, b){ return String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase(); }
+/* MSME: sirf wo supplier bill jinhe wo khud MSME bataye (key munimji_msme_parties).
+   past = 45 din ya zyada (Sec 43B(h) ka niyam), soon = 30 se 44 din. Jis bill
+   ki tareekh hi nahi, wo "unknown" me - uska din gina nahi jaata. */
+function alMsme(parties, flagged, days, soon){
+  days = days || AL_MSME_DAYS; soon = soon == null ? AL_MSME_SOON : soon;
+  var flag = (flagged || []).map(function(x){ return String(x || "").trim().toLowerCase(); });
+  var out = {days: days, soon: soon, past: 0, nearly: 0, unknown: 0, total: 0, bills: [], unmarked: []};
+  (parties || []).forEach(function(p){
+    if(!p || !p.name) return;
+    var isM = flag.indexOf(String(p.name).trim().toLowerCase()) >= 0;
+    var open = 0;
+    (p.bills || []).forEach(function(b){
+      var amt = Number(b && b.amt || 0);
+      if(!(amt > 0.5)) return;
+      open += amt;
+      if(!isM) return;
+      var age = (b.days == null || !isFinite(Number(b.days))) ? null : Number(b.days);
+      if(age == null){ out.unknown++; return; }
+      if(age >= days){
+        out.past++; out.total += amt;
+        out.bills.push({party: p.name, no: String(b.no || "-"), date: String(b.date || ""), days: age, amt: amt});
+      } else if(age >= soon){ out.nearly++; }
+    });
+    if(!isM && open > 0.5) out.unmarked.push({name: p.name, open: open});
+  });
+  out.bills.sort(function(a, b){ return b.days - a.days; });
+  out.unmarked.sort(function(a, b){ return b.open - a.open; });
+  return out;
+}
+function alMsmeText(r){
+  if(!r) return "";
+  if(!r.past && !r.nearly){
+    if(r.unknown) return "No MSME supplier bill at or past " + r.days + " days; " + r.unknown + " bill" + (r.unknown === 1 ? "" : "s") + " has no date, so it is not counted.";
+    return "No MSME supplier bill at or past " + r.days + " days.";
+  }
+  var t = [];
+  if(r.past) t.push(r.past + " bill" + (r.past === 1 ? "" : "s") + " at " + r.days + "+ days, " + lmAmt(r.total) + ": "
+    + r.bills.slice(0, 3).map(function(b){ return b.party + " " + b.no + " (" + b.days + "d)"; }).join(", ")
+    + (r.bills.length > 3 ? " +" + (r.bills.length - 3) + " more" : ""));
+  if(r.nearly) t.push(r.nearly + " reaching " + r.days + " days in " + (r.days - r.soon) + " days");
+  if(r.unknown) t.push(r.unknown + " bill" + (r.unknown === 1 ? "" : "s") + " with no date, not counted");
+  return t.join("; ") + ". Sec 43B(h) disallows the expense if paid late.";
+}
+/* Overdue bill ka byaaj: rate saalana (key munimji_interest_rate). Due date
+   Tally ne bheji ho to wahi, warna bill ki tareekh + credit days (key
+   munimji_credit_days). Dono na hon to bill "no due date" - uska byaaj nahi
+   banaya jaata, sirf gina jaata hai. Byaaj kisi total me nahi judta. */
+function alInterest(parties, ratePct, todayIso, creditDays){
+  var rate = Number(ratePct || 0), cd = Number(creditDays || 0), today = alDayNum(todayIso);
+  var out = {rate: rate, creditDays: cd, n: 0, total: 0, rows: [], noDue: 0, basis: ""};
+  if(!(rate > 0) || today == null) return out;
+  (parties || []).forEach(function(p){
+    if(!p || !p.name) return;
+    (p.bills || []).forEach(function(b){
+      var amt = Number(b && b.amt || 0);
+      if(!(amt > 0.5)) return;
+      var due = alDayNum(b.due), basis = "Tally's due date";
+      if(due == null){
+        var billDay = alDayNum(b.iso);
+        if(billDay != null && cd > 0){ due = billDay + cd; basis = "bill date + " + cd + " days"; }
+      }
+      if(due == null){ out.noDue++; return; }
+      var late = alLateDays(due, today);
+      if(late <= 0) return;
+      var it = amt * rate / 100 * late / 365;
+      out.n++; out.total += it;
+      out.rows.push({party: p.name, no: String(b.no || "-"), due: String(b.due || ""), late: late, amt: amt, interest: it, basis: basis});
+    });
+  });
+  out.rows.sort(function(a, b){ return b.interest - a.interest; });
+  return out;
+}
+/* alLateDays: do yyyymmdd ke beech din (due se aaj tak), mahine ke din sahi. */
+function alLateDays(dueNum, todayNum){
+  function parts(n){ return [Math.floor(n / 10000), Math.floor(n / 100) % 100, n % 100]; }
+  var a = parts(dueNum), b = parts(todayNum);
+  var d1 = new Date(a[0], a[1] - 1, a[2]), d2 = new Date(b[0], b[1] - 1, b[2]);
+  return Math.round((d2 - d1) / 864e5);
+}
+function alInterestText(r){
+  if(!r || !(r.rate > 0)) return "No rate set, so no interest is worked out. Set a rate to see it.";
+  if(!r.n){
+    return "No bill is past its due date" + (r.noDue ? "; " + r.noDue + " bill" + (r.noDue === 1 ? "" : "s") + " has no due date or credit days, so no interest can be worked out." : ".");
+  }
+  var top = r.rows.slice(0, 2).map(function(x){ return x.party + " " + x.no + " (" + x.late + "d late, " + lmAmt(x.interest) + ")"; }).join(", ");
+  return r.n + " bill" + (r.n === 1 ? "" : "s") + " late, interest " + lmAmt(r.total) + " at " + r.rate + "% a year: " + top
+    + (r.rows.length > 2 ? " +" + (r.rows.length - 2) + " more" : "")
+    + (r.noDue ? ". " + r.noDue + " bill" + (r.noDue === 1 ? "" : "s") + " has no due date, not counted." : ".")
+    + " Interest is shown only - it is not added to any total.";
+}
+/* Reorder level: level wo khud har item par set karta hai (key
+   munimji_reorder_levels). Tally ReorderLevel nahi bhejta, is liye banaya nahi
+   jaata. Qty Tally ki string hai ("12 KGS") - number nikal kar tulna hoti hai,
+   na nikle to item "qty not read" me. */
+function alReorder(items, levels){
+  var lv = levels || {};
+  var out = {n: 0, rows: [], noLevel: 0, unread: [], value: 0};
+  (items || []).forEach(function(it){
+    if(!it || !it.item) return;
+    var want = Number(lv[it.item] || 0);
+    if(!(want > 0)){ out.noLevel++; return; }
+    var q = alQtyNum(it.qty);
+    if(q == null){ out.unread.push(it.item); return; }
+    if(q <= want){
+      out.n++;
+      out.rows.push({item: it.item, qty: String(it.qty || ""), qtyNum: q, level: want, value: Number(it.value || 0)});
+      out.value += Number(it.value || 0);
+    }
+  });
+  out.rows.sort(function(a, b){ return (a.qtyNum - a.level) - (b.qtyNum - b.level); });
+  return out;
+}
+function alReorderText(r){
+  if(!r) return "";
+  if(!r.n){
+    var t = "No item is at or below its reorder level.";
+    if(r.noLevel) t += " " + r.noLevel + " item" + (r.noLevel === 1 ? "" : "s") + " has no level set.";
+    if(r.unread.length) t += " Qty not read for " + r.unread.slice(0, 3).join(", ") + (r.unread.length > 3 ? " +" + (r.unread.length - 3) : "") + ".";
+    return t;
+  }
+  return r.n + " item" + (r.n === 1 ? "" : "s") + " at or below the level"
+    + (r.value ? " (" + lmAmt(r.value) + " on the shelf)" : "") + ": "
+    + r.rows.slice(0, 3).map(function(x){ return x.item + " " + x.qty + " (level " + x.level + ")"; }).join(", ")
+    + (r.rows.length > 3 ? " +" + (r.rows.length - 3) + " more" : "") + "."
+    + (r.unread.length ? " Qty not read for " + r.unread.slice(0, 3).join(", ") + (r.unread.length > 3 ? " +" + (r.unread.length - 3) : "") + ", so those are not counted." : "");
+}
 var PH_ALERT_PARTY = [30, 45, 60], PH_ALERT_STOCK = [60, 90, 120];
 function phAlertDays(key, opts, def){
   var n = 0; try{ n = Number(localStorage.getItem(key)); }catch(e){}
@@ -4486,6 +4668,30 @@ function phAlertsHTML(){
       + AL_CASH_OPTS.map(function(n){ return '<button type="button" class="phal-chip'+(n===cat?" on":"")+'" data-phalk="cash" data-phalv="'+n+'">'+alCashChip(n)+'</button>'; }).join("")
       + '</span></div><div class="phal-n'+(cn?" bad":"")+'">'+(cn ? cn+(cn===1?" alert":" alerts") : "None")+'</div>'
       + '<div class="phal-sub">'+esc(cbits.join("; "))+'. Limit '+esc(inr(cat))+'.</div></div>';
+    /* 1.427: MSME 45 din, overdue ka byaaj, reorder level - PC ke Alerts card
+       jaisa, wahi shared functions aur wahi local keys (is device par). */
+    var creds = alBillsOf(D && D.creditors);
+    var msmeFlag = alJson("munimji_msme_parties", []);
+    var ms = alMsme(creds, msmeFlag, AL_MSME_DAYS, AL_MSME_SOON);
+    h += '<div class="phal-row"><div class="phal-head"><b>MSME 45-day payment</b></div>'
+      + '<div class="phal-n'+(ms.past ? " bad" : "")+'">'+(ms.past ? ms.past+" bill"+(ms.past===1?"":"s")+" past "+AL_MSME_DAYS+" days" : (ms.nearly ? ms.nearly+" nearing" : "None"))+'</div>'
+      + '<div class="phal-sub">'+esc(alMsmeText(ms))+'</div>'
+      + (ms.unmarked.length ? '<div class="phal-sub" style="margin-top:4px">Mark a supplier as MSME: '
+          + ms.unmarked.slice(0,3).map(function(x){ return '<button type="button" class="phal-chip" data-phalm="'+esc(x.name)+'">'+esc(x.name)+'</button>'; }).join(" ") + '</div>' : '')
+      + '</div>';
+    var irate = alRateAt(), ires = alInterest(creds, irate, alTodayIso(), alCreditDays());
+    h += '<div class="phal-row"><div class="phal-head"><b>Overdue bill interest</b><span>'
+      + AL_INT_RATES.map(function(n){ return '<button type="button" class="phal-chip'+(n===irate?" on":"")+'" data-phalr="'+n+'">'+(n ? n+"%" : "Off")+'</button>'; }).join("")
+      + '</span></div><div class="phal-n'+(ires.n ? " bad" : "")+'">'+(ires.n ? ires.n+" bill"+(ires.n===1?"":"s")+" late" : "None")+'</div>'
+      + '<div class="phal-sub">'+esc(alInterestText(ires))+'</div></div>';
+    var rlv = alJson("munimji_reorder_levels", {});
+    var ro = alReorder(D && D.stock, rlv);
+    h += '<div class="phal-row"><div class="phal-head"><b>Stock reorder level</b></div>'
+      + '<div class="phal-n'+(ro.n ? " bad" : "")+'">'+(ro.n ? ro.n+" item"+(ro.n===1?"":"s")+" low" : "None")+'</div>'
+      + '<div class="phal-sub">'+esc(alReorderText(ro))+'</div>'
+      + '<div class="phal-sub" style="margin-top:4px">Set a level: '
+      + ((D && D.stock) || []).slice(0,3).map(function(x){ return '<button type="button" class="phal-chip" data-phalq="'+esc(x.item)+'">'+esc(x.item)+(rlv[x.item] ? " ("+rlv[x.item]+")" : "")+'</button>'; }).join(" ")
+      + '</div></div>';
     // 1.425: shaam ka summary, PC ke Alerts card jaisa. Phone par 9 baje ka
     // reminder nahi: page band ho to koi code nahi chalta, isliye sirf WhatsApp.
     h += '<div class="phal-row"><div class="phal-head"><b>Evening summary</b></div>'
@@ -4501,6 +4707,31 @@ document.addEventListener("click", function(e){
   var txt = eveText((D && D.today) || null, (D && D.forecast) || null);
   if(!txt){ alert("No sync yet, so there is nothing to send."); return; }
   window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
+}, true);
+/* 1.427: MSME ka nishaan, byaaj ka rate, reorder level - is device par, PC
+   wali hi keys (pcAlertsPaint ke paas wahi handlers). */
+document.addEventListener("click", function(e){
+  var m = e.target && e.target.closest ? e.target.closest("[data-phalm]") : null;
+  if(m){
+    e.stopPropagation();
+    var nm = m.getAttribute("data-phalm"), list = alJson("munimji_msme_parties", []);
+    var at = list.map(function(x){ return alSame(x, nm); }).indexOf(true);
+    if(at >= 0) list.splice(at, 1); else list.push(nm);
+    alSetJson("munimji_msme_parties", list); try{ draw(true); }catch(err){} return;
+  }
+  var r2 = e.target && e.target.closest ? e.target.closest("[data-phalr]") : null;
+  if(r2){ e.stopPropagation(); alSetJson("munimji_interest_rate", Number(r2.getAttribute("data-phalr"))); try{ draw(true); }catch(err){} return; }
+  var q2 = e.target && e.target.closest ? e.target.closest("[data-phalq]") : null;
+  if(q2){
+    e.stopPropagation();
+    var item = q2.getAttribute("data-phalq"), lv = alJson("munimji_reorder_levels", {});
+    var v = window.prompt("Reorder level for " + item + " (0 clears it)", lv[item] ? String(lv[item]) : "");
+    if(v === null) return;
+    var n = Number(String(v).trim());
+    if(!isFinite(n) || n < 0){ alert("Type a number, 0 or more."); return; }
+    if(n === 0) delete lv[item]; else lv[item] = n;
+    alSetJson("munimji_reorder_levels", lv); try{ draw(true); }catch(err){} return;
+  }
 }, true);
 document.addEventListener("click", function(e){
   var c = e.target && e.target.closest ? e.target.closest("[data-phalk]") : null;
@@ -15397,7 +15628,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.426</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.427</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
