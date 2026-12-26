@@ -1531,7 +1531,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.455 -->
+<!-- BUILD:1.456 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1937,7 +1937,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.455";                       // is page ka apna build
+var BUILD = "1.456";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -4090,6 +4090,8 @@ try{ if(/[?&]debug=1\b/.test(location.search)) window.__munshiSync = {pushQueue:
   pairCheck: pairCheckLocal, pairCode: pairCodeGet,
   /* 1.455: live check ke liye - phone ka lifafa aur "kya PC naya padh sakta hai". */
   lockEntry: lockEntry, lockEntryLegacy: lockEntryLegacy, pcSupportsEntryV2: pcSupportsEntryV2, pcBuildGet: pcBuildGet, pcBuildSet: pcBuildSet,
+  /* 1.456: seed load aur transporter screen ko bahar se chalane ke liye (sirf debug=1). */
+  trImport: trImport, trLoad: trLoad, trNormDest: trNormDest, openTransports: openTransports, trCityGroups: trCityGroups,
   // render checks ke liye: data aur haal haath se lagana (sirf debug=1 par)
   rigData: function(d, asof, st){ REAL=d; D=d; if(d) d._cloud=true; FBC.asof=asof||""; FBC.state=st||"ok"; stack.length=0; draw(); },
   rigQueue: function(q, status){ QUEUE.length=0; (q||[]).forEach(function(e){ QUEUE.push(e); }); ENTRY_STATUS=status||{}; saveQueue(); saveEntryStatus(); openEntries(); },
@@ -15260,27 +15262,92 @@ function trClean(o){
   TR_FIELDS.forEach(function(k){ t[k] = String((o && o[k]) == null ? "" : o[k]).trim(); });
   t.gst = t.gst.toUpperCase();
   t.phone = trPhones(t.phone).join(", ");
+  t.destination = trNormDest(t.destination);
   return t;
 }
 function trNextId(list){ var m = 0; list.forEach(function(x){ if(+x.id > m) m = +x.id; }); return m + 1; }
-/* Import: a JSON array of {name, destination, phone, gst, address, note}.
-   Rows without a name are skipped and counted; same name + destination as a
-   row already on the phone is updated, not added twice. */
+/* 1.456 (owner, 26 Dec 2026): "BARDOLI" aur "Bardoli" ek hi shehar hain -
+   report me do heading nahi. Har shehar ka ek hi likhne ka tareeqa rakha
+   jaata hai (pehla akshar bada, baaki chhote), aur ek hi row me ek hi shehar
+   do baar nahi aata. Shehar ke naam ka matlab wahi rehta hai - kuch joda
+   nahi jaata, sirf likhne ka tareeqa ek kiya jaata hai. */
+function trNormCity(c){
+  return String(c == null ? "" : c).trim().replace(/\s+/g, " ")
+    .split(" ").map(function(w){
+      if(!w) return w;
+      if(w.length <= 2 && w === w.toUpperCase()) return w;   /* RJ, MP, & */
+      return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+    }).join(" ");
+}
+function trNormDest(s){
+  var seen = {}, out = [];
+  String(s == null ? "" : s).split(/[,;\/|]+/).forEach(function(c){
+    var n = trNormCity(c);
+    if(!n) return;
+    var k = n.toLowerCase();
+    if(seen[k]) return;
+    seen[k] = 1; out.push(n);
+  });
+  return out.join(", ");
+}
+/* Import: a JSON array of {id, name, destination, phone, gst, address, note}.
+   1.456 (owner, 26 Dec 2026): "pura check ker le over right hoga but
+   duplicate nahi". Isliye pehchaan naam se nahi hoti:
+     1. row ka id - file me id ho aur us id ka transporter pehle se ho to
+        wahi row update hoti hai;
+     2. warna GSTIN - bilkul wahi GSTIN pehle se ho (aur sirf ek hi row par)
+        to wahi row update hoti hai;
+     3. warna phone - bilkul wahi number pehle se ho (aur sirf ek hi row par)
+        to wahi row update hoti hai;
+     4. warna nayi row judti hai (file ka id khaali ho to agla number).
+   Naam kabhi pehchaan nahi banta, isliye naam badalne se doosri copy nahi
+   banti. Jo row kisi bhi tarah pehchani na ja sake wo "unmatched" ginti me
+   jaati hai aur report me uski ginti di jaati hai - chup-chaap nahi. */
 function trImport(text){
   var arr;
   try{ arr = JSON.parse(text); }catch(e){ return {err:"The file is not valid JSON: " + e.message}; }
   if(!Array.isArray(arr)) return {err:"The file must be a list [ ... ] of transporters."};
-  var list = trLoad(), added = 0, updated = 0, skipped = 0;
+  var list = trLoad(), added = 0, updated = 0, skipped = 0, byId = 0, byGst = 0, byPhone = 0;
+  var onlyOne = function(field, val){
+    if(!val) return null;
+    var hits = list.filter(function(x){ return String(x[field] || "").trim() === val; });
+    return hits.length === 1 ? hits[0] : null;
+  };
   arr.forEach(function(raw){
     var t = trClean(raw);
     if(!t.name){ skipped++; return; }
-    var k = (t.name + "|" + t.destination).toLowerCase();
-    var hit = list.filter(function(x){ return (x.name + "|" + x.destination).toLowerCase() === k; })[0];
-    if(hit){ TR_FIELDS.forEach(function(f){ hit[f] = t[f]; }); updated++; }
-    else { t.id = trNextId(list); list.push(t); added++; }
+    var hit = null;
+    var hasId = !!(raw && raw.id != null && String(raw.id).trim() !== "");
+    if(hasId){
+      /* File me id hai to faisla sirf id se hota hai. Id pehle se nahi hai
+         matlab ye naya transporter hai - chahe uska GSTIN ya phone kisi aur
+         row se milta ho. Isi wajah se id 2 "GADIYA TRANSPORT" aur id 55
+         "Gadia Transport Company" - dono ka GSTIN ek hi hai - alag-alag
+         rehte hain, jaise owner ne kaha. */
+      hit = list.filter(function(x){ return String(x.id) === String(raw.id).trim(); })[0] || null;
+      if(hit) byId++;
+    } else {
+    if(!hit && t.gst){ hit = onlyOne("gst", t.gst); if(hit) byGst++; }
+    if(!hit && t.phone){
+      var first = trPhones(t.phone)[0] || "";
+      if(first){
+        var cands = list.filter(function(x){ return trPhones(x.phone).indexOf(first) >= 0; });
+        if(cands.length === 1){ hit = cands[0]; byPhone++; }
+      }
+    }
+    }
+    if(hit){
+      TR_FIELDS.forEach(function(f){ hit[f] = t[f]; });
+      if(raw && raw.id != null && String(raw.id).trim() !== "" && !hit.id) hit.id = raw.id;
+      updated++;
+    } else {
+      t.id = hasId ? String(raw.id).trim() : trNextId(list);
+      if(list.some(function(x){ return String(x.id) === String(t.id); })) t.id = trNextId(list);
+      list.push(t); added++;
+    }
   });
   if(!trSave(list)) return {err:"Could not save on this phone."};
-  return {added:added, updated:updated, skipped:skipped};
+  return {added:added, updated:updated, skipped:skipped, byId:byId, byGst:byGst, byPhone:byPhone, total:list.length};
 }
 /* 1.436 (owner, 26 Dec 2026): search like a city picker. "b" finds Bhavnagar,
    Bhuj; "a" Ahmedabad, Anjar; "ah" only Ahmedabad. A typed word must start a
@@ -17202,7 +17269,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.455</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.456</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.

@@ -1,8 +1,8 @@
 {
- "version": "1.455",
+ "version": "1.456",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.455/Munshi-1.455.exe",
- "sha256": "25f5f400566fc96209777b007c1b2e075ecbf167e9b0885fc7c75de3eb142df1",
- "size": 15120896,
- "notes": "1.455: clicking a bill on the PC now opens it once and it stays open. Until now the first click on a bill in Sales/Purchases bill-wise could open the voucher and then close it by itself, and only the second click kept it; the pane now settles as soon as the voucher arrives. Second, the phone to PC entry key is stronger: each entry is locked with its own salt through PBKDF2 (1,20,000 rounds, SHA-256) before it leaves the phone, so a copy of the cloud cannot be opened by trying codes one by one. Older entries still open on the PC, and a phone that has not yet seen a 1.455 PC keeps making the old envelope so nothing breaks in between. Nothing in the books changes: no figure, total or voucher is touched by this build."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.456/Munshi-1.456.exe",
+ "sha256": "e1f2f61c4c63883037224cfb7dbb730522101e4f81c3e0cd0b263763a7cf6ac9",
+ "size": 15131136,
+ "notes": "1.456: (1) The Update button now finds a new version even when Settings has his own GitHub name and repo filled in - it looks at that address and at the app's own feed and takes the newest. That was why 1.455 never appeared for him. (2) The Bill wise / Party wise / Month wise row is one full-width control in the theme's own colours on every theme. (3) The small bar charts in the Purchases, Receipts and Outstanding cards now fit the card at any window width, in the theme's accent shades instead of blue. (4) Hovering a card turns the whole card dark with the data readable. (5) Transporters: importing a seed file never duplicates a transporter - a row is matched by its id first, then by GSTIN or phone only when the file has no id, and the destination is written one way (Bardoli, not BARDOLI and Bardoli) so each city appears once in the city-wise report. Nothing in the books changes."
 }

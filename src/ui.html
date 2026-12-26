@@ -723,9 +723,21 @@ html[data-mode="dark"] #mdDetail{background:#1e2320 !important;color:#eceae4}
 .mdrow .no{font-size:12.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* 1.70: summary - switch, party/month row ke neeche khulte bill, aur bill
    par click karne par usi jagah voucher. */
-.mdswitch{display:flex;gap:6px;padding:9px 12px 3px}
-.mdswitch button{border:1px solid rgba(20,30,60,.18);background:transparent;border-radius:999px;padding:4px 13px;font-size:12.5px;cursor:pointer;color:inherit}
-.mdswitch button.on{background:#1b2a5b;color:#fff;border-color:#1b2a5b}
+/* 1.456 (owner, 26 Dec 2026: "matching theme hona chaye" and "phad paye"):
+   teen switch ab ek poora segmented control hai - row ki poori chaudai par
+   phaila hua, aur uske rang theme se aate hain (--card, --brd, --acc,
+   --band-txt). Pehle chhote pills bayein taraf baithte the aur unka navy
+   rang har theme par wahi rehta tha. */
+.mdswitch{display:flex;gap:0;padding:9px 12px 3px;width:100%}
+.mdswitch button{flex:1 1 0;min-width:0;border:1px solid var(--brd)!important;background:var(--card)!important;border-radius:0;padding:6px 10px;font-size:12.5px;cursor:pointer;color:var(--txt)!important;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .15s,color .15s}
+.mdswitch button:first-child{border-radius:10px 0 0 10px}
+.mdswitch button:last-child{border-radius:0 10px 10px 0}
+.mdswitch button + button{border-left:0}
+/* chuna hua button theme ke accent par baithta hai; uska akshar safed -
+   dark mode me gehra, kyunki wahan accent khud halka hota hai. */
+.mdswitch button:hover{background:var(--acc)!important;color:#fff!important;border-color:var(--acc)!important}
+.mdswitch button.on{background:var(--acc)!important;color:#fff!important;border-color:var(--acc)!important;font-weight:600}
+html[data-mode="dark"] .mdswitch button.on,html[data-mode="dark"] .mdswitch button:hover{color:#0b1410!important}
 .sumband{padding:0 0 10px 0}
 .sumtbl td:last-child,.sumtbl th:last-child{padding-right:12px}
 .sumtbl td:first-child,.sumtbl th:first-child{padding-left:14px}
@@ -1834,6 +1846,16 @@ table.mini td{padding:8px 8px;border-bottom:1px solid var(--line2)}
 @keyframes pcGrowY{from{transform:scaleY(0)}to{transform:scaleY(1)}}
 @keyframes pcGrowX{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @media (prefers-reduced-motion:reduce){.mjc-wait,.mjc-go{animation:none!important;transform:none!important}}
+/* 1.456: bars jo card ki chaudai ke saath khud baithte hain (neeche poori definition). */
+/* 1.456: bars ke rang bhi theme se - halka accent aur poora accent, koi
+   alag neela rang nahi. Do pixel ka padding isliye ki sabse aakhri bar card
+   ke gol kinare ko chhue nahi. */
+.dbars{display:flex;align-items:flex-end;gap:6px;width:100%;height:96px;padding:0 2px}
+.dbars .dbar{flex:1 1 0;min-width:0;display:block;border-radius:3px;cursor:pointer;
+  background:var(--acc2,var(--acc));opacity:.55;transition:opacity .16s ease,filter .16s ease}
+.dbars .dbar.on{background:var(--acc);opacity:1}
+.dbars .dbar:hover{opacity:1;filter:brightness(1.06)}
+#tab-dashboard .dchart.dmini .dbars{height:56px}
 .dcard .dchart svg:hover .dbar{opacity:.55}
 .dcard .dchart svg .dbar:hover{opacity:1;fill:url(#bgr2);transform:scale(1.06,1.08);filter:drop-shadow(0 2px 4px rgba(31,60,147,.35))}
 .dcard .dseg{cursor:pointer;transition:stroke-width .16s ease,opacity .16s ease}
@@ -17849,21 +17871,21 @@ window.loadQueue = loadQueue; window.paintQueue = paintQueue;
     const n = items.length, W = 320, H = 96, gap = 8;
     const bw = (W - gap*(n-1)) / n;
     const max = Math.max.apply(null, items.map(i=>i.v).concat([1]));
-    let s = '<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" style="width:100%;height:96px;display:block">'
-          + '<defs><linearGradient id="bgr" x1="0" y1="0" x2="0" y2="1">'
-          + '<stop offset="0%" stop-color="#93A7DE"/><stop offset="100%" stop-color="#5F7FC8"/></linearGradient>'
-          + '<linearGradient id="bgr2" x1="0" y1="0" x2="0" y2="1">'
-          + '<stop offset="0%" stop-color="#4A6BD0"/><stop offset="100%" stop-color="#1F3C93"/></linearGradient></defs>';
+    /* 1.456 (owner, 26 Dec 2026: "bar responsive hona chaye"): bars ab SVG ke
+       andar fixed naap par nahi bante. Har bar ek flex item hai, isliye card
+       ki chaudai badalte hi bars wahi baant lete hain - sab dikhte hain, gap
+       barabar rehta hai, aur koi bar card ke kinare se bahar nahi jaata.
+       Pehle viewBox 320 chaura tha aur `preserveAspectRatio="none"` use chaudai
+       par kheench deta tha, isliye patle card par bars kat jaate the. */
+    let s = '<div class="dbars" role="img" aria-label="'+esc(label)+' by month">';
     items.forEach((it,i)=>{
-      const h = Math.max(6, (it.v/max)*(H-8));
-      const x = i*(bw+gap);
-      const fill = (i===selIdx) ? 'url(#bgr2)' : 'url(#bgr)';
+      const pc = Math.max(8, Math.round((it.v/max)*100));
       // 1.396: har bar clickable - hover par rang gehra, title me mahina aur amount.
       // 1.401: native title der se aata tha - ab turant tooltip, amount aur pichhle mahine se badlav.
       const tip = [it.raw||it.m, label+' '+inr(it.v), i ? dtipChange(it.v, items[i-1].v, items[i-1].m) : '', dtipLastYear(items, i, (label==='Sales' && typeof DASH !== 'undefined' && DASH) ? DASH.sales_monthly_prev : null), '~Click to open'];
-      s += '<rect class="dbar" data-i="'+i+'" data-tip="'+esc(tip.filter(Boolean).join('\n'))+'" x="'+x.toFixed(1)+'" y="'+(H-h).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="3" fill="'+fill+'"></rect>';
+      s += '<i class="dbar'+(i===selIdx?' on':'')+'" data-i="'+i+'" data-tip="'+esc(tip.filter(Boolean).join('\n'))+'" style="height:'+pc+'%" title="'+esc(it.raw||it.m||'')+'"></i>';
     });
-    return s+'</svg>';
+    return s+'</div>';
   }
   /* 1.401: line chart ke har point ke liye ek poori-height hover patti (bar jaisi).
      Cursor us patti par aate hi #dtip me mahina aur amount dikhte hain. */
@@ -18576,6 +18598,19 @@ html[data-warm][data-mode] #railNav#railNav button[data-tab] *,html[data-warm][d
 .pagegrid .kc,.pagegrid .railcard,.pagegrid #acc>.accrow:not(.open),.pagegrid #tab-dashboard .card{transition:transform .15s}
 .pagegrid .kc:hover,.pagegrid .railcard:hover,.pagegrid #acc>.accrow:not(.open):hover,.pagegrid #tab-dashboard .card:hover{transform:scale(1.04);font-weight:700;position:relative;z-index:5}
 .pagegrid .kc:hover *,.pagegrid .railcard:hover *,.pagegrid #acc>.accrow:not(.open):hover *,.pagegrid #tab-dashboard .card:hover *{font-weight:700!important}
+/* 1.456 (owner, 26 Dec 2026: "mouse jaye to us ka data and colour dark same
+   colour dark ho"): hover par poora card ek hi gehra rang le leta hai - theme
+   ka apna --band - aur uske andar ka har akshar --band-txt ho jaata hai,
+   isliye label aur rakam dono padhe jaate hain. Pehle sirf card gehra hota
+   tha aur andar ka akshar apne purane rang par rehta tha. */
+/* kuch themes me --band hota hi nahi; tab theme ka apna gehra akshar rang
+   (--txt) hi card ka rang ban jaata hai, taaki hover har theme par gehra ho. */
+.tile:hover,.dcard:hover,.dgrid .card:hover,#tab-dashboard .card:hover{background:var(--band,var(--txt))!important;border-color:var(--band,var(--txt))!important;color:var(--band-txt,#fff)!important}
+.tile:hover *,.dcard:hover *,.dgrid .card:hover *,#tab-dashboard .card:hover *{color:var(--band-txt,#fff)!important}
+.tile:hover svg text,.dcard:hover svg text{fill:var(--band-txt)!important}
+.tile:hover .dbar,.dcard:hover .dbar{opacity:.95}
+/* hover par chart ke bars apna rang rakhte hain - sirf akshar safed hote hain. */
+.dcard:hover .dbars .dbar{background:linear-gradient(180deg,#B9C7EA,#7E97D6)!important}
 </style>
 <style id="noShrink">
 /* Screen apne aap chhoti nahi hoti; lambi screen scroll hoti hai. */
@@ -19551,6 +19586,18 @@ html[data-munim-theme]:not([data-munim-theme="classic"]) .wrap,html[data-munim-t
 html[data-munim-theme]:not([data-munim-theme="classic"]) .dcard,html[data-munim-theme]:not([data-munim-theme="classic"]) .card,html[data-munim-theme]:not([data-munim-theme="classic"]) .railcard,html[data-munim-theme]:not([data-munim-theme="classic"]) .accrow,html[data-munim-theme]:not([data-munim-theme="classic"]) .kc,html[data-munim-theme]:not([data-munim-theme="classic"]) .tile,html[data-munim-theme]:not([data-munim-theme="classic"]) .srchbar,html[data-munim-theme]:not([data-munim-theme="classic"]) select,html[data-munim-theme]:not([data-munim-theme="classic"]) input,html[data-munim-theme]:not([data-munim-theme="classic"]) #cmdBox{background:var(--mj-card)!important;color:var(--mj-text)!important;border-color:var(--mj-border)!important;box-shadow:var(--mj-shadow)!important}
 html[data-munim-theme]:not([data-munim-theme="classic"]) .rail#rail,html[data-munim-theme]:not([data-munim-theme="classic"]) .rail{background:var(--mj-surface)!important;border-color:var(--mj-border)!important}
 html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid h1,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid h2,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid h3,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid td,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid th,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid label,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .dcard *,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .card *:not(.btn),html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .railcard *:not(.btn),html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .accrow *:not(.btn),html[data-munim-theme]:not([data-munim-theme="classic"]) .rail .rnav button,html[data-munim-theme]:not([data-munim-theme="classic"]) .rail .rnav button *,html[data-munim-theme]:not([data-munim-theme="classic"]) .rail .rfoot *:not(#railExit):not(.btn){color:var(--mj-text)!important;-webkit-text-fill-color:var(--mj-text)!important}
+/* 1.456 (owner, 26 Dec 2026: "mouse jaye to us ka data and colour dark same
+   colour dark ho"): theme wale rang `!important` se aate hain, isliye hover
+   bhi utni hi taakat se likha gaya hai - poora card theme ke gehere akshar
+   rang par chala jaata hai aur uske andar ka har akshar theme ke page rang
+   par, yaani ek hi gehra card aur usme saaf padhne wala data. */
+html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .dcard:hover,
+html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .tile:hover,
+html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .card:hover{background:var(--mj-text)!important;border-color:var(--mj-text)!important;color:var(--mj-bg)!important}
+html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .dcard:hover *,
+html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .tile:hover *,
+html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .card:hover *{color:var(--mj-bg)!important;-webkit-text-fill-color:var(--mj-bg)!important}
+
 html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .dhead,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .dhead *,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .dsub,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .dsub *,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .muted,html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .note,html[data-munim-theme]:not([data-munim-theme="classic"]) .rail .rnav .pm-head+*,html[data-munim-theme]:not([data-munim-theme="classic"]) .rail .rnav .pm-prev{color:var(--mj-muted)!important;-webkit-text-fill-color:var(--mj-muted)!important}
 html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid svg text{fill:var(--mj-text)!important}
 html[data-munim-theme]:not([data-munim-theme="classic"]) .pagegrid .btn:not(.primary){background:var(--mj-surface)!important;color:var(--mj-text)!important;-webkit-text-fill-color:var(--mj-text)!important;border:1px solid var(--mj-border)!important}
