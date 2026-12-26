@@ -1,8 +1,8 @@
 {
- "version": "1.458",
+ "version": "1.459",
  "zip_url": "",
- "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.458/Munshi-1.458.exe",
- "sha256": "c2e244dcfb2fba5fcdeac6136ce1e98a638309cdbb34c536c3883a058c5dfd6d",
- "size": 15143936,
- "notes": "1.458: transporter report aur bars. (1) City-wise report me har transporter ka naam apne shehar ke neeche thoda andar se chhapta hai, taaki naam uske shehar ka lage; naam ka column chhota nahi kiya - ye jagah column ki left padding me se li gayi hai. (2) City-wise report 167 transporters ke liye 4 page, GSTIN aur contact ek-ek line par. (3) Saadi list (plain Transporters) me Note column nahi hai. (4) Phone par bhi ab mahine wale bars - Sales aur Purchases, aur bar par ungli rakhne par sirf wahi bar gehra hota hai (PC par bhi wahi ek niyam). Koi figure, total ya voucher nahi badla."
+ "exe_url": "https://github.com/brassberryai1/munshiji/releases/download/v1.459/Munshi-1.459.exe",
+ "sha256": "27001c174b0d265d8ab4a62862d789c1e0b5e4701c37374e50553514d6a072a4",
+ "size": 15144448,
+ "notes": "1.459: phone ke mahine wale bars ka basis. (1) Phone par Sales aur Purchases ke bars ab GST ke saath hain (incl. GST) - wahi basis jo Sales aur Purchases ke tiles dikhate hain - isliye ek hi phone screen par Sales ke do alag rakam nahi dikhte; bar ka figure us mahine ke tile figure jaisa hi hai. (2) Card par \"incl. GST\" saaf likha hai. Baaki sab 1.458 jaisa: city-wise report me har naam apne shehar ke neeche thoda andar se, plain list me Note column nahi, aur PC/phone par ek hi hover/tap niyam. Koi figure, total ya voucher nahi badla."
 }

@@ -1531,7 +1531,7 @@ setTimeout(function(){
     <img class="ldfill" id="ldFill" src="splash-fill.png" alt="">
   </div></div>
 </div>
-<!-- BUILD:1.458 -->
+<!-- BUILD:1.459 -->
 <style>
 .tilegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 12px}
 .tile{background:rgba(255,255,255,.72);border:1px solid rgba(20,30,60,.10);border-radius:16px;padding:12px 12px 10px;cursor:pointer}
@@ -1937,7 +1937,7 @@ body.th-dark .tdcs,body.th-navy .tdcs{color:#fff}
 <script>
 (function(){
 "use strict";
-var BUILD = "1.458";                       // is page ka apna build
+var BUILD = "1.459";                       // is page ka apna build
 var SNAP_TEXT = "";                        // Drive se aaya locked text (ek baar)
 var DEMO = /[?&]demo=1/.test(location.search);
 /* 1.272: ek baar ?demo=1 se khula, to phone yaad rakhta hai. Home-screen icon
@@ -7953,9 +7953,9 @@ function renderHomeAtelier(){
   if((D.vouchers || []).length){
     var phS = phMonthSeries("sales"), phP = phMonthSeries("purchase");
     h += '<div class="at-card"><div class="at-ch"><h4>Sales and purchases by month</h4><span>'+phS.length+' months</span></div>'
-      + phBarsBlock("Sales", phS, "phBarS")
-      + phBarsBlock("Purchases", phP, "phBarP")
-      + '<div class="at-cap">One bar per month of this financial year, before GST, from Tally&#8217;s own vouchers. Tap a bar for that month&#8217;s figure.</div></div>';
+      + phBarsBlock("Sales \u00b7 incl. GST", phS, "phBarS")
+      + phBarsBlock("Purchases \u00b7 incl. GST", phP, "phBarP")
+      + '<div class="at-cap">One bar per month of this financial year, incl. GST - the same basis as the Sales and Purchases tiles, from Tally&#8217;s own vouchers. Tap a bar for that month&#8217;s figure.</div></div>';
   }
 
   h += '<div class="at-card"><div class="at-ch"><h4>Receivables by age</h4><span>as Tally sent</span></div>';
@@ -11133,7 +11133,9 @@ function periodLine(){
 /* 1.458 (owner, 26 Dec 2026: "mobile per bhi bar chaye"): PC dashboard ke
    mahine wale bars ab phone par bhi. Har mahine ka Nett Transactions wahi
    tarika jo Sales tile aur Tally view ke trend chart ka hai - sale/purchase ka
-   amount, GST ki lines ghata kar. Koi figure apne se nahi banaya jaata. */
+   amount, wahi basis jo tiles dikhate hain: GST ke saath (incl. GST). Pehle
+   yahan GST ghata diya jaata tha, isliye ek hi phone screen par Sales ke do
+   rakam dikhte the. Ab bar ka figure tile ke figure jaisa hi hai. */
 function phMonthSeries(kind){
   var fy = tdFY(), months = fy.months, base = fy.y*12 + 4;
   var vals = months.map(function(){ return 0; });
@@ -11141,7 +11143,7 @@ function phMonthSeries(kind){
     var d = String(v.date_iso || "").slice(0, 10);
     if(!d || d < fy.from || d > fy.to) return;
     var i = (+d.slice(0,4))*12 + (+d.slice(5,7)) - base;
-    if(i >= 0 && i < vals.length) vals[i] += nOf(v.amount) - gstOn([v]);
+    if(i >= 0 && i < vals.length) vals[i] += nOf(v.amount);
   });
   return months.map(function(m, i){ return {lab:m.short, cap:m.label, v:vals[i]}; });
 }
@@ -11189,9 +11191,9 @@ function homeDash(){
   /* 1.458: bars - sirf jab sync me voucher hain, warna khaali chart ka koi matlab nahi. */
   if((D.vouchers || []).length){
     h += '<div class="blk"><h3>Sales and purchases by month</h3>'
-      + phBarsBlock("Sales", phMonthSeries("sales"), "phBarS")
-      + phBarsBlock("Purchases", phMonthSeries("purchase"), "phBarP")
-      + '<div class="sub" style="margin-top:8px">One bar per month of this financial year, before GST. Tap a bar for that month\u2019s figure - the bar under your finger goes a shade deeper.</div></div>';
+      + phBarsBlock("Sales \u00b7 incl. GST", phMonthSeries("sales"), "phBarS")
+      + phBarsBlock("Purchases \u00b7 incl. GST", phMonthSeries("purchase"), "phBarP")
+      + '<div class="sub" style="margin-top:8px">One bar per month of this financial year, incl. GST - the same basis as the tiles above. Tap a bar for that month\u2019s figure - the bar under your finger goes a shade deeper.</div></div>';
   }
 
   var overRecv = (rec.ageing? (nOf(rec.ageing.b31_60)+nOf(rec.ageing.b61_90)+nOf(rec.ageing.b90p)) : 0);
@@ -17495,7 +17497,7 @@ body.th-warm .lgsearch{background:#FFFDF8!important;color:#2B2118!important;bord
 .tb4r.tap{cursor:pointer}
 </style>
 <footer id="phFoot" style="text-align:center;font-size:.72rem;color:var(--muted);padding:14px 10px 22px">
-  Munimji phone page &middot; <span id="phBuild">v1.458</span> &middot; read-only, data from your PC
+  Munimji phone page &middot; <span id="phBuild">v1.459</span> &middot; read-only, data from your PC
 </footer>
 <script>
 /* 1.208: page khud ko update kare, bina kisi ko kuch dabane ke.
